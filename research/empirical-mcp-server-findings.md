@@ -11462,7 +11462,7 @@ tasks, and nothing undoes that.
 **Decision:** Not changed (design/67): built and taken out. The note counted the files and named up
 to ten, their paths last. LFM3, told to tag the directory and leave its files alone, then tagged
 the files too in 2 of 20; without it in none of 10. A refusal in front of it, where the files were
-probably meant, is held back (M-213).
+probably meant, did worse (M-213).
 
 ---
 
@@ -11945,13 +11945,14 @@ directory before.
 
 **Root cause:** the model's reading of "under", and a write that let it through.
 
-**Decision:** Open: built and held back. A directory that has files in it and no JSON metadata
-of its own was refused, with the files' paths; the directory itself took `replace=true`. Files right in 8
+**Decision:** Not changed: built and taken out. A directory that has files in it and no JSON
+metadata of its own was refused, with the files' paths; the directory itself took `replace=true`. Files right in 8
 of 8, the directory left clean in 7 of 8, from none; a directory that is meant costs a
 round. In 4 of 43 trials Bielik had set `replace=true` by itself: a flag is no protection.
 Forms that asked for the same call again were followed too well. Then LFM3, asked for the
 directory itself and not its files, tagged the files after the refusal in 1 of 8; without it,
-none of 4.
+none of 4. With the directory's way first it did so in 9 of 24, and Ministral and Gemma E4B
+left the directory untagged in 10 of 16.
 
 ---
 
@@ -12089,3 +12090,68 @@ The way out costs a file that the user had not named.
 **Root cause:** the model does not doubt its path; the server cannot tell whose path it is.
 
 **Decision:** Not changed: tried and left.
+
+---
+
+## M-220. A search for a value does not find it in a list
+
+**Surface:** `query_by_metadata` (stable).
+
+**Behaviour:** a file with `"tags": ["raw", "final"]` was no match for `tags=final`. The answer,
+`"matches": []` with the files visited, looks like "there is none".
+
+**Why this matters:** a model takes it for that. Bielik did, and made a change that the
+metadata of the files spoke against.
+
+**How it was found:** Bielik's runs with all tools, 2026-12-27.
+
+**Evidence:** design/68.
+
+**Root cause:** the stored value was compared as Python prints it.
+
+**Decision:** Fixed: a value is also matched as one item of a list, as in a MongoDB query, and the
+match then shows the whole list. In a simulated task that turns on such a list Bielik made the
+wrong change in 1 of 4, before in 3 of 3. "Which have only this value?" is right in 28 of 28 on
+four models. NOT VERIFIED in a trial.
+
+---
+
+## M-221. A search for `false` finds no file on which it is false
+
+**Surface:** `query_by_metadata` (stable).
+
+**Behaviour:** `reviewed=false` found no file with `"reviewed": false`, `true` and `null` the same.
+
+**Why this matters:** a model that has set such a key and checks it is told that no file has it.
+All 86 stored searches for `true` or `false` are without a match.
+
+**How it was found:** the comparison of M-220, tried on JSON's other values.
+
+**Evidence:** design/68.
+
+**Root cause:** Python prints `False`; JSON, and every reading this server gives, has `false`.
+
+**Decision:** Fixed: both spellings match. Four models named the right files in 14 of 14, before in
+none of 8. NOT VERIFIED in a trial.
+
+---
+
+## M-222. The refusal of a rule that cannot be read does not say what a rule can name
+
+**Surface:** `add_file_qos_requirement` (stable).
+
+**Behaviour:** `storageQosLabels:type=ssd & geo=EU` gets the operators that a rule may hold. No
+corrected call is shown, and no label of the space's storages, as other refusals have.
+
+**Why this matters:** Gemma E4B gave up after it in a live trial; stored runs, 4 of 18, and 3 of
+58 after a refusal with the labels.
+
+**How it was found:** Gemma E4B's runs with all tools, 2026-12-27.
+
+**Evidence:** design/67.
+
+**Root cause:** the text was written for mistakes in the operators.
+
+**Decision:** Not changed: tried and left. With the labels behind it Gemma E4B gave up all the same,
+15 of 16. Asked for a storage that no label names, Ministral then added a rule by another label from
+the list in 2 of 8 and LFM3 in 1 of 8; without the list none of 8 did.

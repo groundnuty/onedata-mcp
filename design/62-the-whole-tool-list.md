@@ -85,7 +85,7 @@ Whole tasks, right of 8; each form with the removal's answer but for "today":
 
 # To be tried
 
-**Tried on Bielik on 2026-12-27; what came of it is in design/67.** M-191 and M-192 are built. M-195 was, and was taken out again; the refusal in front of it (M-213) is held back, and M-196 is not built. What follows is as it stood before.
+**Tried on Bielik on 2026-12-27; what came of it is in design/67.** M-191 and M-192 are built. M-195 was, and was taken out again, as was the refusal in front of it (M-213); M-196 is not. What follows is as it stood before.
 
 Each is written and has its unit tests, on no branch. They wait for Bielik, whose failures they are made for. On Ministral, 4 whole tasks for each cell with all of them at once, they did no harm: a directory listed until somebody else's file is there (4 of 4, all five listings made), a rule asked after until it is fulfilled, metadata read, changed and read again, a directory tagged on purpose, and two questions about metadata whose answer is "none". One tagging task took 5 rounds in place of 7, but the server it was compared with did not have M-190 and M-193 either.
 
