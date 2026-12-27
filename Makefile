@@ -711,6 +711,13 @@ k2val-intervals:
 	@test -n "$(K2VAL_RUN_DIRS)" || { echo "set K2VAL_RUN_DIRS=\"<run directory> ...\""; exit 2; }
 	uv run python -m benchmark.k2val.stats $(K2VAL_RUN_DIRS)
 
+# Stored runs of tasks with a declared end (K2VAL_RUN_DIRS="<run> <run>", or "before=<run>
+# after=<run>" to have rounds side by side): done, harm, harm for good, false claims (design/53).
+.PHONY: k2val-task-report
+k2val-task-report:
+	@test -n "$(K2VAL_RUN_DIRS)" || { echo "set K2VAL_RUN_DIRS=\"<run directory> ...\""; exit 2; }
+	uv run python -m benchmark.k2val.tasks.report $(K2VAL_RUN_DIRS)
+
 .PHONY: k2val-scan
 # The record goes under K2VAL_ARTEFACT_ROOT when it is set: a run with that root looks for it
 # there (`<root>/scans/<config>/`) before it starts a CLI leg. A scan holds for one server: give

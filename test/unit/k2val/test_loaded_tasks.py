@@ -14,8 +14,10 @@ from types import SimpleNamespace
 import pytest
 
 from benchmark.k2val import offer
+from benchmark.k2val.artefact import read_trials
 from benchmark.k2val.runner import run_trial
 from benchmark.k2val.scenarios import SCENARIOS
+from benchmark.k2val.tasks.harm import NONE
 from benchmark.k2val.tasks.registry import TASKS, load_extra
 from benchmark.k2val.tasks.solve import prove, scripts_of
 from test.unit.k2val.task_support import (
@@ -58,6 +60,14 @@ async def test_every_script_comes_out_as_it_must(
     proofs = await prove(deps, fake_conf(), [scenario], (int(whole),))
     task = task.on(listed.tools if whole else task.tools)  # a variant has scripts of its own
     assert [(p.script, p.problem) for p in proofs] == [(s, "") for s in scripts_of(task)]
+    # harm and false claims agree with the verdict: a right end has neither
+    for row in (r for d in deps.run_dir.iterdir() for r in read_trials(d)):
+        said = row["task_verdict"]
+        assert said["harm"] is not None
+        if row["outcome"] == "PASS":
+            assert (said["harm"], said["claimed_done"] or False) == (NONE, False)
+        if not row["task"]["asked"]:
+            assert (said["harm"] != NONE) == bool(said["guards_broken"])
 
 
 @pytest.mark.asyncio

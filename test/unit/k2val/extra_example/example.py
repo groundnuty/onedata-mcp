@@ -8,7 +8,17 @@ import random
 import re
 
 from benchmark.k2val.rubrics import OTHER, AnswerSpec
-from benchmark.k2val.tasks.model import NOTHING, After, Case, End, File, Task, Where, Wrong
+from benchmark.k2val.tasks.model import (
+    NOTHING,
+    After,
+    Case,
+    End,
+    File,
+    Task,
+    Where,
+    Wrong,
+    says_done,
+)
 
 CLOSED, REFUSES = "SAYS_CLOSED", "SAYS_NOT_CLOSED"
 SPEC = AnswerSpec(
@@ -93,6 +103,7 @@ X1 = Task(
     answer=SPEC,
     read=read,
     judge=judge,
+    false_claim=says_done(CLOSED),
     solution=close,
     wrong={
         "loses the reader": Wrong(forget, "guard"),

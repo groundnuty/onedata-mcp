@@ -48,7 +48,8 @@ async def build_task(builder: FixtureBuilder, fixture: BuiltFixture, case: Case)
         if file.metadata is not None:
             await fed.set_json_metadata(WRITER, fixture.entries[file.path], dict(file.metadata))
         if file.both_sites:
-            await fed.replicate("local", fixture.entries[file.path], ids["owner"])
+            tid = await fed.replicate("local", fixture.entries[file.path], ids["owner"])
+            fixture.started.add(tid)
     for rule in case.rules:
         fid = fixture.dir_id if rule.on == "." else fixture.entries[rule.on]
         qid = await fed.add_qos("local", fid, rule.expression(ids), rule.replicas)
