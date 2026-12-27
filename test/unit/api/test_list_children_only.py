@@ -214,7 +214,7 @@ async def test_more_matches_than_limit_are_counted_and_cut(httpx_mock: HTTPXMock
 
 
 @pytest.mark.asyncio
-async def test_without_limit_only_returns_a_hundred_and_a_page_ten(
+async def test_without_limit_only_and_a_page_return_a_hundred(
     mcp: FastMCP, httpx_mock: HTTPXMock
 ) -> None:
     directory = Directory(httpx_mock, regs(150))
@@ -225,8 +225,8 @@ async def test_without_limit_only_returns_a_hundred_and_a_page_ten(
     is_error, out = await call(mcp, {"parent_id_or_path": DIR, "only": "files", "limit": 3})
     assert is_error is False and len(out["children"]) == 3
     is_error, out = await call(mcp, {"parent_id_or_path": DIR})
-    assert is_error is False and len(out["children"]) == 10
-    assert directory.sent[-1]["limit"] == 10
+    assert is_error is False and len(out["children"]) == 100  # ten until M-210
+    assert directory.sent[-1]["limit"] == 100
 
 
 @pytest.mark.asyncio
@@ -479,10 +479,9 @@ async def test_the_surface_says_when_to_use_only(mcp: FastMCP) -> None:
     assert "symbolic links are neither" in props["only"]["description"]
     assert {k: v for k, v in props["limit"].items() if k != "description"} == {
         "type": "integer",
-        "default": 10,
+        "default": 100,
         "minimum": 1,
         "maximum": 100,
     }
-    assert "`only` returns up to 100" in props["limit"]["description"]
     for name in ("offset", "token"):
         assert "`only`" in props[name]["description"]

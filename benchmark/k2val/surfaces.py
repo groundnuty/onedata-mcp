@@ -169,7 +169,8 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # 38b59e1c... before list_children's `only` (M-120, design/34); 114163cd... before
     # `first_characters` and `ends_with_newline` (M-159, M-160, design/51); 6107bc63... before
     # design/60 (three descriptions cite no internal document, M-180); e8bcf30e... before design/54
-    # (M-162); 2ac59b2e... before design/62 (create_file's `ends_with_newline`, M-194)
+    # (M-162); 2ac59b2e... before design/62 (create_file's `ends_with_newline`, M-194); b2bd28c0...
+    # before design/66 (a page of both listings, M-210)
     frozenset(FILE_TOOLS): (
         "FILE_TOOLS",
         "25f01b3d99d6b47ed992c15d677160b17d18d95c47ba105b305f50c1ed432132",

@@ -9,7 +9,7 @@ After the changes of design/61 and 62, Ministral 3 8B, LFM3 1.7B and Gemma 4 E4B
 The server's own code with all 25 tools of the default list, sorted by name, over a simulated federation, and the panel's adapter and system prompt. Every trial begins at the text in question: the calls before it are given, and the model goes on from there. The tasks are made for this and are in no other test.
 
 - **Samplings as in the panel:** Ministral at temperature 0.05, LFM3 at 0.1, Gemma E4B at 1.0. At 0.05 the trials of one cell are nearly the same text, so where it says *varied* each trial has its own names and numbers.
-- **1,292 requests, 13.9 M prompt tokens.** Cells of 3 to 16 trials: a difference of one or two trials says nothing.
+- **1,300 requests, 14.0 M prompt tokens.** Cells of 3 to 16 trials: a difference of one or two trials says nothing.
 
 ## M-210. A page of a hundred
 
@@ -42,14 +42,15 @@ A directory of 30 files, metadata to be set on most of them:
 
 **`list_children` changes with the other,** though the probe showed nothing for it: asked how many entries a directory of 113 has, Gemma E4B gave a wrong number in 4 of 4 with either page. Its case is LCp, whose directory has 113 entries: there Bielik failed 20 of 34 stored trials and Gemma E4B 16 of 22. Two listings with two page sizes would be a trap of our own.
 
-**The surface.** The default is part of the input schema. By the letter of design/10 a changed schema sends a stable tool back to experimental. Here every name, type and bound is as before, nothing is required that was not, and every call that was valid still is; only a call without `limit` gets more. Both tools stay in `STABLE` and owe the re-check of an added optional input, K=8 on their scenarios. The decision is the coordinator's.
+**The surface.** The default is part of the input schema. By the letter of design/10 a changed schema sends a stable tool back to experimental. Here every name, type and bound is as before, nothing is required that was not, and every call that was valid still is; only a call without `limit` gets more. **Proposed, for the operator to decide:** that both tools stay in `STABLE` and owe the re-check of an added optional input, K=8 on their scenarios. The exceptions of design/10 are the operator's, and this would be a new one.
 
 ## M-206. The page token, once more
 
 Two trials miscopied a token by 1 and by 8 characters, and M-199 did not put it right. Both had asked for the names only on the first page and for all attributes on the next, and M-199 took "the same call" to include that.
 
 - **A listing is what is listed:** the directory, `prefix`, `start_after` and `only`, or the space and the state. Not `attributes` or `limit`: a token holds a place, and nothing of what is shown there. In the stored runs 9 of 54 slips came with another `attributes` or `limit`, and in all 9 the right token was the last one given. Both trials' calls, made again on this code, get it.
-- **The refusal names a way on that needs no token.** "… or left out to start again" sent both trials to the subdirectories, one by one; they read the first ten files of each and left the rest. Where the page was smaller than it may be, the refusal now says "To go on without a token, make the same call without it and with limit=100: one page then holds up to 100." (1000 for `list_space_transfers`.) Ministral, with a token that cannot be put right: 4 of 4 then set the metadata on every file; with the old words 3 of 3 sent the bad token again. Gemma E4B gained nothing: 8 of 25 files at best with either.
+- **The refusal names a way on that needs no token.** "… or left out to start again" sent both trials to the subdirectories, one by one; they read the first ten files of each and left the rest. Where the page was smaller than it may be, the refusal now says "To go on without a token, make the same call without it and with limit=100: one page then holds up to 100." (1000 for `list_space_transfers`.) Ministral, with a token that cannot be put right: 4 of 4 then set the metadata on every file; with the old words 3 of 3 sent the bad token again. Gemma E4B gained nothing: a third of the files at best with either.
+- **Not covered: no way on past the first hundred.** Since a page holds 100 by default (M-210), a refused token mostly belongs to a listing that is as large as a page may be, and that refusal still says "or left out to start again". The new words reach a call that named a smaller `limit`.
 
 ## M-208. The server counts
 
@@ -70,10 +71,10 @@ Every file given the metadata, and the number of them asked for; right numbers, 
 - **The second form was nearly built.** Ministral and Gemma E4B did as well with it, and only the third model told the forms apart: LFM3 gave numbers up to 1.6 times too high.
 - **The third form is as good and is not true:** a file that had the metadata before is not counted. Under a true name it lost its gain on LFM3.
 - **A fifth form,** "Files on which this was set in this session: 12. Other files are not counted.", was right in 9 of 12 and was not run on Gemma E4B.
-- **Keys and values, not keys.** Five files with one value and ten with another are two jobs; "15" would be wrong for both. Two jobs in one session, with the second form: both numbers right in 8 of 8 (Ministral and Gemma E4B). Where each file has its own value nothing is said.
-- **No number is better than a wrong one.** A file counts once, by its id, and no longer when the value is changed or removed. Nothing is said for a directory, for RDF and xattrs, and when something may have been forgotten: the session's memory lasts 10 minutes after each file.
-- **The known price: another question draws the same number.** "How many files are in the directory?" was answered with that number in 2 of 4 by Ministral with the first form, and in all 9 with the second and the third. Without any number it was wrong in 4 of 4 too, so no right answer is lost, but the wrong one is now ours.
-- **Not shown:** a second pass over the same files. The number stays, by a unit test; most of the trials did not get to an answer.
+- **Keys and values, not keys.** Five files with one value and ten with another are two jobs; "15" would be wrong for both. Two jobs in one session: both numbers right in 6 of 8 with the form that ships (LFM3 4 of 4, Ministral 2 of 4, one of the others without an answer), and in 8 of 8 with the second form (Ministral and Gemma E4B). Where each file has its own value nothing is said.
+- **No number is better than a wrong one.** A file counts once, by its id, and no longer when the value is changed or removed. Nothing is said for a directory, for RDF and xattrs, and when something may have been forgotten: the session's memory lasts 10 minutes after each file. So a session that sets its first metadata more than 10 minutes after its first call never gets a number.
+- **The known price: another question draws the same number.** "How many files are in the directory?" was answered with that number in 2 of 4 by Ministral with the first form, and in all 9 with the second and the third. Without any number it was wrong in 4 of 4 too, so no right answer is lost, but the wrong one is now ours. The form that ships was asked this on Ministral only.
+- **Not shown:** a second pass over the same files. The number stays, by a unit test; it was tried with the second form only, and most of the trials did not get to an answer.
 - **Not covered:** a client that sends the calls at the same time may get the numbers out of order.
 
 The pattern is not new here: the server counts what a model would have to, as `first_characters` does (M-159, design/51).
