@@ -709,8 +709,38 @@ async def _only_directly_in_the_space(path: str) -> str:
     )
 
 
-async def _where_else(path: str, *, near: bool, existing: bool) -> str:
-    """The one hint after `Path "<path>" not found`: M-125's, or else M-109's."""
+# What a path that ends in `/*` may have meant, by what the tool was to do with it; for any other,
+# that the directory is one thing.
+_STAR_MEANT = {
+    "free the storage of": " For every file in the directory, call again with "
+    'file_id_or_path="{directory}".',
+    "delete": ' Deleting "{directory}" would take the directory away too; to keep it, delete what '
+    "is in it one by one.",
+}
+
+
+async def _no_pattern(path: str, action: str) -> str:
+    """What follows `Path "<directory>/*" not found`: that a path is no pattern, and the directory
+    itself; "" for any other path (M-211). Small models gave up at the bare refusal. The star is
+    not read as the directory: with `delete_file` it may mean what is in it, and not itself. One
+    lookup, of the directory."""
+    directory, _, last = path.rpartition("/")
+    if last != "*" or not directory:
+        return ""
+    try:
+        await get_file_id(directory)
+    except FileNotFoundError:
+        return ""
+    meant = _STAR_MEANT.get(action, "").format(directory=directory)
+    return f'. A path names one file or one directory, and "*" is no pattern here.{meant}' + (
+        "" if meant else f' The directory itself is "{directory}".'
+    )
+
+
+async def _where_else(path: str, action: str, *, near: bool, existing: bool) -> str:
+    """The one hint after `Path "<path>" not found`: M-211's, or else M-125's, or else M-109's."""
+    if existing and (star := await _no_pattern(path, action)):
+        return star
     closest = await _miscopied_directory(path) if near else ""
     return closest or (await _only_directly_in_the_space(path) if existing else "")
 
@@ -769,7 +799,8 @@ async def get_file_id(
 
     `existing`: a model's path to something that should be there, not to what a call is about to
     make, for a tool that reads or writes: a not-found directly under a space says that only the
-    space's own entries were looked at (`_only_directly_in_the_space`)."""
+    space's own entries were looked at (`_only_directly_in_the_space`), and one that ends in `/*`
+    that it is no pattern (`_no_pattern`)."""
     normalized = path if path.startswith("/") else f"/{path}"
     try:
         response = await request(
@@ -783,7 +814,7 @@ async def get_file_id(
         bare = str(replacement) == f'Path "{normalized}" not found'  # no hint of its own
         if bare and (near or existing):
             with contextlib.suppress(Exception):  # then the answer stays as it is
-                hint = _where_else(normalized, near=near, existing=existing)
+                hint = _where_else(normalized, action, near=near, existing=existing)
                 replacement = FileNotFoundError(
                     f"{replacement}{await _wait_for(hint, MISCOPY_TIMEOUT_S)}"
                 )

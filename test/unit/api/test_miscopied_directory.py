@@ -16,7 +16,7 @@ import pytest
 from fastmcp import Client, FastMCP
 from pytest_httpx import HTTPXMock
 
-from onedata_mcp.api import files, metadata, qos, transfers
+from onedata_mcp.api import files, metadata, qos, site_storage, transfers
 from onedata_mcp.api.names import miscopied_name, nearest_name
 from onedata_mcp.modules import files as file_tools
 from onedata_mcp.modules import metadata as metadata_tools
@@ -410,6 +410,63 @@ async def test_no_hint_for_a_target_or_the_servers_own_lookups(
     fed = _serve(httpx_mock, Fed("/s/there/a.txt"))
     assert await _message(call()) == f'Path "{missing}" not found'
     assert fed.requests == [f"lookup {missing}"]
+
+
+# --- a path that ends in a star (M-211) -----------------------------------------------------------
+
+STAR = (
+    'Path "/s/runs/*" not found. A path names one file or one directory, and "*" is no pattern '
+    "here."
+)
+
+
+@pytest.mark.parametrize(
+    ("call", "then"),
+    [
+        (
+            lambda path: site_storage.free_storage_at_site(path, "a-site"),
+            'For every file in the directory, call again with file_id_or_path="/s/runs".',
+        ),
+        (  # it may mean what is in the directory, and not the directory
+            lambda path: files.delete_file(path, copied_id=True),
+            'Deleting "/s/runs" would take the directory away too; to keep it, delete what is in '
+            "it one by one.",
+        ),
+        (
+            lambda path: files.get_file_attributes(path, copied_id=True),
+            'The directory itself is "/s/runs".',
+        ),
+        (
+            lambda path: files.set_file_metadata_and_kind(path, "json", "{}", copied_id=True),
+            'The directory itself is "/s/runs".',
+        ),
+    ],
+)
+@pytest.mark.asyncio
+async def test_a_star_is_no_pattern(
+    httpx_mock: HTTPXMock, call: Callable[[str], Awaitable[Any]], then: str
+) -> None:
+    fed = _serve(httpx_mock, Fed("/s/runs/a.dat"))
+    assert await _message(call("/s/runs/*")) == f"{STAR} {then}"
+    assert fed.requests == ["lookup /s/runs/*", "lookup /s/runs"]  # and nothing was changed
+
+
+@pytest.mark.parametrize("asked", ["/s/gone/*", "/s/runs/*.dat", "/s/runs/a*", "/*"])
+@pytest.mark.asyncio
+async def test_no_word_on_a_star_where_the_directory_is_not_known(
+    httpx_mock: HTTPXMock, asked: str
+) -> None:
+    _serve(httpx_mock, Fed("/s/runs/a.dat"))
+    assert await _message(files.get_file_attributes(asked, copied_id=True)) == (
+        f'Path "{asked}" not found'
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_file_that_is_called_a_star_is_that_file(httpx_mock: HTTPXMock) -> None:
+    fed = _serve(httpx_mock, Fed("/s/runs/*"))
+    assert await files.get_file_id("/s/runs/*", existing=True)
+    assert fed.requests == ["lookup /s/runs/*"]
 
 
 @pytest.mark.asyncio
