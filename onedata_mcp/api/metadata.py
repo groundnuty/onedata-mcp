@@ -178,6 +178,36 @@ def _is_value(value: Any, asked: str) -> bool:
     return (value is None or isinstance(value, bool)) and json.dumps(value) == asked
 
 
+# Of a list by which a file matched: how many of its items the match shows, and how much of a text.
+ITEMS_SHOWN, TEXT_SHOWN = 10, 40
+
+
+def _in_list(value: Any, asked: str | None) -> bool:
+    """Whether the value is a list that has the one asked for in it, as a MongoDB query for a value
+    finds it in an array (M-220). A list given whole, as Python prints it, is no such match."""
+    if asked is None or not isinstance(value, list) or _is_value(value, asked):
+        return False
+    return any(_is_value(item, asked) for item in value)
+
+
+def _lists(metadata: dict[str, Any], clauses: list[tuple[str, str | None]]) -> dict[str, Any]:
+    """The lists by which a file matched, by key. A match shows them whole, since a file with other
+    values beside the one asked for is not a file with that one alone; what is cut says so."""
+    shown = {}
+    for key, asked in clauses:
+        if not _in_list(value := metadata[key], asked):
+            continue
+        items = [
+            f"{item[: TEXT_SHOWN - 1]}…"
+            if isinstance(item, str) and len(item) > TEXT_SHOWN
+            else item
+            for item in value[:ITEMS_SHOWN]
+        ]
+        more = len(value) - len(items)
+        shown[key] = [*items, f"… and {more} more"] if more else items
+    return shown
+
+
 def _matches(metadata: Any, clauses: list[tuple[str, str | None]]) -> tuple[bool, list[str]]:
     """Return (all_clauses_matched, list_of_matched_keys).
 
@@ -190,7 +220,8 @@ def _matches(metadata: Any, clauses: list[tuple[str, str | None]]) -> tuple[bool
     for key, expected in clauses:
         if key not in metadata:
             return False, []
-        if expected is not None and not _is_value(metadata[key], expected):
+        value = metadata[key]
+        if expected is not None and not (_is_value(value, expected) or _in_list(value, expected)):
             return False, []
         matched.append(key)
     return True, matched
@@ -224,7 +255,8 @@ async def query_by_metadata(
 
     Returns:
         {
-          "matches": [{"path": str, "fileId": str, "matched_keys": [str]}],
+          "matches": [{"path": str, "fileId": str, "matched_keys": [str],
+                       "values": {key: list}}],  # only where a list has the value in it (M-220)
           "truncated": bool,    # True if any cap fired
           "files_visited": int, # actual count
           "read_as": str,       # only when `path` was read as an absolute path (M-89)
@@ -316,13 +348,10 @@ async def query_by_metadata(
                     abs_path = file_path
                 else:
                     abs_path = f"{root_path.rstrip('/')}/{file_path.lstrip('/')}"
-                matches.append(
-                    {
-                        "path": abs_path,
-                        "fileId": file_id,
-                        "matched_keys": matched_keys,
-                    }
-                )
+                match = {"path": abs_path, "fileId": file_id, "matched_keys": matched_keys}
+                if lists := _lists(json_meta, clauses):
+                    match["values"] = lists
+                matches.append(match)
                 if len(matches) >= max_results:
                     truncated = True
                     break
