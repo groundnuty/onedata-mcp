@@ -1143,7 +1143,12 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
         if normalized == "json":
             written, kind = await set_json_metadata(
-                file_id_or_path, metadata, replace=bool(replace), copied_id=True, look=True
+                file_id_or_path,
+                metadata,
+                replace=bool(replace),
+                copied_id=True,
+                look=True,
+                memory=session_memory(ctx),
             )
             if read_as and isinstance(written, dict):
                 written = {**written, "read_as": read_as}

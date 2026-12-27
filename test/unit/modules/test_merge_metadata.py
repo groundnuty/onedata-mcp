@@ -272,6 +272,54 @@ async def test_onedata_s_refusal_of_other_json_is_said_in_words(client: Client, 
     assert said.startswith("Nothing was changed: Onedata refused this as JSON metadata. Give a ")
 
 
+# --- on how many files the same was set (M-208) ---------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_the_answer_counts_the_files_that_were_given_the_same(
+    client: Client, fed: Fed
+) -> None:
+    here = fed.by_path(FILE).parent
+    for n in (2, 3):
+        file = Node(fed.new_id("file"), f"data_{n}.bin", here, "REG")
+        fed.nodes[file.fid] = file
+    paths = [f"/sp/d/data_{n}.bin" for n in (1, 2, 3, 3)]
+
+    notes = [(await _set(client, '{"grant": "G-12"}', path=path))[1]["note"] for path in paths]
+    assert notes == [
+        "grant was set. The file's other JSON metadata stays: source, level. "
+        "To leave only grant, make the same call with replace=true.",
+        "grant was set. This is the 2nd file in this session on which it was set to this value.",
+        "grant was set. This is the 3rd file in this session on which it was set to this value.",
+        "grant was set. This is the 3rd file in this session on which it was set to this value.",
+    ]
+    _, answer = await _set(client, '{"grant": "G-13"}', path=paths[1])
+    assert answer["note"] == 'grant was changed from "G-12" to "G-13".'
+    for path in paths[1:3]:
+        _, answer = await _set(client, '{"grant": "G-14", "run": 4}', path=path)
+    assert answer["note"].startswith('run was set. grant was changed from "G-12" to "G-14". ')
+    assert answer["note"].endswith(
+        "This is the 2nd file in this session on which these values were set."
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_directory_is_not_among_the_files_counted(client: Client, fed: Fed) -> None:
+    for path in (OTHER, FILE):
+        _, answer = await _set(client, '{"grant": "G-12"}', path=path)
+    assert "in this session" not in answer["note"]
+
+
+@pytest.mark.parametrize(
+    ("n", "said"), [(2, "2nd"), (3, "3rd"), (4, "4th"), (11, "11th"), (21, "21st"), (112, "112th")]
+)
+def test_the_number_is_said_as_an_ordinal(n: int, said: str) -> None:
+    note = merge_patch.answer({}, {"grant": "G-12"}, {"grant": "G-12"}, same_on=n)["note"]
+    assert note == (
+        f"grant was set. This is the {said} file in this session on which it was set to this value."
+    )
+
+
 # --- a failure loses nothing ----------------------------------------------------------------------
 
 

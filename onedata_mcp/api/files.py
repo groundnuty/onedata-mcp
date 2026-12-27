@@ -15,6 +15,7 @@ from urllib.parse import quote
 
 import httpx
 
+from onedata_mcp import same_metadata
 from onedata_mcp.api import lost_writes, merge_patch
 from onedata_mcp.api.names import miscopied_name
 from onedata_mcp.api.spaces import _space_ids_of_provider_listing, list_user_spaces
@@ -2230,10 +2231,12 @@ async def set_json_metadata(
     replace: bool = False,
     copied_id: bool = False,
     look: bool = False,
+    memory: SessionMemory | None = None,
 ) -> tuple[Any, str | None]:
     """Merge JSON metadata into what the file has (`merge_patch`), or with `replace` set it in its
     place, and say what became of each key; then the target's `type`, as
-    `set_file_metadata_and_kind` gives it (M-183).
+    `set_file_metadata_and_kind` gives it (M-183). With the session's `memory` the answer says on
+    how many files the session has set the same (`same_metadata`, M-208).
 
     The file's metadata is read first, and the whole is then written in one request, so that every
     key is set or none is. Onedata has no conditional write of metadata: a key that somebody else
@@ -2257,7 +2260,10 @@ async def set_json_metadata(
         old = old if isinstance(old, dict) else {}
         now = given if replace else merge_patch.merged(old, given)
         await _put_metadata(file_id, "json", json.dumps(now, ensure_ascii=False), look=look)
-        return merge_patch.answer(old, given, now), await _kind_of(file_id)
+        kind, same_on = await _kind_of(file_id), None
+        if kind == "REG":
+            same_on = same_metadata.counted(memory, file_id, given, replace=replace)
+        return merge_patch.answer(old, given, now, same_on=same_on), kind
     if not replace and old not in (None, {}):
         what = "what the file has" if isinstance(given, dict) else "what you gave"
         raise ValueError(
