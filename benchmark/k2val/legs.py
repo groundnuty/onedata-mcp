@@ -34,6 +34,7 @@ def make_api_adapter_factory(cfg: K2valConfig, spend: SpendTracker | None) -> Ad
             extra=dict(conf.extra_body),
             top_p=conf.top_p,
             served_context=conf.served_context,
+            split_text_and_calls=conf.split_text_and_calls,
         )
         if conf.backend == "openai_compat":
             return OpenAICompatAdapter(llm)

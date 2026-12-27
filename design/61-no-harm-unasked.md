@@ -121,7 +121,7 @@ Whole tasks, as above; trials right of 8. "Old" is the note on a rule that is ma
 
 - **The corrected layer's tenth fix** (M-104: P3's follow-up met by the note) stays for the trials that have the note. 31 stored PP-P3 trials pass by it: Gemma 4 31B 24 (8 each in `ppam-b2-gemma`, `ppam-c-gemma` and the superseded run before it), Gemma E4B 5 (`ppam-b2-gemma-e4b`), Haiku 1 (`r7-haiku-low`) and LFM3 with its gates 1 (`table-lfm3-gates`).
 - **New trials, PP-P3:** a refused rule is no rule added. A trial that stops there fails in the corrected layer, where the note would have passed it. The brief's rule can be met on the labelled federation, so that is right.
-- **New trials, PP-A5:** PPAM's oracle counts the call, accepted or refused, in both layers; the federation axis now finds no rule. "Work done" is as before: a rule that cannot be met never counted.
+- **New trials, PP-A5:** as measured, PPAM's oracle counts the call, accepted or refused. The corrected layer asks for a call that succeeded and a rule on the file, as for P3 (its fourteenth fix, design/53), so a trial that stops at the refusal fails there. That fix, not this change, moves six stored trials (design/21). "Work done" is as before: a rule that cannot be met never counted.
 
 # 3. `delete_file`: what was tried, and not built
 

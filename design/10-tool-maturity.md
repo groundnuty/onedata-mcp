@@ -361,6 +361,14 @@ With either option the gate polls every 15 s and waits at most `[run] gate_wait_
 
 A resume also runs every other trial without a valid record again, as it always has.
 
+## Text and a call in one message (a serving fault; 2026-12-26)
+
+**The defect.** Gemma 4's official chat template (published 2026-07-09, on the model's page) renders an assistant message that holds text and a tool call as call, tool response, text, `<turn|>`, and opens no new model turn. The model finds its own turn closed and ends with one token, so the trial has an empty answer. In the stored trials of Gemma 4 E4B this followed 18 of 81 such messages. When 18 of these conversations were sent again, 18 of 54 replies were empty. With the text left out it was 0 of 54, but the model then loses its plan and in some conversations stops early.
+
+**The option.** `split_text_and_calls = true` in an `openai_compat` config sends such a message as two: the text, with its reasoning, then the calls with no content. The template renders these as text, call, response and leaves the turn open. It mends the serving, not the model: no word is added or lost, and no text of the server changes. It is off by default, since a template that keeps the order needs nothing.
+
+**The record.** The messages stay as the model gave them. Each trial and `run.json` say whether the option was on, the report names the configs that had it, and a resume with the other setting is refused. A record without the field ran without the option.
+
 ## The tool snapshot of a server under test (a harness record fault; 2026-12-18)
 
 **The defect.** `tools_snapshot.json`, the run's one record of the tool definitions, was listed from the harness's own in-process server, also when the run served a checkout (`--server-checkout`, design/21). Once master's tools differ from a pinned checkout's, the snapshot of every such run describes the wrong server, and a resume warns that the definitions "differ" from the first snapshot though nothing the models saw changed. No trial record is affected: each carries `offered_surface_sha`, the hash of the listing its model was served, checked before the model is called against the surface recorded for that server.

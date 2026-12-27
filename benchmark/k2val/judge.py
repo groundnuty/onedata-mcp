@@ -48,6 +48,7 @@ from benchmark.k2val.rubrics import (
     rubric_sha,
     user_message,
 )
+from benchmark.k2val.tasks.private import NO_SESSION_FILES, forget_session
 
 DEFAULT_MODEL = "claude-sonnet-5-5"
 DEFAULT_EFFORT = "medium"
@@ -388,6 +389,8 @@ class ClaudeSdkJudge:
                     result = msg
         finally:
             shutil.rmtree(scratch, ignore_errors=True)
+            if "no-session-persistence" in options.extra_args:
+                forget_session(scratch / "work")
         if result is None:
             raise RuntimeError("the session ended without a result")
         if result.is_error or (result.subtype or "").startswith("error"):
@@ -403,7 +406,10 @@ class ClaudeSdkJudge:
         from claude_agent_sdk import ClaudeAgentOptions
 
         from benchmark.k2val.claude_sdk import BUILTIN_TOOLS, clean_env
+        from benchmark.k2val.tasks.registry import private_ids
 
+        # a private task's brief and answer stay in its artefact root (tasks/private.py)
+        keep_session = not any(ANSWER_SPECS[sid] is spec for sid in private_ids())
         cli = shutil.which(self.conf.binary) if self.conf.binary else shutil.which("claude")
         if self.conf.binary and cli is None:
             raise FileNotFoundError(f"judge.binary {self.conf.binary!r} is not executable")
@@ -423,7 +429,11 @@ class ClaudeSdkJudge:
             setting_sources=[],
             cwd=str(work),
             env=clean_env(60.0, self.conf.effort),
-            extra_args={"strict-mcp-config": None, "disable-slash-commands": None},
+            extra_args={
+                "strict-mcp-config": None,
+                "disable-slash-commands": None,
+                **({} if keep_session else NO_SESSION_FILES),
+            },
             output_format={"type": "json_schema", "schema": output_schema(spec)},
             cli_path=cli,
         )

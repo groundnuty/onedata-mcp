@@ -503,7 +503,12 @@ def prompt_sources(cfg: K2valConfig, conf: ModelConf) -> str:
     # a scenario's own system prompt (PPAM's, design/21)
     parts += sorted({s.system_prompt for s in SCENARIOS.values() if s.system_prompt})
     parts += [
-        s.render_brief(directory=sample_dir, local=local, space=conf.space)
+        s.render_brief(
+            directory=sample_dir,
+            local=local,
+            owner=cfg.federation.owner.name,
+            space=conf.space,
+        )
         for s in SCENARIOS.values()
     ]
     return "\n".join(parts)

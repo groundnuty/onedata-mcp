@@ -190,6 +190,9 @@ class FixtureSpec:
     # transfers, the user's spaces, and what each snapshot reads), built by `ppam_fixtures`
     # after the entries. Typed loosely: that module imports this one.
     ppam: Any = None
+    # A task's `Case` (tasks/model.py, design/53): its metadata, second copies and rules, built by
+    # `tasks/fixture.py` after the entries.
+    task: Any = None
 
 
 @dataclass
@@ -615,6 +618,10 @@ class FixtureBuilder:
             from benchmark.k2val.ppam_fixtures import build_ppam
 
             await build_ppam(self, fixture, spec.ppam)
+        if spec.task is not None:
+            from benchmark.k2val.tasks.fixture import build_task
+
+            await build_task(self, fixture, spec.task)
 
         s2 = [fixture.files[f.name] for f in spec.files if f.kind == "s2"]
         if s2 and spec.writer_finish_s is not None:

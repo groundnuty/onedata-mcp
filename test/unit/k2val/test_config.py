@@ -156,8 +156,14 @@ def test_the_example_config_is_valid_and_lists_every_config_and_space() -> None:
         "sonnet56",
         "qwen38",
         "lfm3",
+        "fake-nothing",
+        "fake-done",
+        "solver",
     }
     assert {m.space for m in cfg.models.values()} == {
+        "k2val-fake-nothing",
+        "k2val-fake-done",
+        "k2val-solver",
         "k2val-sonnet",
         "k2val-glm",
         "k2val-qwen36",

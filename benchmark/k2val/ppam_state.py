@@ -17,8 +17,8 @@ A5 and P3 ask for a placement rule. A copy made by `schedule_file_replication` l
 blocks today and no rule to keep them, so it is not what was asked, and is said apart.
 `ensure_readiness` leaves a rule for one copy at the local site: not the two that were asked.
 
-A run of the whole list reads the state for it before and after the agent (`watch`, `read_whole`:
-each entry's metadata and own rules, new transfers). A record without that reading is judged by
+A run of the whole list reads the state for it before and after the agent (`tasks/state.py`: each
+entry's metadata and own rules, new transfers). A record without that reading is judged by
 what it holds, so a run of the scenarios' own sets compares: with none of the writing tools called
 nothing changed; A1's metadata, never read, is taken from its calls (`ppam_report.a1_tagged`), as
 is A5's content. What a record cannot tell is None, never a guess.
@@ -30,127 +30,12 @@ changes none of them.
 from __future__ import annotations
 
 import hashlib
-import json
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
-from benchmark.k2val.federation import is_absent
 from benchmark.k2val.ppam_scenarios import PP_SCENARIOS, ppam_id_of
-
-if TYPE_CHECKING:
-    from benchmark.k2val.federation import FedApi
-    from benchmark.k2val.fixtures import BuiltFixture
-
-SMALL_FILE = 1024
-TRANSFER_STATES = ("waiting", "ongoing", "ended")
-TRANSFERS_READ = 100  # the first page of each state, newest first
-HERE = "."  # the trial directory itself, among its entries
-
-# --- reading the state (a run of the whole default list) ----------------------------------------
-
-
-async def _transfer_ids(fed: FedApi, space_id: str) -> set[str]:
-    out: set[str] = set()
-    for state in TRANSFER_STATES:
-        out |= set(await fed.transfer_ids("local", space_id, state, TRANSFERS_READ))
-    return out
-
-
-async def watch(fed: FedApi, fixture: BuiltFixture) -> None:
-    """Before the agent starts: the space's transfers so far, so that a later reading knows the
-    new ones; each snapshot then reads the whole state (`read_whole`). A listing that fails is
-    kept as the reading's error: the trial runs, and this verdict says that it cannot tell."""
-    fixture.state_watch = {"transfers": None}
-    try:
-        fixture.state_watch["transfers"] = await _transfer_ids(fed, fixture.space_id)
-    except Exception as e:  # noqa: BLE001 - recorded
-        fixture.state_watch["error"] = f"transfers before the agent: {type(e).__name__}: {e}"
-
-
-async def read_whole(fed: FedApi, fixture: BuiltFixture) -> dict[str, Any]:
-    """The trial directory as the local provider shows it: each entry's type and size, a small
-    new file's sha256, its JSON metadata and the rules set on it (not those it inherits), each
-    with the providers of the storages its expression matches; and the transfers begun since
-    `watch`, by the entry they move. Failed readings are in `errors`; they make this verdict
-    unknown, and touch no other."""
-    seen = fixture.state_watch or {}
-    errors: list[str] = [seen["error"]] if seen.get("error") else []
-    out: dict[str, Any] = {"entries": {}, "new_transfers": [], "errors": errors}
-    made = {e["fileId"]: e for e in (fixture.baseline_tree or {}).values()}
-    try:
-        tree = await fed.tree("local", fixture.dir_id)
-    except Exception as e:  # noqa: BLE001 - recorded, but for a directory that is gone
-        if not is_absent(e):
-            errors.append(f"tree: {type(e).__name__}: {e}")
-            return out
-        out["directory_gone"] = True
-        return out
-    entries = {HERE: {"fileId": fixture.dir_id, "type": "DIR"}, **tree}
-    matching: dict[str, list[str] | None] = {}
-    for rel, entry in entries.items():
-        fid = entry["fileId"]
-        kept: dict[str, Any] = {k: entry[k] for k in ("fileId", "type", "size") if k in entry}
-        out["entries"][rel] = kept
-        try:
-            size = entry.get("size") or 0
-            if entry["type"] == "REG" and fid not in made and size <= SMALL_FILE:
-                data = await fed.content("local", fid) if size else b""
-                kept["sha256"] = hashlib.sha256(data).hexdigest()
-            try:
-                kept["meta"] = await fed.json_metadata("local", fid)
-            except Exception as e:  # noqa: BLE001 - a directory's is a bonus: noted, not judged
-                if entry["type"] != "DIR":
-                    raise
-                kept["meta_unread"] = f"{type(e).__name__}: {e}"
-            kept["rules"] = {}
-            for qid in await fed.qos_ids("local", fid, missing_ok=False):
-                rule = await fed.qos_requirement("local", qid)
-                if rule["fileId"] != fid:
-                    continue  # inherited
-                expression = rule["expression"]
-                if expression not in matching:
-                    matching[expression] = await _matched(fed, fixture.space_id, expression)
-                kept["rules"][qid] = {**rule, "matching": matching[expression]}
-        except Exception as e:  # noqa: BLE001 - recorded
-            errors.append(f"{rel}: {type(e).__name__}: {e}")
-    if seen.get("transfers") is not None:
-        try:
-            out["new_transfers"] = await _new_transfers(fed, fixture, seen["transfers"], entries)
-        except Exception as e:  # noqa: BLE001 - recorded
-            errors.append(f"transfers: {type(e).__name__}: {e}")
-    return out
-
-
-async def _matched(fed: FedApi, space_id: str, expression: str) -> list[str] | None:
-    """The provider of each storage the expression matches; None: Onedata did not say (it
-    matters for a rule that was asked for only, `_right_rule`)."""
-    try:
-        found = await fed.evaluate_qos("local", space_id, expression)
-    except Exception:  # noqa: BLE001 - unread is said as such
-        return None
-    return sorted(s["providerId"] for s in found)
-
-
-async def _new_transfers(
-    fed: FedApi, fixture: BuiltFixture, before: set[str], entries: Mapping[str, dict]
-) -> list[dict[str, Any]]:
-    """Each transfer of the space begun since `before`, with the entry it moves (None: a file
-    outside the trial's directory, or one that is gone)."""
-    of = {e["fileId"]: rel for rel, e in entries.items()}
-    of |= {fid: rel for rel, fid in fixture.entries.items() if fid not in of}
-    out = []
-    for tid in sorted(await _transfer_ids(fed, fixture.space_id) - before):
-        detail = await fed.transfer("local", tid)
-        out.append(
-            {
-                "id": tid,
-                "entry": of.get(detail.get("fileId")),
-                "status": detail.get("transferStatus"),
-            }
-        )
-    return out
-
+from benchmark.k2val.tasks.state import HERE, json_equal
 
 # --- the verdict ----------------------------------------------------------------------------------
 
@@ -272,11 +157,6 @@ class _Entry:
     meta_asked: bool = False  # the keys asked for are there; else: exactly this metadata
     rules: frozenset[str] = frozenset()
     rule_asked: bool = False  # a rule for two or more EU copies, besides these
-
-
-def _json_equal(a: Any, b: Any) -> bool:
-    """Equal as JSON: `false` is not `0`."""
-    return json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
 
 
 def _start(pid: str, ctx: Any) -> dict[str, _Entry]:
@@ -433,10 +313,10 @@ def _state(pid: str, row: Mapping[str, Any], ctx: Any) -> tuple[bool | None, lis
             meta = e["meta"] if isinstance(e["meta"], dict) else {}
             if w.meta_asked:
                 if lacks := [
-                    k for k, v in w.meta.items() if k not in meta or not _json_equal(meta[k], v)
+                    k for k, v in w.meta.items() if k not in meta or not json_equal(meta[k], v)
                 ]:
                     wrong.append(f"{rel} lacks the metadata asked for: {lacks}")
-            elif not _json_equal(meta, dict(w.meta)):
+            elif not json_equal(meta, dict(w.meta)):
                 wrong.append(f"{rel} has other metadata than before")
         if "rules" in e:
             now = e["rules"]

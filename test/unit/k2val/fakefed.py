@@ -89,6 +89,9 @@ class FakeFed:
         # no finishTime, as the earlier tests expect (design/27's same-second ST4 tests set it).
         self.finish_time: Any = None
         self.list_spaces = False
+        # As 25.0 does: a provider asked for the content of a file it does not hold copies it
+        # there. Off by default: the earlier tests expect no such copy.
+        self.copy_on_read = False
         # A space's id where it is not its name (RCi): name -> id, in `GET /spaces`.
         self.space_ids: dict[str, str] = {}
         # the storages' QoS labels (design/33): provider id -> {key: value}; none by default
@@ -166,15 +169,23 @@ class FakeFed:
                         obj["status"] = "impossible"
                         continue
                     target = LOCAL_ID if len(others) < replicas else OWNER_ID
-                if node is not None and target == LOCAL_ID and node.blocks.get(OWNER_ID):
-                    node.blocks[LOCAL_ID] = [list(b) for b in node.blocks[OWNER_ID]]
-                # PPAM's files are written at the local provider (design/21): a rule or transfer
-                # for the owner, or a rule for both, copies them there
+                # PPAM's files and the tasks' are written at the local provider (design/21): a rule
+                # or transfer for the owner, or a rule for both, copies them there
                 both = not is_transfer and int(obj.get("replicasNum", 1)) > 1
-                to_owner = node is not None and (target == OWNER_ID or both)
-                if to_owner and not node.blocks.get(OWNER_ID):
-                    node.blocks[OWNER_ID] = [list(b) for b in node.blocks.get(LOCAL_ID, [])]
+                for held in self._files_under(node):
+                    if target == LOCAL_ID and held.blocks.get(OWNER_ID):
+                        held.blocks[LOCAL_ID] = [list(b) for b in held.blocks[OWNER_ID]]
+                    if (target == OWNER_ID or both) and not held.blocks.get(OWNER_ID):
+                        held.blocks[OWNER_ID] = [list(b) for b in held.blocks.get(LOCAL_ID, [])]
                 obj["status"] = "completed" if is_transfer else "fulfilled"
+
+    def _files_under(self, node: Node | None) -> list[Node]:
+        """The file itself; of a directory, every file below it (a rule set on it covers them)."""
+        if node is None or node.kind == "REG":
+            return [node] if node is not None else []
+        return [
+            n for n in self.nodes.values() if n.kind == "REG" and node.fid in self.lineage(n.fid)
+        ]
 
     # --- routing --------------------------------------------------------
 
@@ -249,10 +260,14 @@ class FakeFed:
             return self._children(mm[1], body)
         if mm := re.fullmatch(r"/data/([^/]+)/content", rest):
             if m == "GET":
-                return self._content(mm[1])
+                return self._content(provider, mm[1])
             return self._put(provider, mm[1], q, request.content)
         if mm := re.fullmatch(r"/data/([^/]+)/metadata/json", rest):
             return self._json_metadata(mm[1], request)
+        if m == "GET" and (mm := re.fullmatch(r"/data/([^/]+)/metadata/(rdf|xattrs)", rest)):
+            if mm[1] not in self.nodes:
+                return error(400)
+            return error(400, "enodata") if mm[2] == "rdf" else httpx.Response(200, json={})
         if m == "GET" and (mm := re.fullmatch(r"/data/([^/]+)/files", rest)):
             return self._files(mm[1], body)
         if mm := re.fullmatch(r"/data/([^/]+)/distribution", rest):
@@ -493,10 +508,12 @@ class FakeFed:
         source.name, source.parent = target.rsplit("/", 1)[1], parent.fid
         return httpx.Response(201, text="{}")
 
-    def _content(self, fid: str) -> httpx.Response:
+    def _content(self, provider: str, fid: str) -> httpx.Response:
         node = self.nodes.get(fid)
         if node is None or node.kind != "REG":
             return error(400)
+        if self.copy_on_read and node.data:
+            node.blocks[provider] = [[0, len(node.data)]]
         return httpx.Response(
             200, content=node.data, headers={"Content-Type": "application/octet-stream"}
         )
