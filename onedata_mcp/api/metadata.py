@@ -9,6 +9,7 @@ metadata. No harvester / OpenSearch dependency — see
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from onedata_mcp.api.files import get_file_metadata, list_files_recursively
@@ -169,6 +170,14 @@ def _as_absolute(space: str, parts: list[str], trailing: bool) -> str | None:
     return "/" + "/".join(parts) + ("/" if trailing else "")
 
 
+def _is_value(value: Any, asked: str) -> bool:
+    """Whether a value is the one asked for: as Python prints it, or, for true, false and null, as
+    JSON writes them, which is how they were given and how a reading shows them (M-221)."""
+    if str(value) == asked:
+        return True
+    return (value is None or isinstance(value, bool)) and json.dumps(value) == asked
+
+
 def _matches(metadata: Any, clauses: list[tuple[str, str | None]]) -> tuple[bool, list[str]]:
     """Return (all_clauses_matched, list_of_matched_keys).
 
@@ -181,7 +190,7 @@ def _matches(metadata: Any, clauses: list[tuple[str, str | None]]) -> tuple[bool
     for key, expected in clauses:
         if key not in metadata:
             return False, []
-        if expected is not None and str(metadata[key]) != expected:
+        if expected is not None and not _is_value(metadata[key], expected):
             return False, []
         matched.append(key)
     return True, matched

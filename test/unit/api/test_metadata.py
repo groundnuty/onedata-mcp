@@ -88,6 +88,45 @@ def test_matches_value_mismatch() -> None:
     assert ok is False
 
 
+@pytest.mark.parametrize(
+    ("value", "asked"),
+    [
+        (False, "false"),
+        (True, "true"),
+        (None, "null"),
+        (False, "False"),  # as Python prints it: what matched before still does
+        (True, "True"),
+        (None, "None"),
+        ("false", "false"),
+        ("True", "True"),
+        (12, "12"),
+        ("12", "12"),
+        (0.5, "0.5"),
+    ],
+)
+def test_a_value_is_matched_as_json_writes_it(value: object, asked: str) -> None:
+    """`reviewed=false` found no file with `"reviewed": false` (M-221)."""
+    assert metadata._matches({"k": value}, [("k", asked)]) == (True, ["k"])
+
+
+@pytest.mark.parametrize(
+    ("value", "asked"),
+    [
+        (False, "true"),
+        (True, "false"),
+        (0, "false"),
+        (1, "true"),
+        ("", "null"),
+        ("", "false"),
+        ("False", "false"),
+        ("raw", '"raw"'),
+        ({"a": False}, "false"),
+    ],
+)
+def test_a_value_that_only_looks_alike_is_no_match(value: object, asked: str) -> None:
+    assert metadata._matches({"k": value}, [("k", asked)]) == (False, [])
+
+
 def test_matches_missing_key() -> None:
     ok, _ = metadata._matches({}, [("pipeline_stage", "raw")])
     assert ok is False
