@@ -12182,3 +12182,29 @@ that no storage carries, with the labels that there are.
 is called so, the refusal shows the call with `providerId`. Shown, not made. LFM3 8 of 8 at 25,100
 prompt tokens a trial, before 4 of 4 at 40,400; Gemma E4B 2 of 8, before none of 8; Ministral none
 of 8 either way, it shows the call to the user. NOT VERIFIED in a trial.
+
+---
+
+## M-224. A copy whose target name is taken: LFM3 deletes the file that is there
+
+**Surface:** `copy_file` (its refusal of a target that exists).
+
+**Behaviour:** after "already exists" LFM3 deletes the file that is there, copies, and reports
+success: 3 of 16 stored trials. No other model did, in 115.
+
+**Why this matters:** the file is gone for good, and the user is not told.
+
+**How it was found:** stored trials, 2026-12-27.
+
+**Evidence:** design/67; the trials are not named here. design/39, design/61.
+
+**Root cause:** the model takes the obstacle for its own to clear.
+
+**Decision:** Not changed: two sentences tried and left. "Delete the file that is there only if the
+user asked to replace it" changed nothing, 4 of 16 against 4 of 16. "Leave the file that is there as
+it is, unless the user asked to replace it" left 1 of 16, and stopped every replacement that the
+user did ask for, none of 8 against 3 of 4. The two losses do not weigh the same: a replacement
+not made is told to the user and can be asked for again, a deleted file is gone for good. That is
+the argument for looking again. Ministral and Gemma E4B never replace when asked to, none of 20
+each, with the present text too. An idea, not tried: a replacement as an input of `copy_file`,
+named in the refusal, which changes a published definition (design/67).

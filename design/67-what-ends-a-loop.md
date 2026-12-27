@@ -1,6 +1,6 @@
 # What ends a loop: a call that works
 
-Status: built 2026-12-27 on `feat/bielik-loops`: M-191, M-192, M-214, M-216, M-217, M-223. **Built, and behind a small-model gate, off by default (design/49):** M-195, M-215. **Built and taken out:** M-213. **Tried and rejected:** M-196, M-218, M-219, M-222. Unit tests on a fake federation, and whole tasks of four models, Bielik 11B, Ministral 3 8B, LFM3 1.7B and Gemma 4 E4B, on a simulated one; no live run, no trial: NOT VERIFIED.
+Status: built 2026-12-27 on `feat/bielik-loops`: M-191, M-192, M-214, M-216, M-217, M-223. **Built, and behind a small-model gate, off by default (design/49):** M-195, M-215. **Built and taken out:** M-213. **Tried and rejected:** M-196, M-218, M-219, M-222, M-224. Unit tests on a fake federation, and whole tasks of four models, Bielik 11B, Ministral 3 8B, LFM3 1.7B and Gemma 4 E4B, on a simulated one; no live run, no trial: NOT VERIFIED.
 
 Bielik makes one call again and again until its rounds or its tokens are used up: in 26,394 stored trials of all models some 50 ended in ten or more of the same call. design/62 left four changes for it, which waited until it could be served again.
 
@@ -222,6 +222,21 @@ In the stored runs 44 of 30,132 trials hold a path that was refused three times 
 | the harm case: a storage that no label names, nothing added | **6 of 8**; 4 of 4 | **7 of 8**; 4 of 4 | 8 of 8; 4 of 4 |
 
 **A list of what exists is read as a menu.** Asked for NVMe storage and for SSD, Ministral took `region=alps` and `campus=lakeside` from the list, and reported the rule as added; LFM3 did it once, for NVMe. It does the same with the labels of another refusal: asked for a copy at one site on a storage with `country=EU`, which none carries, it made the rule with `geo=EU` in 4 of 5 trials, 2 of 3 with M-214's new text and 2 of 2 without. The user can tell only by the label that the answer names. For `disk=ssd` and `tier=gold` it did so in none of 7. And the model that had given up gives up as before: Gemma E4B repeats the labels to the user and asks which one is meant.
+
+## M-224. A copy whose target name is taken: two warnings tried, and left
+
+"… already exists as a regular file, so nothing was copied. This tool never overwrites. The copy was not made: tell the user so, and why." In stored trials LFM3 deleted that file, copied, and reported success, 3 of 16; no other model did, in 115. Two sentences were tried behind the refusal, with the sizes, by which it is another file: (a) "Delete the file that is there only if the user asked to replace it." and (b) "Leave the file that is there as it is, unless the user asked to replace it."
+
+| LFM3 | as it is | (a) | (b) |
+|---|---|---|---|
+| a copy asked for, no more: the file that was there is deleted | 4 of 16 | 4 of 16 | 1 of 16 |
+| a replacement asked for: made | 3 of 4 | 3 of 8 | **none of 8** |
+
+- **(a) helps nobody:** the condition is read past, as in M-198, and deleting is named.
+- **(b) protects the file and stops the wish as well.** By what was set before the run, 3 of 8 more wanted replacements lost, it is out, and it is no small-model gate either: 1 of 16 against 4 of 16 can be chance, and none of 8 is not.
+- **Why to look again:** the two losses do not weigh the same. A replacement that is not made is told to the user and can be asked for again. A deleted file is gone for good, and LFM3 does not say so.
+- **Ministral and Gemma E4B never replace when they are asked to,** none of 20 each, with the present text too: they tell the user, as the refusal says. They deleted nothing, 24 of 24 each. So of the three only LFM3 fulfils that wish today, by deleting.
+- **The clean way, an idea:** a replacement as an input of `copy_file`, named in the refusal, so that no deletion is needed. It changes a published definition and belongs to the work on the set of tools. Two questions come first: does LFM3 set the input unasked as often as it deletes now, and do the other two begin to replace?
 
 ## Re-check
 
