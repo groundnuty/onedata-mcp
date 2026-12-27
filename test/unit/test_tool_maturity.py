@@ -120,8 +120,15 @@ def test_explicit_unknown_names_ignored(monkeypatch: pytest.MonkeyPatch) -> None
 # --- end-to-end against the live server ------------------------------------
 
 
-def test_default_server_exposes_all_23() -> None:
-    assert len(_registered()) == len(tm.ALL_KNOWN) == 23
+def test_default_server_exposes_all_24() -> None:
+    assert len(_registered()) == len(tm.ALL_KNOWN) == 24
+
+
+def test_copy_file_is_ours_and_stable_by_the_operators_decision() -> None:
+    """On the default list since 2026-12-26: decided, not promoted by the protocol (design/10,
+    "copy_file joins the default list"), so its K=8 run is owed."""
+    assert "copy_file" in tm.STABLE and "copy_file" not in tm.FLAG_GATED
+    assert (tm.maturity_of("copy_file"), tm.origin_of("copy_file")) == ("stable", "ours")
 
 
 def test_readiness_tools_are_ours_and_stable() -> None:

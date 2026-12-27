@@ -93,8 +93,8 @@ def surface_table_for(
 def take_default_list(cfg: K2valConfig) -> DefaultList:
     """The default list of the server this config's trials reach, asked of the server itself. A
     writing tool that the guard has no rule for (`scoring.write_targets`) is refused: a write
-    outside the trial's directory would not be seen. So is a preview tool, which the server's
-    own code lists only with the flag on."""
+    outside the trial's directory would not be seen. So is a preview tool, which the harness's
+    own server lists only with the flag on (another checkout says itself what it lists)."""
     from benchmark.k2val import server_under_test as sut
     from benchmark.k2val.scoring import SPECIAL_WRITE_TOOLS, WRITE_TARGET_ARGS
     from onedata_mcp.token_policy import WRITE_TOOL_NAMES
@@ -111,7 +111,7 @@ def take_default_list(cfg: K2valConfig) -> DefaultList:
     names = frozenset(row["name"] for row in rows)
     if not names:
         raise ConfigError("--offer all: the server lists no tool")
-    if preview := sorted(names & (FLAG_GATED if own else {"copy_file"})):
+    if own and (preview := sorted(names & FLAG_GATED)):
         raise ConfigError(f"--offer all: the server's default list holds preview tools: {preview}")
     guarded = {*WRITE_TARGET_ARGS, *SPECIAL_WRITE_TOOLS} & WRITE_TOOL_NAMES
     if unguarded := sorted({row["name"] for row in rows if _writes(row)} - guarded):
@@ -136,7 +136,8 @@ def with_offer(cfg: K2valConfig, mode: str) -> K2valConfig:
 
 def refuse_scenarios(cfg: K2valConfig, scenarios: Iterable[Scenario]) -> str | None:
     """Why these scenarios cannot run on the default list, or None: one that exercises a tool the
-    server does not list by default (`copy_file`'s: a preview tool) has nothing to exercise."""
+    server does not list by default has nothing to exercise (`copy_file`'s, on a checkout from
+    before 2026-12-26)."""
     from benchmark.k2val.scenarios import TOOL_UNDER_TEST
 
     if cfg.default_list is None:

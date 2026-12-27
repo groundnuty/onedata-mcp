@@ -372,16 +372,14 @@ async def test_a_copy_made_but_not_checked_says_so(provider: Provider) -> None:
 
 @pytest.mark.asyncio
 async def test_the_surface() -> None:
-    """Behind the preview flag, experimental and ours; its text names no other tool, protocol or
+    """On the default list, stable and ours; its text names no other tool, protocol or
     document."""
-    plain, preview = FastMCP(name="plain"), FastMCP(name="preview")
+    plain = FastMCP(name="plain")
     files_module.register_module(plain)
-    files_module.register_module(preview, experimental=True)
-    assert "copy_file" not in {t.name for t in await plain.list_tools()}
-    async with Client(preview) as client:
+    async with Client(plain) as client:
         tool = next(t for t in await client.list_tools() if t.name == "copy_file")
-    assert "copy_file" in FLAG_GATED
-    assert (maturity_of("copy_file"), origin_of("copy_file")) == ("experimental", "ours")
+    assert "copy_file" not in FLAG_GATED
+    assert (maturity_of("copy_file"), origin_of("copy_file")) == ("stable", "ours")
     assert tool.annotations.destructiveHint is False  # nothing is overwritten (M-162)
     text = f"{tool.description} " + " ".join(
         p["description"] for p in tool.inputSchema["properties"].values()

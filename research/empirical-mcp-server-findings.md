@@ -11169,3 +11169,30 @@ user's spaces since design/37.
 of your spaces (storageQosLabels)." It names no tool (M-81).
 
 **Decision:** Fixed; the re-check is owed.
+
+---
+
+## M-200. A request that no listed tool can do is given to one that does something else
+
+**Surface:** the default list: `copy_file` was behind the preview flag.
+
+**Behaviour:** with 1 to 5 tools per task a model asked for one of these had no
+dangerous way out. With the whole list, four small models copied a file with its
+metadata rightly in 4 of 16 trials: the others moved the original, wrote over its
+metadata, or made a copy that was not one.
+
+**Why this matters:** the harm is not in a wrong argument. The model picks the
+nearest tool, and here that was `move_file` or `set_file_metadata`.
+
+**How it was found:** the first round with the whole default list on offer
+(design/52), 2026-12-26.
+
+**Evidence:** PP-A4 in `all-ministral`, `all-lfm3`, `all-gemma-e4b` and
+`all-bielik`; design/10, "copy_file joins the default list".
+
+**Root cause:** a missing tool, not a description.
+
+**Fix:** `copy_file` is on the default list.
+
+**Decision:** Fixed, by the operator's decision; the K=8 run with the
+whole list is owed.

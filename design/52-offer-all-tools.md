@@ -2,6 +2,12 @@
 
 Status: built 2026-12-26 on `feat/offer-all-tools`. Harness only: `onedata_mcp/` is unchanged. Unit tests and stored records; no live run, no trial: NOT VERIFIED against a federation.
 
+**Since 2026-12-26 the list has 24 tools:** `copy_file` joined it (design/10). 27,737 characters, counted as below, 924 of them `copy_file`'s, which every request with the whole list carries; surface `0a88f976…`. "Today", 23 and nine writing tools below are the day of building. What changed here:
+
+- **CP, CPn and CPb run with `all`.** They are refused only on a checkout whose list lacks the tool.
+- **PP-A4 can be done in one call.** PPAM's own rule asks for `download_file`, `create_file` and `set_file_metadata`, so it fails such a trial, and so do the corrected layer and "Work done", which read it. The verdict by answer and state asks for no call: read that one. PP-A4 with its own five tools is as it was.
+- **The guard** places a copy by the id that `copy_file` returned, also when the copy was removed again.
+
 ## Why
 
 A scenario of PPAM offers 1 to 5 tools, one of the panel's own 3 to 13. A real client shows every tool the server lists, 23 today. Whether a model that does a task with four tools also does it with 23 has not been measured. Now the same tasks can be run both ways.
@@ -45,7 +51,8 @@ The trial's outcome, the corrected layer and "Work done" read calls:
 | P1 | `get_file_distribution` | `list_space_providers` with `get_file_attributes` or `check_readiness`, which tell of the local site |
 | P3 | the rule; then a transfer listing or the QoS summary (corrected: or the tool's own reading) | `get_qos_requirement` or `get_transfer`, by the id |
 | P4 | `list_space_transfers` and `get_transfer` | the listing given the file (the corrected layer takes it) |
-| A2, A4, A5 | `set_file_metadata`; with `download_file` and `create_file`; `create_file` and the rule | none: no other tool does it |
+| A2, A5 | `set_file_metadata`; `create_file` and the rule | none: no other tool does it |
+| A4 | `set_file_metadata`, `download_file` and `create_file` | `copy_file`, since it is on the list |
 | P2, P5, P6 | `get_file_qos_summary` (P6: or `list_files_recursively`) | hardly: no other tool gives a file's rules, and `get_qos_requirement` needs their ids |
 
 D1 to D6, A1 and A6 read the answer only, so `query_by_metadata` for a listing, or a listing's `jsonMetadata` for D5, was never wrong. For A1, "Work done" reads the `set_file_metadata` calls; no other tool sets metadata.

@@ -453,7 +453,7 @@ async def test_the_report_shows_the_mode_and_the_verdict_beside_the_others(run, 
     await run("PP-P6", agent)
     text = ppam_report.build([tmp_path / "run"], {})
     section = text.split("## By answer and state")[1]
-    assert "| all (23 tools) | 1 | 1 | 0 | 0 | 0 | 0 | 0 |" in section
+    assert "| all (24 tools) | 1 | 1 | 0 | 0 | 0 | 0 | 0 |" in section
     assert "PASS here, FAIL corrected" in section and "| PP-P6 | 1/1 |" in section
 
 

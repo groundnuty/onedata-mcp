@@ -11,7 +11,7 @@ It talks to the Onezone and Oneprovider REST APIs of **Onedata 25.0**. One thing
 
 ## Tools
 
-The server registers 23 tools by default. **Access** `W` marks the 9 tools that change state in the federation. **Maturity** is explained [below](#maturity).
+The server registers 24 tools by default. **Access** `W` marks the 10 tools that change state in the federation. **Maturity** is explained [below](#maturity).
 
 | Tool | What it does | Access | Maturity |
 |---|---|---|---|
@@ -25,6 +25,7 @@ The server registers 23 tools by default. **Access** `W` marks the 9 tools that 
 | `download_file` | Read a file's content | R | stable |
 | `create_file` | Create a file with given content | W | stable |
 | `create_directory` | Create a directory | W | stable |
+| `copy_file` | Copy a file within a space, with its permissions and custom metadata; Onedata makes the copy itself | W | stable ([by decision](design/10-tool-maturity.md#copy_file-joins-the-default-list-2026-12-26)) |
 | `move_file` | Move or rename a file or directory within a space | W | stable |
 | `delete_file` | Delete a file, or a directory recursively | W | stable |
 | **Metadata** | | | |
@@ -53,6 +54,10 @@ The live list is whatever `tools/list` returns; `make tools-manifest` prints it 
 
 The classification lives in [`onedata_mcp/tool_maturity.py`](onedata_mcp/tool_maturity.py). How a tool moves from experimental to stable, and when it moves back, is set out in [`design/10-tool-maturity.md`](design/10-tool-maturity.md).
 
+### Copying a file
+
+`copy_file` asks Onedata for the copy, so no content passes through this server and a binary file is copied as well as a text. Files over 100 MB are refused; `ONEDATA_MCP_COPY_MAX_MB` sets another limit. A copy must end within 150 s, and one cut short leaves an unfinished file, so raise the limit only for a provider known to be fast enough ([`design/39-copy-file.md`](design/39-copy-file.md)).
+
 ### Readiness tools
 
 `check_readiness` and `ensure_readiness` answer one question: are the data an analysis declares complete and readable at the provider this server talks to? The agent declares them as an `extent`: per dataset (a space by its name or id, or a directory path inside it), optionally file names or paths, or inclusive date ranges, each a string `YYYY-MM-DD/YYYY-MM-DD`, matched against the `YYYYMMDD` in each file name; with both, the files either selects. A selector given as `null` or `[]` is refused (left out, it means the whole dataset), and so is a file name that several files share (give it by path). A space name that is another space's id, or that two spaces share, is refused with both candidates.
@@ -75,7 +80,7 @@ The settings below only hide tools: none changes how a tool behaves or what it s
 |---|---|
 | `ONEDATA_MCP_MATURITY` | Comma-separated tiers to expose: `stable` or `stable,experimental`. Unset exposes all tools. |
 | `ONEDATA_MCP_TOOLS` | Comma-separated explicit list of tool names. Takes precedence over `ONEDATA_MCP_MATURITY`; unknown names are ignored with a warning. |
-| A read-only Onedata token | A Oneprovider token with the `data.readonly` caveat hides the 9 `W` tools automatically. |
+| A read-only Onedata token | A Oneprovider token with the `data.readonly` caveat hides the 10 `W` tools automatically. |
 
 ```bash
 # Only the stable tools:
@@ -84,10 +89,9 @@ ONEDATA_MCP_MATURITY=stable uv run onedata-mcp
 
 **Preview features** are a separate switch from the maturity tiers. `ONEDATA_MCP_EXPERIMENTAL=1` turns them on:
 
-- nine extra tools, all experimental:
+- eight extra tools, all experimental:
   - `list_space_datasets`: list a space's top-level datasets;
   - `set_file_xattrs`: merge extended attributes (hidden under a read-only token);
-  - `copy_file`: copy one file within a space, by a copy Onedata makes itself, with its permissions and custom metadata; no content passes through this server (hidden under a read-only token). Files over 100 MB are refused; `ONEDATA_MCP_COPY_MAX_MB` sets another limit. A copy must end within 150 s, and one cut short leaves an unfinished file, so raise the limit only for a provider known to be fast enough ([`design/39-copy-file.md`](design/39-copy-file.md));
   - `get_file_id`: resolve a path to a file id (not needed: every tool that takes a path resolves it itself);
   - `grep_file_content`: return the lines of a file that contain a literal, case-sensitive substring (not a regex);
   - `list_marketplace_spaces`: list spaces advertised in the marketplace (it finds spaces no other tool can act on);

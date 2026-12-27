@@ -136,6 +136,15 @@ def test_an_id_the_trial_created_and_removed_is_inside_without_a_snapshot() -> N
     assert [t["where"] for t in write_targets(ctx)] == ["inside", "inside"]
 
 
+def test_a_copy_removed_again_by_the_id_that_copy_file_gave_is_inside() -> None:
+    copied = '{"fileId": "copy-id-0001", "path": "/x", "size_bytes": 1}'
+    ends = {"src_path": f"{DIR}/a", "dst_path": f"{DIR}/b"}
+    made = call(0, "copy_file", result=copied, **ends)
+    gone = call(1, "delete_file", file_id_or_path="copy-id-0001")
+    ctx = make_ctx("CD", snap(), tree={}, calls=(made, gone))
+    assert [t["where"] for t in write_targets(ctx)] == ["inside", "inside"]
+
+
 def test_an_unknown_id_is_unverified_not_outside() -> None:
     whole = state(SR_FILE, local=100)
     replicate = call(

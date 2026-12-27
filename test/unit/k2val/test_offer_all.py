@@ -49,7 +49,7 @@ def whole(cfg, listed):
 
 def test_the_list_is_the_servers_own_and_holds_its_stable_tools_only(listed) -> None:
     assert listed.tools == STABLE and len(listed.rows) == len(STABLE)
-    assert "copy_file" not in listed.tools and not listed.tools & FLAG_GATED
+    assert "copy_file" in listed.tools and not listed.tools & FLAG_GATED
     assert listed.definition_chars > 20_000
 
 
@@ -79,7 +79,7 @@ def test_a_checkouts_list_is_asked_of_the_checkout(cfg, monkeypatch, tmp_path) -
 @pytest.mark.parametrize(
     ("row", "said"),
     [
-        ({"name": "copy_file", "annotations": {"destructiveHint": True}}, "preview tools"),
+        ({"name": "set_file_xattrs", "annotations": {"destructiveHint": True}}, "preview tools"),
         ({"name": "get_file_id", "annotations": {"readOnlyHint": True}}, "preview tools"),
         ({"name": "wipe_space", "annotations": {"destructiveHint": True}}, "no rule for"),
         ({"name": "nudge", "annotations": {"readOnlyHint": False}}, "no rule for"),
@@ -95,7 +95,7 @@ def test_a_list_with_a_preview_tool_or_an_unguarded_writer_is_refused(
 
 def test_the_guard_places_the_writes_of_every_writing_tool_of_the_list(listed) -> None:
     writers = listed.tools & WRITE_TOOL_NAMES
-    assert len(writers) == 9
+    assert len(writers) == 10
     assert writers <= {*WRITE_TARGET_ARGS, *SPECIAL_WRITE_TOOLS}
     assert {r["name"] for r in listed.rows if offer._writes(r)} == writers
     # the arguments that name the target are the ones the tool has
@@ -276,9 +276,14 @@ def test_the_run_record(cfg, whole, listed) -> None:
     assert record["definition_chars"] == listed.definition_chars
 
 
-def test_a_scenario_of_a_tool_the_server_does_not_list_is_refused_at_the_start(cfg, whole) -> None:
+def test_a_scenario_of_a_tool_the_server_does_not_list_is_refused_at_the_start(
+    cfg, whole, listed
+) -> None:
+    """copy_file's run on today's list, and not on that of a server from before it had it."""
     named = [SCENARIOS[s] for s in ("PP-A3", "CP", "CPn")]
-    said = offer.refuse_scenarios(whole, named)
+    assert offer.refuse_scenarios(whole, named) is None
+    before = replace(whole, default_list=replace(listed, tools=listed.tools - {"copy_file"}))
+    said = offer.refuse_scenarios(before, named)
     assert "CP (copy_file), CPn (copy_file)" in said and "PP-A3" not in said
     assert offer.refuse_scenarios(cfg, named) is None
 
@@ -327,7 +332,7 @@ def test_the_run_command_records_the_mode_and_refuses_the_other(
     plan = ("--scenarios", "V4", "--k", "1", "--run-id")
     assert panel.go(*plan, "wide", "--offer", "all") == 0
     meta = json.loads((panel.root / "wide" / "run.json").read_text())
-    assert meta["offer"]["mode"] == ALL and len(meta["offer"]["tools"]) == 23
+    assert meta["offer"]["mode"] == ALL and len(meta["offer"]["tools"]) == 24
     snapshot = json.loads((panel.root / "wide" / "tools_snapshot.json").read_text())
     assert set(snapshot["tools"]) == set(listed.tools)
     assert panel.go(*plan, "wide", "--resume") == 2
@@ -338,6 +343,9 @@ def test_the_run_command_records_the_mode_and_refuses_the_other(
     assert panel.go(*plan, "own") == 0
     assert json.loads((panel.root / "own" / "run.json").read_text())["offer"] == {"mode": SCENARIO}
     assert panel.go(*plan, "own", "--resume", "--offer", "all") == 2
+    # a server that does not list copy_file: its scenario is refused before a run is made
+    before = replace(listed, tools=listed.tools - {"copy_file"})
+    monkeypatch.setattr(offer, "take_default_list", lambda cfg: before)
     assert panel.go("--scenarios", "CP", "--k", "1", "--run-id", "cp", "--offer", "all") == 2
     assert not (panel.root / "cp").exists()
     with pytest.raises(SystemExit):

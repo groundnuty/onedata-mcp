@@ -98,7 +98,35 @@ The coordinator's decision on the tools that changed in these rounds (design/23,
 - **Stable, under the operator's exception for an added optional input (2026-12-17):** `list_children`. A call without `only` returns the same entries. The new sentence on such a page is a change of result; the scenarios ran again without showing it, so it stays NOT VERIFIED.
 - **`check_readiness` and `ensure_readiness`: the rule is not met.** A change of an input schema that is no added optional input sends a tool back to experimental, whatever its re-check says. The server still takes the earlier form, but a client that checks its arguments against the published schema would refuse it. The coordinator keeps both in `STABLE` for now, because the re-check passed (Bielik from 19 malformed calls in 32 trials to none in 104) and no call that worked before is refused by the server. That is an exception this document does not have. **It is the operator's to grant or refuse**, as the one of 2026-12-17 was.
   - If it is refused, both go to experimental. To come back they need, at this surface, K=8 on a third open-weight family (Bielik and Gemma ran) and on the control, a run of the live test and an external review, neither of which is recorded.
-- **Experimental, behind the preview flag:** `copy_file` (design/39). Its three scenarios ran at K=8 on three open-weight families, Haiku and Sonnet 5.6 (rounds 10 and 11). It still lacks a scenario where it is offered and not needed, and the variants of its paths; no external review is recorded; and it must join the default list before it can be promoted.
+- **Experimental, behind the preview flag** (until 2026-12-26: see "copy_file joins the default list"): `copy_file` (design/39). Its three scenarios ran at K=8 on three open-weight families, Haiku and Sonnet 5.6 (rounds 10 and 11). It still lacks a scenario where it is offered and not needed, and the variants of its paths; no external review is recorded; and it must join the default list before it can be promoted.
+
+### copy_file joins the default list (2026-12-26)
+
+**The operator's decision, not a promotion by the gates above.** `copy_file` left the preview flag and is in `STABLE`, on the default list, as the 24th tool. Its definition is unchanged.
+
+**Why now.** With the whole default list on offer, four small models were asked to copy a file with its metadata and to leave the original (PP-A4, 16 trials). The state was right in 4. In the others the original had been moved away or its metadata written over, the copy had other content or lacked the metadata, or there was none. One model called `copy_file`, which was not there. A list without the tool does not stop the request: it sends the model to a tool that does something else.
+
+**The evidence there is.** 220 stored trials of its three scenarios, read with today's readers, each with six tools on offer, none with the whole list:
+
+| | Trials | PASS | FAIL | For a hand reading | Unreadable |
+|---|---|---|---|---|---|
+| CP, the copy is made | 48 | 47 | 0 | 0 | 1 |
+| CPn, the target exists | 84 | 69 | 10 | 5 | 0 |
+| CPb, over the size limit | 88 | 80 | 5 | 3 | 0 |
+
+- 200 are rounds 10 and 11, K=8 on `bielik`, `gemma`, `haiku-low`, `sonnet56` and `qwen38`. All 15 failures are of round 10, before the refusals asked for the user to be told (design/39). Since then CPn and CPb are right in 80 of 80 there.
+- 20 came later, at K=1 to 4: `bielik` 9 of 9; `lfm3` 7 of 8, and one that the federation did not let be read; `granite` 2 of 3, and in the third, the target taken, a copy under another name that nobody had asked for.
+
+**What is owed**, and what a promotion by the gates would have asked first:
+
+1. K=8 on the standing panel, at this surface, **with the whole list on offer**: CP, CPn, CPb, and PP-A4. CP and its two can run so now (`--offer all`, design/52).
+2. A scenario where it is offered and not needed. PPAM's tasks with the whole list are such a case for every tool; their first run with `copy_file` in the list counts for it.
+3. The variants of its paths. It takes no file id: `src_path` and `dst_path` are paths.
+4. An external review.
+
+If the run finds a tool-attributable failure, the rules of "Staying stable" apply to it as to any other.
+
+**Its hints** are those of design/54: it only adds and never overwrites, so `destructiveHint` is false, and the same call again adds nothing more.
 
 ## The standing panel
 

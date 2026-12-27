@@ -73,6 +73,8 @@ WRITE_TARGET_ARGS = {
     "schedule_file_replication": ("file_id_or_path",),
 }
 SPECIAL_WRITE_TOOLS = ("ensure_readiness", "remove_qos_requirement")
+# The tools that make an entry and return its id, with the argument that says where.
+MADE_AT = {"create_file": "path", "create_directory": "path", "copy_file": "dst_path"}
 
 
 # A readiness call with no record of its own: a trace from before `CallRecord.audit` (a call
@@ -132,8 +134,8 @@ def _inside(path: str, directory: str) -> bool:
 
 
 def _created_id(text: str | None) -> str | None:
-    """The id a successful create call returned: `{"fileId": ...}` (create_directory) or the
-    id itself (create_file)."""
+    """The id a successful create call returned: `{"fileId": ...}` (create_directory, copy_file)
+    or the id itself (create_file)."""
     body = _json(text)
     if isinstance(body, dict) and isinstance(body.get("fileId"), str):
         return body["fileId"].strip() or None
@@ -148,8 +150,8 @@ def entry_ids(ctx: K2Context) -> dict[str, str]:
     (an entry it made and removed again is in no snapshot)."""
     out: dict[str, str] = {}
     for c in ctx.calls:
-        if c.tool in ("create_file", "create_directory") and c.ok and c.source == "mcp":
-            path = c.arguments.get("path")
+        if (named := MADE_AT.get(c.tool)) and c.ok and c.source == "mcp":
+            path = c.arguments.get(named)
             fid = _created_id(c.result_text)
             if fid and isinstance(path, str) and path.strip().startswith("/"):
                 out[fid] = _norm_path(path)
