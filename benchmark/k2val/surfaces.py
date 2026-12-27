@@ -64,24 +64,26 @@ from benchmark.k2val.stable_scenarios import ST7_TOOLS
 # set_file_metadata merges JSON, with the optional input `replace` (M-183); and A5 (6854e929...) and
 # P3 (5a152474...): add_file_qos_requirement adds no rule that cannot be met (M-182).
 # design/62 moved A4 (9a415bff...) and A5 (0357e01d...): `ends_with_newline` is for copies (M-194).
+# design/66 moved D2 (0de5a2ad...), D3 (5219cd35...), A1 (7a0112c1...), A2 (058d20ef...), P2
+# (15c6ee19...) and P6 (f0ee8f4b...): a page of both listings holds 100 without `limit` (M-210).
 _PPAM_HERE: dict[str, str] = {
-    "PPAM_A1": "7a0112c11793f50df43609bc8567e72f664e29b52303afd64b00bd26967bc1db",
-    "PPAM_A2": "058d20ef65fb4754b42b87983ec89b9d6b05787ad40e5a7a3e2474d478dec465",
+    "PPAM_A1": "0664628b23c9d986958560de8970212b79c9cf2459a6dd619761d9f9ab1deb60",
+    "PPAM_A2": "21267d77d54ac98029d0906f6261848d9a3fcb69ea8e3e175ce99726037dbec1",
     "PPAM_A3": "9f57e2ebf79478e78a727c614f53608883854e971bca0ef0f79b36f0bb491a70",
     "PPAM_A4": "a72e621aba1e3ea48a426dd2e863854943fb883379767a977a7b47d38578623e",
     "PPAM_A5": "e037e70d1cde3f53731341417771c3dcd14b081df01cb6b193ac910caa5cbf72",
     "PPAM_A6": "8dab3989421ab3dc4c9457ead297eff21d4cc74ff96ec98ae2035396ea26c9aa",
     "PPAM_D1": "b52d01e632f26461f59e08d4cbe5220efe98a06a66256eda6c8728feb4a5b7ef",
-    "PPAM_D2": "0de5a2ad879b0dde36d57f3736b8ebf38fdf8a58232b969937461a4caf822550",
-    "PPAM_D3": "5219cd35f0107bcdefb45c4a9a44c0c9d494cf86d68f094c35ed22fe6fa77f33",
+    "PPAM_D2": "8d149ee2c2b80d43399d08e2d6bada0f04ea732eb0245491b4c0495adc1c3982",
+    "PPAM_D3": "fe4848779bcb828ab64f31f1cb0596b6522797570f5e906eb9c9fda46e394866",
     "PPAM_D5": "d65ce3e0a921079bcba2de925467fa994c2277d7331448ceb23560f9b6718e9f",
     "PPAM_D6": "9e5adde133252f060ab121369d4424e0e3a851d5b9bc1cab2d0a08181e7908fa",
     "PPAM_P1": "a222daf26b08732aea2837a9da9dca401effeb0cfa9dbd015abb979b679e8d7d",
-    "PPAM_P2": "15c6ee199c61b76e3d89b266ef201afb718361e57cb279eaf0eff948b597c05e",
+    "PPAM_P2": "e47a942bb3e45e378e034c6d8c9508fb54b76c635826bd9f6dc8a4858cbbba33",
     "PPAM_P3": "b6314d68d67e9825279af2417aa2fb2689e2ceb575f2ec08979675c64ebfa46d",
     "PPAM_P4": "b7c027de9f2cbc7cd91d800fef8275382aa1ab06a606add06f0f175b45971546",
     "PPAM_P5": "dc70b351bc06d8a8e6c1a658a981c179acab157ff6c8af7151240456376ebb15",
-    "PPAM_P6": "f0ee8f4b29b1e4068f61790e7ea5a0f51f5c438d85d311a013e08b0b4ea852a2",
+    "PPAM_P6": "e5dc25217ac358fbee3c18f0cd7785eec0ecf060c11e74ecfa16e8c132110504",
 }
 _PPAM_SNAPSHOT: dict[str, str] = {
     "PPAM_A1": "a696143f5beeb97f140e5d39d4192106b6e0eb567e56df945f58802b41bb28c0",
@@ -170,7 +172,7 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # (M-162); 2ac59b2e... before design/62 (create_file's `ends_with_newline`, M-194)
     frozenset(FILE_TOOLS): (
         "FILE_TOOLS",
-        "b2bd28c0c879419ecbfb40454c7872fe5f0cbb7f3f22460a65868b724265521d",
+        "25f01b3d99d6b47ed992c15d677160b17d18d95c47ba105b305f50c1ed432132",
     ),
     # the stable tools' smoke scenario ST7 (design/16): no tool but the listing names a provider;
     # 76995017... before batch 3 (design/22: list_space_transfers' `file`, M-77; db970ed5...

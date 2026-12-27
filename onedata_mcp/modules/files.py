@@ -1,7 +1,6 @@
 import json
 import re
 from collections.abc import Callable
-from enum import IntEnum
 from typing import Annotated, Any, Optional
 from urllib.parse import urlparse
 
@@ -13,6 +12,7 @@ from onedata_mcp.api import json_text
 from onedata_mcp.api.files import (
     _ID_HEADER_ZEROS,
     _ID_PAYLOAD_STARTS,
+    LISTING_MOST,
     METADATA_TYPES,
     Only,
     _looks_like_directory_intent,
@@ -432,16 +432,6 @@ ONLY_DOC = (
 )
 
 
-class _ListLimit(IntEnum):
-    """list_children's `limit` when left out: published and paged as 10, but told from a 10 that
-    was asked for, since `only` then returns up to 100. The published schema stays as it was."""
-
-    OMITTED = 10
-
-
-LIST_CHILDREN_ONLY_LIMIT = 100
-
-
 # --- create_directory fails safe on what may be a file id ----------------------------------------
 #
 # create_directory is a write tool: a relative value taken for a name under the client's root is
@@ -740,13 +730,10 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         *,
         attributes: AttributeNames = Field(default=None, description=ATTRIBUTE_NAMES_DOC),
         limit: int = Field(
-            default=_ListLimit.OMITTED,
+            default=LISTING_MOST,  # M-210: at 10, models stopped at the first page
             ge=1,
-            le=100,
-            description=(
-                "Maximum number of entries returned (1 to 100). Without it, a page holds up to 10 "
-                "and `only` returns up to 100."
-            ),
+            le=LISTING_MOST,
+            description="Maximum number of entries returned (1 to 100)",
         ),
         offset: int = Field(
             default=0,
@@ -770,8 +757,6 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         parent_id_or_path = await _resolve_with_mcp_root(
             parent_id_or_path, ctx, form=DIRECTORY_FORM
         )
-        if limit is _ListLimit.OMITTED and only is not None:
-            limit = LIST_CHILDREN_ONLY_LIMIT
         # M-199: a miscopied page token is the one this session was given last
         memory = session_memory(ctx)
         where = parent_id_or_path.strip("/")
@@ -780,7 +765,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         listed = await list_children(
             parent_id_or_path,
             attributes=attributes,
-            limit=int(limit),
+            limit=limit,
             offset=offset,
             token=token,
             only=only,
@@ -803,9 +788,9 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             """,
         ),
         limit: int = Field(
-            default=10,
+            default=LISTING_MOST,  # M-210, as list_children's
             ge=1,
-            le=100,
+            le=LISTING_MOST,
             description="Maximum number of files to return",
         ),
         token: PageToken = Field(

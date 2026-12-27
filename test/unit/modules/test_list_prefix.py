@@ -378,7 +378,7 @@ async def test_a_directory_named_like_the_tail_keeps_the_literal_reading(
     result = await _list(files_mcp, parent_id_or_path=f"{D2}/", prefix="d2/datasets/")
     assert _paths(result) == [f"{D2}/d2/datasets/inner.txt"]
     assert "read_as" not in result.data
-    assert _prefixes(fed) == [("d2/datasets/", None, None, 10)]
+    assert _prefixes(fed) == [("d2/datasets/", None, None, 100)]
 
 
 @pytest.mark.parametrize(
@@ -411,7 +411,7 @@ async def test_relative_prefixes_read_as_before(
     base = parent.rstrip("/")
     assert _paths(result) == [f"{base}/{name}" for name in expected]
     assert "read_as" not in result.data
-    assert _prefixes(fed) == [(prefix, None, None, 10)]
+    assert _prefixes(fed) == [(prefix, None, None, 100)]
 
 
 @pytest.mark.parametrize(
@@ -657,7 +657,7 @@ async def test_no_prefix_is_one_listing_as_before(
     result = await _list(files_mcp, parent_id_or_path=f"{D2}/")
     assert _paths(result) == [f"{D2}/{name}" for name in D2_FILES]
     assert "read_as" not in result.data
-    assert _prefixes(fed) == [(None, None, None, 10)]
+    assert _prefixes(fed) == [(None, None, None, 100)]
 
 
 # --- every page of one listing takes the same reading, with nothing remembered ---------------
@@ -769,7 +769,7 @@ async def test_start_after_keeps_the_literal_reading(
     )
     assert _paths(result) == []
     assert "read_as" not in result.data
-    assert _prefixes(fed) == [("d2/datasets/", None, "d2/datasets/beta.txt", 10)]
+    assert _prefixes(fed) == [("d2/datasets/", None, "d2/datasets/beta.txt", 100)]
 
 
 @pytest.mark.asyncio
@@ -786,7 +786,7 @@ async def test_start_after_past_the_literal_matches_stays_literal(
     )
     assert _paths(result) == []
     assert "read_as" not in result.data
-    assert _prefixes(fed) == [("d2/datasets/", None, "d2/datasets/b", 10)]
+    assert _prefixes(fed) == [("d2/datasets/", None, "d2/datasets/b", 100)]
 
 
 @pytest.mark.asyncio
@@ -812,7 +812,7 @@ async def test_a_later_page_with_a_prefix_that_repeats_nothing_makes_no_check(
     fed = _d2()
     httpx_mock.add_callback(fed, is_reusable=True)
     await _list(files_mcp, parent_id_or_path=f"{D2}/", prefix="a", token="0")
-    assert _prefixes(fed) == [("a", "0", None, 10)]
+    assert _prefixes(fed) == [("a", "0", None, 100)]
 
 
 @pytest.mark.asyncio
