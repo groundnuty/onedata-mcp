@@ -88,6 +88,118 @@ def test_matches_value_mismatch() -> None:
     assert ok is False
 
 
+@pytest.mark.parametrize(
+    ("value", "asked"),
+    [
+        (False, "false"),
+        (True, "true"),
+        (None, "null"),
+        (False, "False"),  # as Python prints it: what matched before still does
+        (True, "True"),
+        (None, "None"),
+        ("false", "false"),
+        ("True", "True"),
+        (12, "12"),
+        ("12", "12"),
+        (0.5, "0.5"),
+    ],
+)
+def test_a_value_is_matched_as_json_writes_it(value: object, asked: str) -> None:
+    """`reviewed=false` found no file with `"reviewed": false` (M-221)."""
+    assert metadata._matches({"k": value}, [("k", asked)]) == (True, ["k"])
+
+
+@pytest.mark.parametrize(
+    ("value", "asked"),
+    [
+        (False, "true"),
+        (True, "false"),
+        (0, "false"),
+        (1, "true"),
+        ("", "null"),
+        ("", "false"),
+        ("False", "false"),
+        ("raw", '"raw"'),
+        ({"a": False}, "false"),
+    ],
+)
+def test_a_value_that_only_looks_alike_is_no_match(value: object, asked: str) -> None:
+    assert metadata._matches({"k": value}, [("k", asked)]) == (False, [])
+
+
+@pytest.mark.parametrize(
+    ("value", "asked"),
+    [
+        (["red", "blue"], "blue"),
+        (["red"], "red"),
+        ([3, 5], "5"),
+        ([True, None], "true"),
+        (["red", "blue"], "['red', 'blue']"),  # whole, as Python prints it: as before
+    ],
+)
+def test_a_value_is_matched_in_a_list(value: list, asked: str) -> None:
+    """`colours=blue` found no file whose `colours` is a list with it (M-220)."""
+    assert metadata._matches({"k": value}, [("k", asked)]) == (True, ["k"])
+
+
+@pytest.mark.parametrize(
+    ("value", "asked"),
+    [
+        (["red", "blue"], "green"),
+        (["light blue"], "blue"),  # a part of an item is no match
+        ([], "red"),
+        ([["red"]], "red"),  # nor is an item of a list in the list
+        ({"red": 1}, "red"),
+        ("red, blue", "red"),
+    ],
+)
+def test_what_is_no_item_of_the_list_is_no_match(value: object, asked: str) -> None:
+    assert metadata._matches({"k": value}, [("k", asked)]) == (False, [])
+
+
+@pytest.mark.parametrize(
+    ("stored", "asked", "shown"),
+    [
+        ({"k": ["red", "blue"]}, "blue", {"k": ["red", "blue"]}),
+        ({"k": ["blue"]}, "blue", {"k": ["blue"]}),
+        ({"k": ["blue", "x" * 41, "y" * 40]}, "blue", {"k": ["blue", "x" * 39 + "…", "y" * 40]}),
+        (
+            {"k": ["blue", *range(12)]},
+            "blue",
+            {"k": ["blue", *range(9), "… and 3 more"]},
+        ),
+        ({"k": "blue"}, "blue", None),
+        ({"k": ["blue"]}, "*", None),
+        ({"k": ["blue"]}, "['blue']", None),
+    ],
+)
+@pytest.mark.asyncio
+async def test_a_match_in_a_list_shows_the_whole_list(
+    monkeypatch: pytest.MonkeyPatch,
+    httpx_mock: HTTPXMock,
+    stored: dict,
+    asked: str,
+    shown: dict | None,
+) -> None:
+    """So that "blue and nothing else" can be told from "blue among others"; a match by the value
+    itself is as it was."""
+    _set_env(monkeypatch)
+    data = "https://provider.example/api/v3/oneprovider"
+    httpx_mock.add_response(
+        method="POST", url=f"{data}/lookup-file-id/%2Fmyspace", json={"fileId": "rootId"}
+    )
+    httpx_mock.add_response(
+        method="GET",
+        url=f"{data}/data/rootId/files",
+        json={"files": [{"fileId": "f1", "path": "a.txt"}], "isLast": True, "nextPageToken": None},
+    )
+    httpx_mock.add_response(method="GET", url=f"{data}/data/f1/metadata/json", json=stored)
+    result = await metadata.query_by_metadata("myspace", f"k={asked}")
+    match = {"path": "/myspace/a.txt", "fileId": "f1", "matched_keys": ["k"]}
+    assert result["matches"] == [match if shown is None else {**match, "values": shown}]
+    assert "note" not in result
+
+
 def test_matches_missing_key() -> None:
     ok, _ = metadata._matches({}, [("pipeline_stage", "raw")])
     assert ok is False

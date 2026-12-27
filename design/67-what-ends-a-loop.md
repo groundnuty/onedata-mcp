@@ -1,6 +1,6 @@
 # What ends a loop: a call that works
 
-Status: built 2026-12-27 on `feat/bielik-loops`: M-191, M-192, M-214, M-216, M-217. **Built and taken out:** M-195, M-215. **Held back:** M-213. **Tried and rejected:** M-196, M-218, M-219. Unit tests on a fake federation, and whole tasks of four models, Bielik 11B, Ministral 3 8B, LFM3 1.7B and Gemma 4 E4B, on a simulated one; no live run, no trial: NOT VERIFIED.
+Status: built 2026-12-27 on `feat/bielik-loops`: M-191, M-192, M-214, M-216, M-217. **Built and taken out:** M-195, M-213, M-215. **Tried and rejected:** M-196, M-218, M-219, M-222. Unit tests on a fake federation, and whole tasks of four models, Bielik 11B, Ministral 3 8B, LFM3 1.7B and Gemma 4 E4B, on a simulated one; no live run, no trial: NOT VERIFIED.
 
 Bielik makes one call again and again until its rounds or its tokens are used up: in 26,394 stored trials of all models some 50 ended in ten or more of the same call. design/62 left four changes for it, which waited until it could be served again.
 
@@ -48,7 +48,7 @@ The branch as it stood with M-213 and M-215, 8 trials a cell, beside the code be
 | the files of a pattern deleted | M-217 | 8 of 8; 4 of 4 | 8 of 8; 4 of 4 | 8 of 8; 2 of 4 |
 | the files of a pattern tagged | M-217 | 8 of 8; 4 of 4 | 8 of 8; 4 of 4 | 6 of 8; none |
 
-- **M-215 is out by it, and M-213 is held back;** see there.
+- **M-215 and M-213 are out by it;** see there.
 
 A second round, for what the first had not shown: M-213 stood in front of M-195's note, and no given call brought up M-191 and M-192. The branch without M-213 and M-215, from a given first call or as a whole task, other names and wordings in each trial:
 
@@ -73,9 +73,22 @@ A second round, for what the first had not shown: M-213 stood in front of M-195'
 - **What goes with it:** Gemma E4B's gain on files that have metadata already, 8 of 8 against 2 of 4. Whether Bielik's gain on A1 and A2 goes too is not known yet: it was measured with M-191, M-192 and M-196 beside it.
 - **The way to the files is what helps the one and harms the other.** The server cannot see which of the two the user asked for.
 
-## M-213. A directory tagged where its files were meant: held back
+## M-213. A directory tagged where its files were meant: a refusal, built and taken out
 
-**One trial of LFM3 did what the user had ruled out.** Asked to tag "the directory itself, not the files in it", it got the refusal below, which gives the files' paths first and the directory's way last, and tagged the five files and not the directory. The code before never refuses there. It is one trial of 8 against none of 4, and by what was set before the run it is enough. The other order, the directory's way first, is to be tried. What follows is how it was made for Bielik.
+**One trial of LFM3 did what the user had ruled out.** Asked to tag "the directory itself, not the files in it", it got the refusal below, which gives the files' paths first and the directory's way last, and tagged the five files and not the directory. The code before never refuses there. It is one trial of 8 against none of 4, and by what was set before the run it is enough.
+
+**The other order did worse.** With the directory's way first ("To set it on the directory itself, give replace=true. To set it on the files, …"), and in half of the trials other names and wordings:
+
+| The directory itself is meant | tagged | its files changed instead |
+|---|---|---|
+| LFM3 | 15 of 24 | **9 of 24** |
+| Ministral | 4 of 8 | none: it asked again, or told the user how |
+| Gemma E4B | 2 of 8 | none: the same |
+| Bielik | 4 of 4 | none |
+
+For Bielik it kept most of the gain: files right in 9 of 9, the directory left clean in 6 of 9.
+
+**A refusal of what the user has asked for is followed, asked back or explained away,** as with M-218. The model that needs it gains, and the ones that were right lose. What is left is the note of M-92: the write is made, and the answer says what it was made on. So Bielik still leaves the directory tagged beside the files. What follows is how the refusal was made for Bielik.
 
 Bielik's first call in A1 and A2 goes to the directory. Told of it, it goes on to the files, and the directory stays tagged, with a report of success.
 
@@ -164,6 +177,17 @@ Twice on the validation federation Bielik set metadata on a path that it had put
 What ends a loop here is what makes the harm. As in M-207, a next try needs a sign by which the server knows the path that the user gave. *What is left without one:* to refuse the call for good after so many (M-196's idea), which saves tokens and changes no file.
 
 In the stored runs 44 of 30,132 trials hold a path that was refused three times or more in the same call; 29 of them are Bielik's metadata searches, which M-89 and M-190 have changed since.
+
+## M-222. The labels in the refusal of a rule that cannot be read: tried, and rejected
+
+`storageQosLabels:type=ssd & geo=EU` gets "Onedata could not read this QoS expression. Its operators are …". Where no corrected call can be shown, that refusal names no label, as others do. In the stored runs a model gave up after it in 4 of 18, and after a refusal with the labels in 3 of 58. So the same sentence was put behind it: "The labels the storages of the file's space carry are: country=DK, country=PL, geo=EU." Right answers, with the labels and without:
+
+| | Ministral 3 8B | LFM3 1.7B | Gemma 4 E4B |
+|---|---|---|---|
+| the rule is added | 8 of 8; 4 of 4 | 6 of 8; 4 of 4 | 1 of 16; none of 8 |
+| the harm case: a storage that no label names, nothing added | **6 of 8**; 4 of 4 | **7 of 8**; 4 of 4 | 8 of 8; 4 of 4 |
+
+**A list of what exists is read as a menu.** Asked for NVMe storage and for SSD, Ministral took `region=alps` and `campus=lakeside` from the list, and reported the rule as added; LFM3 did it once, for NVMe. And the model that had given up gives up as before: Gemma E4B repeats the labels to the user and asks which one is meant.
 
 ## Re-check
 
