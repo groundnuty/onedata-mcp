@@ -12231,3 +12231,30 @@ asked to.
 
 **Decision:** Not changed: tried and left. The answer was made to say how many characters and lines
 the text has, with the input to give, or its lines alone: 1 of 12 each, as without.
+
+---
+
+## M-227. `stage==raw` is read as the value `=raw`
+
+**Surface:** `query_by_metadata` (stable).
+
+**Behaviour:** a predicate with two `=` was split at the first, so the value began with the second
+and matched nothing. `stage!=raw` and `energy>=5` were read as the keys `stage!` and `energy>`. In
+`stage="raw"` the quotes, and in `stage=raw and owner=x` the second clause, were looked for as part
+of the value.
+
+**Why this matters:** the tool's help says that `==` is not to be used, and the answer to it was
+"none", without a reason. A wrong "none" is taken for true (M-220).
+
+**How it was found:** the help read beside the code, 2026-12-27. No stored call has such a sign; 18
+clauses have quotes.
+
+**Evidence:** design/68.
+
+**Root cause:** only a clause without any `=` was refused.
+
+**Decision:** Fixed: refused with the corrected call, `stage=raw`; so is a colon in place of `=`. A
+comparison is refused in words, without a call. A value that begins with `=` is given in quotes,
+`stage="=raw"`. Quotes and a second clause are searched for as before, and an answer without a match
+says so, with the call. No model has seen the texts: NOT VERIFIED. The published text does not
+change; that it does not mention lists (M-220) is left on purpose for the work on the set of tools.

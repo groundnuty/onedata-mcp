@@ -10,6 +10,7 @@ metadata. No harvester / OpenSearch dependency — see
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from onedata_mcp.api.files import get_file_metadata, list_files_recursively
@@ -21,32 +22,98 @@ MAX_FILES_VISITED = 1000  # hard cap regardless of caller-supplied bounds
 LIST_PAGE_LIMIT = 100  # max per request to list_files_recursively
 
 
+class _OtherSign(ValueError):
+    """A clause has another sign in the place of one '=', and the call is shown (M-227)."""
+
+
+class _Compares(ValueError):
+    """A clause asks for more, less or other than a value, which this tool cannot do (M-227)."""
+
+
+_FINDS_ONLY = (
+    "this tool cannot compare. In the JSON metadata set on files, 'key=value' finds those with "
+    "exactly that value and 'key=*' those with any"
+)
+# `stage!=raw`, `energy >= 5`, `energy>5`. Behind the first "=" such a sign is the value's own.
+_COMPARES = re.compile(r"([^=<>]*?)([!~<>]=)|([\w.:-]*)\s*(<>|<|>)\s*[^\s=]")
+# `stage:raw`, `dc:creator: x`. Not `http://x/y`, nor what has more than one colon to choose from.
+_COLON = re.compile(r"([\w.:-]*[\w.-])\s*:\s+(\S.*)|([\w.-]+)\s*:([^\s:/\\][^:]*)")
+_QUOTED = re.compile(r"""(["'])((?:(?!\1).)*)\1""")
+
+
 def _parse_predicate(predicate: str) -> list[tuple[str, str | None]]:
     """Parse 'key=value & key=* & ...' into [(key, value_or_None), ...].
 
     None marks 'key=*' (match-any). Whitespace around clauses is allowed.
-    Empty clauses raise ValueError.
+    Empty clauses raise ValueError, and so does another sign than one '=': `stage==raw` was read as
+    the value `=raw`, and found nothing (M-227). A value that begins with '=' is given in quotes.
     """
     if not predicate or not predicate.strip():
         raise ValueError("predicate must be a non-empty string")
 
     parsed: list[tuple[str, str | None]] = []
+    corrected: list[str] = []
+    wrong = ""
     for raw in predicate.split("&"):
         clause = raw.strip()
         if not clause:
             raise ValueError(f"empty predicate clause in: {predicate!r}")
-        if "=" not in clause:
+        key, sign, value = _signed(clause)
+        if not sign:
             raise ValueError(
                 f"predicate clause {clause!r} must be 'key=value' or 'key=*' "
                 f"(use single '=', not '==')"
             )
-        key, _, value = clause.partition("=")
-        key = key.strip()
-        value = value.strip()
         if not key:
             raise ValueError(f"predicate clause {clause!r} has empty key")
+        if sign == "==":
+            wrong = wrong or (
+                f"{clause!r} has more than one '='. A value that itself begins with '=' is given "
+                "in quotes. With one '='"
+            )
+        elif sign in (":", ":="):
+            wrong = wrong or f"{clause!r} has '{sign}' in place of '='. With '='"
+        elif sign != "=":
+            raise _Compares(f"{clause!r} asks with '{sign}', and {_FINDS_ONLY}")
+        corrected.append(_written(key, value))
         parsed.append((key, None if value == "*" else value))
+    if wrong:
+        call = _quoted(" & ".join(corrected))
+        raise _OtherSign(f"{wrong}, the call is: predicate={call}")
     return parsed
+
+
+def _written(key: str, value: str | None) -> str:
+    """A clause as this tool takes it: a value that begins with '=' is given in quotes."""
+    quote = ("'" if '"' in value else '"') if value and value.startswith("=") else ""
+    return f"{key}=" + ("*" if value is None else f"{quote}{value}{quote}")
+
+
+def _signed(clause: str) -> tuple[str, str, str]:
+    """A clause's key, its sign and its value: '=', or what stands in its place, such as '==', ':'
+    or '>='. The sign is "" where there is none, or where the value behind another than '=' is
+    missing or has one more '=' in it, so that no call for it is certain."""
+    if compares := _COMPARES.match(clause):
+        key, sign = compares[1] or compares[3] or "", compares[2] or compares[4]
+        return key.strip(), sign, ""
+    key, sign, value = (part.strip() for part in clause.partition("="))
+    if not sign:
+        if not (colon := _COLON.fullmatch(clause)):
+            return key, "", ""
+        key, sign, value = colon[1] or colon[3], ":", (colon[2] or colon[4]).strip()
+    elif (quoted := _QUOTED.fullmatch(value)) and quoted[2].startswith("="):
+        return key, sign, quoted[2]
+    elif more := re.match(r"[=\s]+", value):
+        sign, value = "==", value[more.end() :]
+    elif key.endswith(":"):
+        key, sign = key[:-1].rstrip(), ":="
+    if sign == "=":
+        return key, sign, value
+    if quoted := _QUOTED.fullmatch(value):  # a program's quotes, or JSON's, go with its sign
+        value = quoted[2]
+    elif not value or "=" in value:
+        return key, "", ""
+    return key, sign, value
 
 
 def _depth_of(file_path: str, root_path: str) -> int:
@@ -118,20 +185,66 @@ async def _never_set_note(
     )
 
 
-async def _no_predicate(refused: ValueError, space: str, path: str) -> ValueError:
-    """The refusal of what is no predicate, with the tools that do what was meant (M-192)."""
+# `stage=raw and owner=x`: a second clause that the first one's value holds.
+_JOINED = re.compile(r"\s+(and|or)\s+(?=[\w.:-]+\s*=)", re.IGNORECASE)
+
+
+def _read_whole_note(clauses: list[tuple[str, str | None]]) -> str | None:
+    """What an answer without a match says where quotes, or another clause, were looked for as part
+    of a value: a file on which it is so written is a match, and without one it was probably not
+    meant (M-227)."""
+    parts: list[str] = []
+    whole = quotes = ""
+    for key, value in clauses:
+        first, *rest = _JOINED.split("*" if value is None else value)
+        if rest:
+            whole = whole or f"{value!r} was looked for as one value."
+            if "or" in (word.lower() for word in rest[::2]):
+                return f"{whole} This tool has no 'or': each side of it is a search of its own."
+        elif _QUOTED.fullmatch(first):
+            quotes = quotes or f"The quotes in {_written(key, value)!r} were looked for as part of"
+        parts += [_written(key, first), *rest[1::2]]
+    if not whole and not quotes:
+        return None
+    lead = f"{whole} Clauses are joined by '&'" if whole else f"{quotes} the value. Without them"
+    try:
+        meant = [
+            (key, value and _unquoted(value)) for key, value in _parse_predicate("&".join(parts))
+        ]
+    except ValueError:
+        return f"{lead}."
+    call = _quoted(" & ".join(_written(key, value) for key, value in meant))
+    return f"{lead}, {'so ' if whole else ''}the call is: predicate={call}."
+
+
+def _unquoted(value: str) -> str:
+    quoted = _QUOTED.fullmatch(value)
+    return quoted[2] if quoted else value
+
+
+def _given_root(space: str, path: str) -> str | None:
+    """The directory that `space` and `path` give, as an absolute path; None when they give none."""
     try:
         name, parts = _checked(space, path)
         trailing = path.endswith("/")
-        root = _as_absolute(name, parts, trailing) or _joined(name, parts, trailing)
+        return _as_absolute(name, parts, trailing) or _joined(name, parts, trailing)
     except ValueError:
-        root = None
-    said = (
-        f"Nothing was searched: {refused}. This tool finds files by the JSON metadata set on them."
-    )
-    return ValueError(
-        " ".join(filter(None, (said, await _other_tools(root, "the files under a directory"))))
-    )
+        return None
+
+
+async def _no_predicate(refused: ValueError, space: str, path: str) -> ValueError:
+    """The refusal of what is no predicate, with the tools that do what was meant (M-192). Another
+    sign than one '=' is said to be that, with the call; what compares may be meant of the files
+    and not of their metadata, such as `size>100`, so it gets the other tools too (M-227)."""
+    ways = [f"Nothing was searched: {refused}."]
+    if isinstance(refused, _OtherSign):
+        return ValueError(ways[0])
+    if not isinstance(refused, _Compares):
+        ways.append("This tool finds files by the JSON metadata set on them.")
+    elif await offers("get_file_metadata"):
+        ways.append("The value itself is read with get_file_metadata, one file at a time.")
+    ways.append(await _other_tools(_given_root(space, path), "the files under a directory"))
+    return ValueError(" ".join(filter(None, ways)))
 
 
 def _parts(value: str) -> list[str]:
@@ -260,7 +373,8 @@ async def query_by_metadata(
           "truncated": bool,    # True if any cap fired
           "files_visited": int, # actual count
           "read_as": str,       # only when `path` was read as an absolute path (M-89)
-          "note": str,          # only without a match, when a key asked for is on no file (M-191)
+          "note": str,          # only without a match: a key asked for is on no file (M-191), or
+                                # quotes or a second clause were read as part of a value (M-227)
         }
 
     A `path` that names nothing under the space, and whose first part is the space, is read as
@@ -370,6 +484,8 @@ async def query_by_metadata(
     }
     if read_as is not None:
         result["read_as"] = read_as
-    if not matches and (note := await _never_set_note(clauses, set_keys, read)):
-        result["note"] = note
+    if not matches and read:
+        note = await _never_set_note(clauses, set_keys, read) or _read_whole_note(clauses)
+        if note:
+            result["note"] = note
     return result

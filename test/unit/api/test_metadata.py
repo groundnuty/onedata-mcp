@@ -5,6 +5,8 @@ list_files_recursively + get_file_metadata. See
 design/02-query-by-metadata-no-harvester.md.
 """
 
+import json
+
 import pytest
 from pytest_httpx import HTTPXMock
 
@@ -41,13 +43,8 @@ def test_parse_predicate_multiple_clauses_anded() -> None:
     ]
 
 
-def test_parse_predicate_rejects_double_equals() -> None:
-    # The clause 'geo==PL' partitions on the first '=' as ('geo', '=PL') —
-    # which is technically valid syntactically. But the user-facing failure
-    # mode the paper §5.4 H_qos_syntax tracks is 'key==value', so the
-    # predicate parser also surfaces a clear error for anything matching
-    # an empty key.
-    with pytest.raises(ValueError, match="empty key|empty"):
+def test_parse_predicate_rejects_an_empty_key() -> None:
+    with pytest.raises(ValueError, match="empty key"):
         metadata._parse_predicate("=foo")
 
 
@@ -86,6 +83,114 @@ def test_matches_value_mismatch() -> None:
         [("pipeline_stage", "raw")],
     )
     assert ok is False
+
+
+# --- another sign than one "=" (M-227) -----------------------------------------------------------
+
+RAW = [("stage", "raw")]
+
+
+@pytest.mark.parametrize(
+    ("predicate", "corrected", "read"),
+    [
+        ("stage==raw", "stage=raw", RAW),
+        ("stage == raw", "stage=raw", RAW),
+        ("stage= =raw", "stage=raw", RAW),
+        ("stage===raw", "stage=raw", RAW),
+        ("stage==*", "stage=*", [("stage", None)]),
+        ("stage:raw", "stage=raw", RAW),
+        ("stage: raw", "stage=raw", RAW),
+        ("stage:=raw", "stage=raw", RAW),
+        ("dc:creator: x", "dc:creator=x", [("dc:creator", "x")]),
+        ("stage==raw & owner=x", "stage=raw & owner=x", [*RAW, ("owner", "x")]),
+        ("stage==raw&owner:x", "stage=raw & owner=x", [*RAW, ("owner", "x")]),
+        ("owner=* & stage==raw", "owner=* & stage=raw", [("owner", None), *RAW]),
+        ("stage=='raw'", "stage=raw", RAW),  # the quotes of a program go with its sign
+        ('stage: "raw"', "stage=raw", RAW),
+        ('stage=="=raw"', r"stage=\"=raw\"", [("stage", "=raw")]),
+        ("note='=\"' & stage==raw", r"note='=\"' & stage=raw", [("note", '="'), *RAW]),
+    ],
+)
+def test_another_sign_for_equals_is_refused_with_the_corrected_call(
+    predicate: str, corrected: str, read: list[tuple[str, str | None]]
+) -> None:
+    """`stage==raw` was read as the value `=raw`, found nothing and did not say why. The call is the
+    last word and the only one shown, and the tool takes it."""
+    with pytest.raises(ValueError) as refused:
+        metadata._parse_predicate(predicate)
+    said, _, call = str(refused.value).partition("the call is: predicate=")
+    assert call == f'"{corrected}"' and said
+    assert metadata._parse_predicate(json.loads(call)) == read
+
+
+@pytest.mark.parametrize(
+    ("predicate", "sign"),
+    [
+        ("stage!=raw", "!="),
+        ("stage != raw", "!="),
+        ("energy>=5", ">="),
+        ("beam energy >= 5", ">="),
+        ("energy<=5", "<="),
+        ("stage~=raw", "~="),
+        ("energy>5", ">"),
+        ("energy < 5", "<"),
+        ("energy<>5", "<>"),
+        ("owner=x & energy>=5", ">="),
+        ("stage==raw & energy>=5", ">="),
+    ],
+)
+def test_a_comparison_is_refused_and_no_call_is_shown(predicate: str, sign: str) -> None:
+    """`stage!=raw` was read as the key `stage!`. With `=` in its place the files would be found
+    that were to be left out, so that is not shown."""
+    with pytest.raises(ValueError, match=f"asks with '{sign}', and this tool cannot") as refused:
+        metadata._parse_predicate(predicate)
+    assert "call is" not in str(refused.value)
+
+
+@pytest.mark.parametrize(
+    ("predicate", "read"),
+    [
+        ('stage="=raw"', ("stage", "=raw")),
+        ("stage='=raw'", ("stage", "=raw")),
+        ('stage = "==raw"', ("stage", "==raw")),
+        ("stage = raw", ("stage", "raw")),
+        ("stage=", ("stage", "")),
+        ("dc:creator=x", ("dc:creator", "x")),  # a colon in a key is no sign
+        ("stage=~raw", ("stage", "~raw")),
+        ("stage=>5", ("stage", ">5")),
+        ("stage=a==b", ("stage", "a==b")),
+        ("stage=a>=b", ("stage", "a>=b")),
+        ("stage=a: b", ("stage", "a: b")),
+        ('stage="raw"', ("stage", '"raw"')),  # as before: other quotes are the value's own
+    ],
+)
+def test_what_really_has_such_a_sign_has_a_way(
+    predicate: str, read: tuple[str, str | None]
+) -> None:
+    assert metadata._parse_predicate(predicate) == [read]
+
+
+@pytest.mark.parametrize(
+    "predicate",
+    [
+        "==raw",
+        "!=raw",
+        ">5",
+        "stage==",
+        "stage== ",
+        ":raw",
+        "http://x/y",
+        "created:12:30",
+        '{"stage": "raw"}',
+        "stage==raw and owner==x",
+        "stage=='raw' or stage=='final'",
+        "names like <x>",
+    ],
+)
+def test_what_is_not_certain_gets_the_form_and_no_call(predicate: str) -> None:
+    with pytest.raises(ValueError, match="empty key|must be 'key=value'") as refused:
+        metadata._parse_predicate(predicate)
+    assert "call is" not in str(refused.value)
 
 
 @pytest.mark.parametrize(

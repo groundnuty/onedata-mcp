@@ -9,6 +9,7 @@ Through the MCP layer, on the fake federation, with the tools that the client is
 
 from __future__ import annotations
 
+import json
 import logging
 from typing import Any
 
@@ -227,3 +228,128 @@ async def test_a_path_that_cannot_be_read_is_not_shown(app: FastMCP, fed: Fed) -
 async def test_the_refusal_names_no_tool_that_is_not_offered(app: FastMCP, fed: Fed) -> None:
     said = await _refused(app, "true", offered=frozenset())
     assert said.endswith("This tool finds files by the JSON metadata set on them.")
+
+
+# --- another sign than one "=" (M-227, design/68) ------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_two_equals_signs_are_refused_with_the_call(app: FastMCP, fed: Fed) -> None:
+    fed.add("a", {"stage": "raw"})
+    fed.add("b", {"stage": "=raw"})
+    assert await _refused(app, "stage==raw") == (
+        "Nothing was searched: 'stage==raw' has more than one '='. A value that itself begins with "
+        "'=' is given in quotes. With one '=', the call is: predicate=\"stage=raw\"."
+    )
+    assert fed.requests == []
+    for predicate, name in (("stage=raw", "a"), ('stage="=raw"', "b")):
+        found = (await _ask(app, predicate))["matches"]
+        assert [match["path"] for match in found] == [f"/sp/d/{name}"]
+
+
+@pytest.mark.asyncio
+async def test_a_colon_is_refused_with_the_call(app: FastMCP, fed: Fed) -> None:
+    assert await _refused(app, "stage: raw") == (
+        "Nothing was searched: 'stage: raw' has ':' in place of '='. With '=', the call is: "
+        'predicate="stage=raw".'
+    )
+    assert fed.requests == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("predicate", "sign"), [("stage!=raw", "!="), ("size>100", ">"), ("replicas>=2", ">=")]
+)
+async def test_a_comparison_is_refused_with_the_ways_to_what_is_no_metadata_too(
+    app: FastMCP, fed: Fed, predicate: str, sign: str
+) -> None:
+    """`size>100` may be meant of the file, not of its metadata, as in M-191 and M-192."""
+    form = (
+        f"Nothing was searched: '{predicate}' asks with '{sign}', and this tool cannot compare. In "
+        "the JSON metadata set on files, 'key=value' finds those with exactly that value and "
+        "'key=*' those with any."
+    )
+    reads = "The value itself is read with get_file_metadata, one file at a time."
+    listing = f"To list the files under a directory, {LISTS}"
+    assert await _refused(app, predicate) == f"{form} {reads} {listing} {RULES}"
+    assert await _refused(app, predicate, offered=frozenset()) == form
+    assert fed.requests == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("predicate", "note"),
+    [
+        (
+            'stage="raw"',
+            "The quotes in 'stage=\"raw\"' were looked for as part of the value. Without them, the "
+            'call is: predicate="stage=raw".',
+        ),
+        (
+            "owner=x & stage='raw'",
+            "The quotes in \"stage='raw'\" were looked for as part of the value. Without them, the "
+            'call is: predicate="owner=x & stage=raw".',
+        ),
+        (
+            "stage=raw and owner=x",
+            "'raw and owner=x' was looked for as one value. Clauses are joined by '&', so the call "
+            'is: predicate="stage=raw & owner=x".',
+        ),
+        (
+            "stage='raw' AND owner = x and size=*",
+            "\"'raw' AND owner = x and size=*\" was looked for as one value. Clauses are joined by "
+            "'&', so the call is: predicate=\"stage=raw & owner=x & size=*\".",
+        ),
+        (
+            "stage=raw or stage=final",
+            "'raw or stage=final' was looked for as one value. This tool has no 'or': each side of "
+            "it is a search of its own.",
+        ),
+        (
+            "stage=raw and owner==x",
+            "'raw and owner==x' was looked for as one value. Clauses are joined by '&'.",
+        ),
+    ],
+)
+async def test_an_empty_answer_says_what_was_read_as_the_value(
+    app: FastMCP, fed: Fed, predicate: str, note: str
+) -> None:
+    """Nothing in the answer said why there was no match: the key is there."""
+    fed.add("a", {"stage": "raw", "owner": "x", "size": 1})
+    answer = await _ask(app, predicate)
+    assert answer["matches"] == [] and answer["note"] == note
+    if "the call is: predicate=" in note:
+        call = json.loads(answer["note"].partition("the call is: predicate=")[2].removesuffix("."))
+        assert len((await _ask(app, call))["matches"]) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("meta", "predicate"),
+    [
+        ({"stage": '"raw"'}, 'stage="raw"'),  # the quotes are the value's own
+        ({"stage": "raw and owner=x"}, "stage=raw and owner=x"),
+    ],
+)
+async def test_a_value_that_is_so_written_is_found_as_before(
+    app: FastMCP, fed: Fed, meta: dict[str, str], predicate: str
+) -> None:
+    fed.add("a", meta)
+    answer = await _ask(app, predicate)
+    assert len(answer["matches"]) == 1 and "note" not in answer
+
+
+@pytest.mark.asyncio
+async def test_nothing_is_said_of_an_empty_answer_to_a_plain_value(app: FastMCP, fed: Fed) -> None:
+    fed.add("a", {"stage": "raw", "title": "x"})
+    for predicate in (
+        "stage=final",
+        "title=salt and water",
+        "title=do or die",
+        "stage='",
+        "stage=",
+    ):
+        answer = await _ask(app, predicate)
+        assert answer["matches"] == [] and "note" not in answer
+    # a key that is on no file is the first thing to say (M-191)
+    assert "has no JSON metadata key 'owner'" in (await _ask(app, 'owner="x"'))["note"]
