@@ -100,8 +100,9 @@ async def test_a_key_is_added_beside_the_others_and_the_answer_says_so(
         False,
         {
             "json": now,
-            "note": "grant was set. The file's other JSON metadata stays: source, level. "
-            "To leave only grant, make the same call with replace=true.",
+            "note": "grant was set. The file's other JSON metadata is still there: source, level. "
+            "If the user asked to replace all of it, this is not done yet: make the same call with "
+            "replace=true.",
         },
     )
     assert fed.meta == now
@@ -133,6 +134,7 @@ async def test_replace_leaves_only_what_is_given(client: Client, fed: Fed, yes: 
     _, answer = await _set(client, '{"status": "final"}', replace=yes)
     assert answer == {
         "json": {"status": "final"},
+        "removed": HAD,  # so that it can be set again
         "note": "status was set. The file's other JSON metadata was removed: source, level.",
     }
     assert fed.meta == {"status": "final"}
@@ -150,8 +152,9 @@ async def test_null_removes_a_key_and_the_others_stay(client: Client, fed: Fed) 
     _, answer = await _set(client, '{"source": null, "draft": null}')
     assert answer == {
         "json": {"level": 18.5},
-        "note": "source was removed. draft was not there. The file's other JSON metadata stays: "
-        "level.",  # and no call that would leave only what was removed
+        "removed": {"source": HAD["source"]},
+        "note": "source was removed. draft was not there. The file's other JSON metadata is still "
+        "there: level.",  # and no call that would leave only what was removed
     }
     assert fed.meta == {"level": 18.5}
 
@@ -167,11 +170,11 @@ async def test_an_empty_object_changes_nothing_and_with_replace_empties(
     client: Client, fed: Fed
 ) -> None:
     _, answer = await _set(client, "{}")
-    assert answer["note"] == "The file's other JSON metadata stays: source, level."
+    assert answer["note"] == "The file's other JSON metadata is still there: source, level."
     assert fed.meta == HAD
     _, answer = await _set(client, "{}", replace=True)
     assert answer["note"] == "The file's other JSON metadata was removed: source, level."
-    assert fed.meta == {}
+    assert answer["removed"] == HAD and fed.meta == {}
     assert (await _set(client, "{}"))[1] == {"json": {}, "note": "Nothing was changed."}
 
 
@@ -216,13 +219,107 @@ async def test_what_is_no_object_is_not_merged_and_nothing_goes(
 ) -> None:
     fed.by_path(FILE).meta = old
     is_error, text = await _set(client, given)
+    has = " The file has: source, level." if old == HAD else ""
     assert is_error and text == (
-        f"Nothing was changed: {what} is not a JSON object, so it cannot be merged. To replace all "
-        "JSON metadata of the file, make the same call with replace=true."
+        f"Nothing was changed: {what} is not a JSON object, so it cannot be merged.{has} If the "
+        "user asked to replace all JSON metadata of the file, make the same call with replace=true."
     )
     assert fed.meta == old
-    assert (await _set(client, given, replace=True))[0] is False
+    assert await _set(client, given, replace=True) == (
+        False,
+        {
+            "json": json.loads(given),
+            "removed": old,
+            "note": "The file's JSON metadata is now what you gave. What it had before is gone, "
+            "and is in `removed`.",
+        },
+    )
     assert fed.meta == json.loads(given)
+
+
+# --- `null` and the like take nothing away (M-212) ------------------------------------------------
+
+ALL_WOULD_GO = (
+    "Nothing was changed: metadata is null, and with it all JSON metadata of the file would go. To "
+    "remove one key, give that key as null and leave replace out: metadata='{\"<key>\": null}'. "
+    "The file has: source, level."
+)
+
+
+@pytest.mark.parametrize("replace", [True, False, None])
+@pytest.mark.parametrize("nothing", ["null", " null\n", "None", "undefined", "NULL", "nil"])
+@pytest.mark.asyncio
+async def test_null_for_all_of_it_is_refused(
+    client: Client, fed: Fed, nothing: str, replace: bool | None
+) -> None:
+    """Bielik's call to remove one key: every key was gone, behind a bare 204."""
+    assert await _set(client, nothing, replace=replace) == (True, ALL_WOULD_GO)
+    assert fed.meta == HAD and [method for method, _ in fed.sent] == ["GET"]
+    assert "replace=true" not in ALL_WOULD_GO  # it must not name the way to lose the rest
+
+
+@pytest.mark.parametrize("replace", [True, False])
+@pytest.mark.asyncio
+async def test_null_on_a_file_with_none(client: Client, fed: Fed, replace: bool) -> None:
+    fed.by_path(FILE).meta = None
+    assert await _set(client, "null", replace=replace) == (
+        True,
+        "Nothing was changed: metadata is null, and the file has no JSON metadata.",
+    )
+    assert fed.meta is None
+
+
+@pytest.mark.parametrize("replace", [True, False])
+@pytest.mark.parametrize("given", ['"source"', '"null"', "7", "true", "0"])
+@pytest.mark.asyncio
+async def test_a_text_or_a_number_does_not_take_the_place_of_what_is_there(
+    client: Client, fed: Fed, given: str, replace: bool
+) -> None:
+    assert await _set(client, given, replace=replace) == (
+        True,
+        f"Nothing was changed: metadata must be a JSON object, and {given} is not one. The file "
+        "has: source, level.",
+    )
+    assert fed.meta == HAD
+
+
+@pytest.mark.parametrize("empty", ["", "  \n"])
+@pytest.mark.asyncio
+async def test_an_empty_text_with_replace_removes_nothing(
+    client: Client, fed: Fed, empty: str
+) -> None:
+    is_error, text = await _set(client, empty, replace=True)
+    assert is_error and text.startswith("Nothing was changed: metadata is empty.")
+    assert fed.meta == HAD and fed.sent == []
+
+
+@pytest.mark.parametrize("nothing", ["null", "None", "undefined"])
+@pytest.mark.asyncio
+async def test_null_does_not_take_the_place_of_the_rdf(
+    client: Client, fed: Fed, nothing: str
+) -> None:
+    assert await _set(client, nothing, "rdf") == (
+        True,
+        "Nothing was changed: RDF metadata is RDF/XML, and this is nothing.",
+    )
+    assert fed.sent == []
+
+
+@pytest.mark.asyncio
+async def test_what_a_replacement_took_is_cut_by_whole_keys(client: Client, fed: Fed) -> None:
+    fed.by_path(FILE).meta = {"long": "x" * 1200, **HAD}
+    _, answer = await _set(client, '{"status": "final"}', replace=True)
+    assert answer["removed"] == HAD and answer["note"] == (
+        "status was set. The file's other JSON metadata was removed: long, source, level. Too long "
+        "to be shown in `removed`: long."
+    )
+    fed.by_path(FILE).meta = {"long": "x" * 1200}
+    _, answer = await _set(client, "[1]", replace=True)
+    assert answer == {
+        "json": [1],
+        "note": "The file's JSON metadata is now what you gave. What it had before is gone: long; "
+        "with 1212 characters it is too long to be shown.",
+    }
 
 
 @pytest.mark.parametrize("old", [None, {}])
@@ -287,8 +384,8 @@ async def test_the_answer_counts_the_files_that_were_given_the_same(
 
     notes = [(await _set(client, '{"grant": "G-12"}', path=path))[1]["note"] for path in paths]
     assert notes == [
-        "grant was set. The file's other JSON metadata stays: source, level. "
-        "To leave only grant, make the same call with replace=true.",
+        "grant was set. The file's other JSON metadata is still there: source, level. If the user "
+        "asked to replace all of it, this is not done yet: make the same call with replace=true.",
         "grant was set. This is the 2nd file in this session on which it was set to this value.",
         "grant was set. This is the 3rd file in this session on which it was set to this value.",
         "grant was set. This is the 3rd file in this session on which it was set to this value.",
@@ -331,7 +428,13 @@ async def test_what_the_file_has_unread_nothing_is_written(client: Client, fed: 
     # with replace there is nothing to keep, so nothing to wait for
     is_error, answer = await _set(client, '{"a": 1}', replace=True)
     assert (is_error, fed.meta) == (False, {"a": 1})
-    assert answer == {"json": {"a": 1}, "note": "a was set."}
+    assert answer == {
+        "json": {"a": 1},
+        "note": "a was set. What the file had before could not be read, so what was removed is not "
+        "known.",
+    }
+    fed.by_path(FILE).meta = dict(HAD)
+    assert (await _set(client, "[1]", replace=True))[0] and fed.meta == HAD  # not sent unread
 
 
 @pytest.mark.asyncio
@@ -355,9 +458,10 @@ async def test_long_metadata_is_left_out_of_the_answer(client: Client, fed: Fed)
     now = {**{f"key_{i:03}": "x" * 20 for i in range(50)}, "key_000": "y" * 300, "z": 1}
     assert fed.meta == now and list(answer) == ["note"]
     assert answer["note"] == (
-        "z was set. key_000 was changed. The file's other JSON metadata stays: "
+        "z was set. key_000 was changed. The file's other JSON metadata is still there: "
         + ", ".join(f"key_{i:03}" for i in range(1, 21))
-        + ", and 29 more. To leave only key_000, z, make the same call with replace=true. The "
+        + ", and 29 more. If the user asked to replace all of it, this is not done yet: make the "
+        "same call with replace=true. The "
         f"file's JSON metadata now has 51 keys and {len(json.dumps(now))} characters; it is left "
         "out."
     )

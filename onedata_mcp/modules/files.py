@@ -1118,8 +1118,10 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             offered = await is_offered(mcp, "get_file_metadata")
             read = READ_METADATA.format(shown=shown) if offered else ""
             raise ValueError(f"{EMPTY_METADATA}{read}")
-        if normalized == "rdf" and metadata.lstrip()[:1] in ("{", "["):
-            raise ValueError("Nothing was changed: RDF metadata is RDF/XML, and this is JSON.")
+        nothing = metadata.strip().lower() in json_text.NULLS
+        if normalized == "rdf" and (nothing or metadata.lstrip()[:1] in ("{", "[")):
+            what = "nothing" if nothing else "JSON"  # RDF is replaced as a whole (M-212)
+            raise ValueError(f"Nothing was changed: RDF metadata is RDF/XML, and this is {what}.")
         if normalized == "xattrs" and replace:
             raise ValueError(XATTRS_STAY)
         read_as = None
