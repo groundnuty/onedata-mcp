@@ -5,6 +5,7 @@
 # effort:    the effort a commercial model ran at
 # k:         the trials planned of each task
 # missing:   why a model has no runs on this version; its cells stay empty
+# note:      what its runs had that the others' had not; it stands above the tables
 # own_tools: its runs in the other condition, each task with its own tools (default below): of a
 #            trial that two of them hold, the first one named counts
 
@@ -29,7 +30,13 @@ k = 2
 config = "agy-gemini-low"
 name = "Gemini 4 Hydrogen"
 effort = "low"
-missing = "not run on this version"
+k = 2
+note = """\
+    its vendor's command-line agent runs it, and keeps the definitions of the server's tools in \
+    files. The model opened those of the tools that it wanted, and some long answers, with that \
+    agent's own file reader and shell, and used these for nothing else. The other models have every \
+    definition in the prompt, and no tool beside the server's.\
+    """
 
 [[model]]
 config = "gemma"

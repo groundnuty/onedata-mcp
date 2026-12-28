@@ -76,6 +76,7 @@ class Model:
     effort: str = ""
     k: int = 0
     missing: str = ""
+    note: str = ""  # what its runs had that the others' had not
 
 
 @dataclass(frozen=True)
@@ -99,6 +100,7 @@ def read_plan(path: Path) -> Plan:
                 effort=m.get("effort", ""),
                 k=m.get("k", 0),
                 missing=m.get("missing", ""),
+                note=m.get("note", ""),
             )
         )
         if bool(models[-1].k) == bool(models[-1].missing):
@@ -500,6 +502,9 @@ def _task(rows: Iterable[Row], sid: str) -> list[Row]:
 @dataclass
 class Setup:
     commits: set[str] = field(default_factory=set)
+    # what tells one server from another: the tree of `onedata_mcp/` (a commit that changes the
+    # harness only serves the same), or the commit where a record has no tree
+    servers: set[str] = field(default_factory=set)
     offers: set[str] = field(default_factory=set)
     gates: dict[str, list[str]] = field(default_factory=dict)
     split: set[str] = field(default_factory=set)
@@ -513,7 +518,9 @@ def setup_of(root: Path, runs: Iterable[str]) -> Setup:
             continue
         record = json.loads(path.read_text(encoding="utf-8"))
         server = record.get("server_under_test") or record.get("in_process_server") or {}
-        out.commits.add(str(server.get("commit", "?"))[:7])
+        commit, tree = str(server.get("commit", "?"))[:7], server.get("onedata_mcp_tree")
+        out.commits.add(commit)
+        out.servers.add(f"commit {commit}" if not tree or server.get("dirty") else str(tree))
         offer = record.get("offer") or {}
         out.offers.add(f"{offer.get('mode', 'each task its own')} ({len(offer.get('tools', []))})")
         out.gates |= {c: g for c, g in (record.get("small_model_gates") or {}).items() if g}
@@ -525,16 +532,22 @@ def _setup_lines(plan: Plan, setup: Setup) -> list[str]:
     name = {m.config: m.name for m in plan.models}
     gates = "; ".join(f"{name.get(c, c)}: {', '.join(g)}" for c, g in sorted(setup.gates.items()))
     split = ", ".join(name.get(c, c) for c in sorted(setup.split))
+    commits = ", ".join(sorted(setup.commits)) or "no run yet"
+    if len(setup.commits) > 1 and len(setup.servers) == 1:
+        commits += " (the same `onedata_mcp/` at each)"
     out = [
-        f"Server: {', '.join(sorted(setup.commits)) or 'no run yet'}. Offered: "
+        f"Server: {commits}. Offered: "
         f"{', '.join(sorted(setup.offers)) or '–'}. Small-model gates: {gates or 'none'}. "
         f"Text beside a tool call split off by the harness (design/53): {split or 'nobody'}."
     ]
-    if len(setup.commits) > 1 or len(setup.offers) > 1:
+    if len(setup.servers) > 1 or len(setup.offers) > 1:
         out += [
             "",
             "**The runs do not share one server or one list of tools: do not compare them.**",
         ]
+    for m in plan.models:
+        if m.note and m.k:
+            out += ["", f"{m.name}: {m.note}"]
     return out
 
 
