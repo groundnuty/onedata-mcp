@@ -59,17 +59,17 @@ k = 2
 [[model]]
 config = "qwen4"
 name = "Qwen4-35B-A3B"
-missing = "needs a GPU of its own; not run on this version"
+k = 2
 
 [[model]]
 config = "granite41"
 name = "Granite 4.1 30B"
-missing = "needs a GPU of its own; not run on this version"
+k = 2
 
 [[model]]
 config = "glm47"
 name = "GLM-4.7-Flash"
-missing = "needs a GPU of its own; not run on this version"
+k = 2
 
 [[model]]
 config = "bielik"
@@ -79,7 +79,7 @@ k = 4
 [[model]]
 config = "granite"
 name = "Granite 4.2 8B"
-missing = "needs a GPU of its own; not run on this version"
+k = 4
 
 [[model]]
 config = "ministral"
@@ -94,12 +94,12 @@ k = 4
 [[model]]
 config = "nanbeige"
 name = "Nanbeige 4.3 3B"
-missing = "needs a GPU of its own; not run on this version"
+k = 4
 
 [[model]]
 config = "inkling"
 name = "Inkling 2 Mini"
-missing = "needs a GPU of its own; not run on this version"
+k = 2
 
 [[model]]
 config = "lfm3"
