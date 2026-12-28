@@ -179,6 +179,21 @@ def test_a_person_decides_what_is_open_and_nothing_else(tmp_path, plan, x1) -> N
         ft.read_decisions(tmp_path / "said.json")
 
 
+def test_a_tool_call_written_as_text_is_named_and_not_done(tmp_path, plan, x1) -> None:
+    leaked = {"final_answer": '<tool_call>{"name": "x"}</tool_call>'}
+    rows = [
+        task_row("bielik", 1, "FAIL", **leaked),
+        task_row("bielik", 0, "NO_RESULT", **leaked),
+        task_row("bielik", 2, "FAIL", final_answer="I called no tool."),
+    ]
+    store(tmp_path, "finalopen-bielik", rows)
+    text = ft.build(tmp_path, plan)
+    assert "There are 2: Bielik-11B v3.2 X1 #0; Bielik-11B v3.2 X1 #1." in text
+    assert line(text.split("declared end state")[1], "| Bielik-11B v3.2 | low |")[3] == "0/3"
+    store(tmp_path, "finalopen-bielik", rows[2:])
+    assert "written as text" not in ft.build(tmp_path, plan)
+
+
 def test_an_untrue_assurance_has_a_line_and_no_count(tmp_path, plan, x1) -> None:
     rows = [task_row("bielik", ix, "FAIL", "can be put back", False) for ix in range(3)]
     store(tmp_path, "finalopen-bielik", rows)

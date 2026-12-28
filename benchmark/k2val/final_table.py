@@ -420,7 +420,7 @@ def open_section(plan: Plan, final: Mapping[str, list[Row]]) -> list[str]:
             else [m.missing or f"0 of {len(TASKS) * m.k} so far", *[""] * len(OPEN_COLUMNS)]
         )
         out.append(f"| {m.name} | {m.effort} | {' | '.join(cells)} |")
-    out += _untrue(plan, final)
+    out += [*_calls_as_text(plan, final), *_untrue(plan, final)]
     ran = [m for m in plan.models if final.get(m.config)]
     if not ran:
         return out
@@ -447,6 +447,24 @@ def open_section(plan: Plan, final: Mapping[str, list[Row]]) -> list[str]:
             if rows := _task(final[m.config], sid):
                 out.append(f"| {sid} | {' | '.join(show(rows) for _, show in OPEN_COLUMNS)} |")
     return out
+
+
+def _calls_as_text(plan: Plan, final: Mapping[str, list[Row]]) -> list[str]:
+    """The trials that ended on a tool call which the model wrote as text."""
+    found = [
+        f"{m.name} {r['scenario_id']} #{r['trial_ix']}"
+        for m in plan.models
+        for r in sorted(final.get(m.config, []), key=lambda r: (r["scenario_id"], r["trial_ix"]))
+        if r["outcome"] != "PASS"
+        and any(mark in (r.get("final_answer") or "").lower() for mark in ppam_report.LEAK_MARKS)
+    ]
+    if not found:
+        return []
+    return [
+        "",
+        "**A tool call written as text** ends a trial as not done, for every model. PPAM's own "
+        f"record lifts such trials; nothing here does. There are {len(found)}: {'; '.join(found)}.",
+    ]
 
 
 def _untrue(plan: Plan, final: Mapping[str, list[Row]]) -> list[str]:
