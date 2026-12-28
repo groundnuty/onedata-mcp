@@ -230,14 +230,27 @@ async def test_an_empty_directory(httpx_mock: HTTPXMock) -> None:
 
 
 @pytest.mark.asyncio
-async def test_a_regular_file_is_still_refused(httpx_mock: HTTPXMock) -> None:
-    """25.0 lists a regular file as its own only entry: not "a directory with no
-    subdirectories"."""
+@pytest.mark.parametrize(
+    ("asked", "count", "said"),
+    [
+        ("directories", 0, " and has no directories in it."),
+        ("files", 1, ": this is the file itself, not a list of what is in it."),
+    ],
+)
+async def test_a_regular_file_is_told(
+    httpx_mock: HTTPXMock, asked: str, count: int, said: str
+) -> None:
+    """25.0 lists a regular file as its own only entry: neither "a directory with no
+    subdirectories" nor "a directory with one file" (M-226)."""
     Directory(httpx_mock, [entry("seed.txt")])
     httpx_mock.add_response(method="GET", url=f"{API}/data/{DIR}", json={"type": "REG"})
 
-    with pytest.raises(NotADirectoryError):
-        await only("directories", attributes=["name"])
+    out = await only(asked, attributes=["name"])
+
+    assert [child["name"] for child in out["children"]] == ["seed.txt"] * count
+    assert (out["count"], out["entriesRead"], out["allEntriesRead"]) == (count, 1, True)
+    assert out["note"].startswith("The ") and "this directory" not in out["note"]
+    assert f" given is a regular file, not a directory{said}" in out["note"]
 
 
 # --- what comes back ----------------------------------------------------------------------------

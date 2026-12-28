@@ -328,8 +328,9 @@ async def test_listing_a_regular_file_says_only_a_directory_has_entries(
 
 A_FILE = "/Alpha/seed.txt"
 FILE_ENTRY = {"type": "REG", "size": 5, "path": A_FILE, "name": "seed.txt"}
-FILE_IS_NOT_A_DIRECTORY = (
-    "'/Alpha/seed.txt' is a regular file, not a directory; it has no children."
+IT_IS_A_FILE = (  # M-226: told, not refused; which tools follow, test_listing_a_file.py
+    "The path given is a regular file, not a directory: this is the file itself, not a list of "
+    "what is in it."
 )
 
 
@@ -347,7 +348,7 @@ def type_reads(httpx_mock: HTTPXMock) -> list:
 
 
 @pytest.mark.asyncio
-async def test_a_regular_file_listed_as_its_own_only_child_is_refused(
+async def test_a_regular_file_listed_as_its_own_only_child_is_told(
     httpx_mock: HTTPXMock,
 ) -> None:
     """The entry's `path` is the requested path: a directory never lists itself, so no further
@@ -357,10 +358,10 @@ async def test_a_regular_file_listed_as_its_own_only_child_is_refused(
         method="GET", url=f"{API}/data/{DIR}/children", **children_page(FILE_ENTRY)
     )
 
-    with pytest.raises(NotADirectoryError) as caught:
-        await files.list_children(A_FILE, limit=10, offset=0)
+    page = await files.list_children(A_FILE, limit=10, offset=0)
 
-    assert str(caught.value) == FILE_IS_NOT_A_DIRECTORY
+    assert page["children"] == [FILE_ENTRY] and page["isLast"] is True
+    assert page["note"] == IT_IS_A_FILE and "more" not in page
     assert type_reads(httpx_mock) == []
 
 
@@ -374,12 +375,9 @@ async def test_a_file_given_by_id_is_told_from_a_one_file_directory_by_its_type(
     )
     httpx_mock.add_response(method="GET", url=f"{API}/data/{DIR}", json={"type": "REG"})
 
-    with pytest.raises(NotADirectoryError) as caught:
-        await files.list_children(DIR, limit=10, offset=0)
+    page = await files.list_children(DIR, limit=10, offset=0)
 
-    assert str(caught.value) == (
-        f"{files._shown(DIR)} is a regular file, not a directory; it has no children."
-    )
+    assert page["note"] == IT_IS_A_FILE.replace("The path", "The id")
 
 
 @pytest.mark.asyncio
@@ -390,10 +388,9 @@ async def test_a_file_is_found_without_the_path_attribute_too(httpx_mock: HTTPXM
     )
     httpx_mock.add_response(method="GET", url=f"{API}/data/{DIR}", json={"type": "REG"})
 
-    with pytest.raises(NotADirectoryError) as caught:
-        await files.list_children(A_FILE, attributes=["name"], limit=10, offset=0)
+    page = await files.list_children(A_FILE, attributes=["name"], limit=10, offset=0)
 
-    assert str(caught.value) == FILE_IS_NOT_A_DIRECTORY
+    assert page["note"] == IT_IS_A_FILE
 
 
 @pytest.mark.asyncio
@@ -422,10 +419,9 @@ async def test_the_requested_path_is_compared_in_its_canonical_form(
         method="GET", url=f"{API}/data/{DIR}/children", **children_page(FILE_ENTRY)
     )
 
-    with pytest.raises(NotADirectoryError) as caught:
-        await files.list_children(asked, limit=10, offset=0)
+    page = await files.list_children(asked, limit=10, offset=0)
 
-    assert str(caught.value) == f"{asked!r} is a regular file, not a directory; it has no children."
+    assert page["note"] == IT_IS_A_FILE and page["children"] == [FILE_ENTRY]
     assert type_reads(httpx_mock) == []
 
 
@@ -439,11 +435,9 @@ async def test_a_single_untyped_entry_without_a_path_is_told_by_the_targets_type
     httpx_mock.add_response(method="GET", url=f"{API}/data/{DIR}/children", **children_page(entry))
     httpx_mock.add_response(method="GET", url=f"{API}/data/{DIR}", json={"type": kind})
 
-    if kind == "REG":
-        with pytest.raises(NotADirectoryError):
-            await files.list_children("/Alpha/d", limit=10, offset=0)
-    else:
-        assert (await files.list_children("/Alpha/d", limit=10, offset=0))["children"] == [entry]
+    page = await files.list_children("/Alpha/d", limit=10, offset=0)
+    assert page["children"] == [entry]
+    assert page.get("note") == (IT_IS_A_FILE if kind == "REG" else None)
     assert len(type_reads(httpx_mock)) == 1
 
 
@@ -483,6 +477,19 @@ async def test_a_page_without_exactly_one_entry_is_not_a_file(
 
 
 @pytest.mark.asyncio
+async def test_a_file_s_page_has_no_token_to_read_on_with(httpx_mock: HTTPXMock) -> None:
+    """25.0 gives a last page a token too (M-53): it would lead nowhere here."""
+    httpx_mock.add_response(method="POST", url=lookup_url(A_FILE), json={"fileId": DIR})
+    httpx_mock.add_response(
+        method="GET", url=f"{API}/data/{DIR}/children", **children_page(FILE_ENTRY, token="t1")
+    )
+
+    page = await files.list_children(A_FILE, limit=10, offset=0)
+
+    assert page["note"] == IT_IS_A_FILE and "nextPageToken" not in page
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("paging", [{"offset": 10}, {"offset": 0, "token": "t1"}])
 async def test_a_later_page_with_one_entry_is_not_taken_for_a_file(
     httpx_mock: HTTPXMock, paging: dict
@@ -494,7 +501,7 @@ async def test_a_later_page_with_one_entry_is_not_taken_for_a_file(
 
     result = await files.list_children(DIR, limit=10, **paging)
 
-    assert result["children"] == [FILE_ENTRY]
+    assert result["children"] == [FILE_ENTRY] and "note" not in result
     assert type_reads(httpx_mock) == []
 
 
@@ -513,7 +520,7 @@ async def test_a_type_that_cannot_be_read_leaves_the_listing_as_it_is(
 
 
 @pytest.mark.asyncio
-async def test_the_model_reads_that_a_regular_file_has_no_children(
+async def test_the_model_reads_that_it_is_a_regular_file(
     mcp: FastMCP, httpx_mock: HTTPXMock
 ) -> None:
     httpx_mock.add_response(method="POST", url=lookup_url(A_FILE), json={"fileId": DIR})
@@ -523,8 +530,8 @@ async def test_the_model_reads_that_a_regular_file_has_no_children(
 
     is_error, text = await call(mcp, {"parent_id_or_path": A_FILE})
 
-    assert is_error is True
-    assert FILE_IS_NOT_A_DIRECTORY in text
+    assert is_error is False
+    assert IT_IS_A_FILE in text
     assert "provider.example" not in text
 
 
@@ -584,11 +591,14 @@ async def test_a_5xx_with_enoent_on_the_path_lookup_is_not_a_missing_path(
 @pytest.mark.asyncio
 async def test_a_file_on_the_way_of_the_path_names_a_component(httpx_mock: HTTPXMock) -> None:
     """`enotdir` while resolving `/Alpha/a.dat/sub`: a component is not a directory, which says
-    nothing of `sub` itself."""
+    nothing of `sub` itself. Which one is said where it can be told (M-226)."""
     httpx_mock.add_response(
         method="POST",
         url=lookup_url("/Alpha/a.dat/sub"),
         **onedata_error(400, "posix", "enotdir"),
+    )
+    httpx_mock.add_response(
+        method="POST", url=lookup_url("/Alpha/a.dat"), **onedata_error(500, "internal")
     )
 
     with pytest.raises(OnedataApiError) as caught:

@@ -717,6 +717,8 @@ async def test_the_resolvers_other_lookup_hints_reach_this_tool(
         status_code=status,
         **kwargs,
     )
+    upper = f"{BASE}/lookup-file-id/%2Fk2val-x%2Flogs"  # which part is a file (M-226): not told
+    httpx_mock.add_response(method="POST", url=upper, status_code=500, is_optional=True)
 
     with pytest.raises(OnedataApiError) as excinfo:
         await transfers.schedule_file_replication("/k2val-x/logs/nope.dat", "pLocal")
@@ -724,7 +726,8 @@ async def test_the_resolvers_other_lookup_hints_reach_this_tool(
     shown, onedata = str(excinfo.value).split(" [", 1)
     assert shown == hint
     assert onedata.startswith("Onedata API request failed: POST /lookup-file-id/")
-    assert len(httpx_mock.get_requests()) == 1  # no transfer was posted
+    # no transfer was posted
+    assert all("/lookup-file-id/" in str(request.url) for request in httpx_mock.get_requests())
 
 
 @pytest.mark.asyncio

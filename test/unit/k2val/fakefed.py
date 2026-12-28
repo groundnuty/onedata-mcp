@@ -317,7 +317,11 @@ class FakeFed:
     def _lookup(self, provider: str, path: str) -> httpx.Response:
         node = self.find(path)
         if node is None:
-            return error(400)
+            upper = path.rpartition("/")[0]
+            while upper and (on_the_way := self.find(upper)) is None:
+                upper = upper.rpartition("/")[0]
+            # a path that goes on behind a regular file (a live run of 2026-12-27)
+            return error(400, "enotdir" if upper and on_the_way.kind == "REG" else "enoent")
         if provider == LOCAL_ID and node.local_lag > 0:
             node.local_lag -= 1
             return error(400)
@@ -449,10 +453,15 @@ class FakeFed:
 
     def _files(self, fid: str, body: dict) -> httpx.Response:
         """`GET /data/{id}/files`: every regular file under the directory, at any depth, with
-        its path relative to it (one page; no directories, as on 25.0)."""
+        its path relative to it (one page; no directories, as on 25.0). A regular file lists
+        itself, with the path "." (M-226)."""
         root = self.nodes.get(fid)
-        if root is None or root.kind != "DIR":
+        if root is None:
             return error(400)
+        if root.kind != "DIR":
+            attributes = body.get("attributes") or ["path", "name", "type", "size"]
+            itself = {**{a: self._attr(root, a) for a in attributes}, "path": "."}
+            return httpx.Response(200, json={"files": [itself], "isLast": True})
         prefix = self.path_of(root) + "/"
         found = [
             n for n in self.nodes.values() if n.kind == "REG" and self.path_of(n).startswith(prefix)

@@ -397,9 +397,17 @@ async def test_listing_errors_and_an_empty_directory_as_the_model_reads_them(
     )
     print(f"listing a regular file answered: is_error={result.is_error} {text}")
     # 25.0 does not refuse: it lists the file as its own only child (first live run, 2026-11-21).
-    # The tool detects that and refuses, so a model never reads "the directory holds seed.txt".
-    assert result.is_error is True, text
-    assert f"'{probe}/seed.txt' is a regular file, not a directory; it has no children" in text
+    # The tool says so, so that a model does not read "the directory holds seed.txt" (M-226).
+    [entry] = _payload(result, text)["children"]
+    assert entry["path"] == f"{probe}/seed.txt" and entry["type"] == "REG"
+    assert "The path given is a regular file, not a directory: this is the file itself" in text
+
+    result, text = await _call(
+        files_mcp, "list_files_recursively", {"parent_id_or_path": f"{probe}/seed.txt"}
+    )
+    [entry] = _payload(result, text)["files"]
+    assert entry["path"] == f"{probe}/seed.txt"
+    assert "The path given is a regular file, not a directory: this is the file itself" in text
 
     result, text = await _call(
         files_mcp, "list_children", {"parent_id_or_path": f"{probe}/no-such-dir"}

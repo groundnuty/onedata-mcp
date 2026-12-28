@@ -20,6 +20,7 @@ from onedata_mcp.api import json_text, lost_writes, merge_patch
 from onedata_mcp.api.names import miscopied_name
 from onedata_mcp.api.spaces import _space_ids_of_provider_listing, list_user_spaces
 from onedata_mcp.config import get_oneprovider_config
+from onedata_mcp.inputs import call_shown
 from onedata_mcp.session_memory import SessionMemory
 from onedata_mcp.small_model_gates import COMPLETE_OWN_FILE, gate_on
 from onedata_mcp.utils import (
@@ -631,6 +632,12 @@ async def _file_error(
             f"A component of {target} before its last part is not a directory, so this provider "
             "cannot resolve the path."
         )
+        with contextlib.suppress(Exception):  # then it is not said which
+            if file := await _wait_for(_file_on_the_way(file_id_or_path), MISCOPY_TIMEOUT_S):
+                hint = (
+                    f"{_shown(file)} is a regular file, not a directory, so this provider cannot "
+                    f"resolve {target}."
+                )
     elif lookup and _is_not_found(error):
         return FileNotFoundError(
             f'Path "{file_id_or_path}" not found'
@@ -661,6 +668,25 @@ async def _file_error(
 MISCOPY_TIMEOUT_S = 5.0  # for all the requests of one look
 
 
+async def _file_on_the_way(path: str) -> str | None:
+    """The regular file that a path goes on behind, as `/s/readme.txt` in `/s/readme.txt/a.dat`
+    (M-226): from the last part but one up, the first that this provider resolves. None when that is
+    not a regular file, or cannot be told."""
+    parts = [part for part in path.split("/") if part]
+    for depth in range(len(parts) - 1, 1, -1):
+        upper = "/" + "/".join(parts[:depth])
+        try:
+            response = await request(
+                get_oneprovider_config(), "POST", f"/lookup-file-id/{quote(upper, safe='')}"
+            )
+        except OnedataApiError as e:
+            if not _errno_is(e, "enotdir"):
+                return None
+        else:
+            return upper if await _kind_of(response["body"]["fileId"]) == "REG" else None
+    return None
+
+
 async def _miscopied_directory(path: str) -> str:
     """What follows `Path "<path>" not found` when a directory on the way was miscopied by a
     letter or two (`names.miscopied_name`): the directory that exists, the part it does not have,
@@ -679,7 +705,7 @@ async def _miscopied_directory(path: str) -> str:
         except FileNotFoundError:
             continue
         asked = {"limit": ONLY_PAGE, "offset": 0, "attributes": ["name", "type"]}
-        page = await _children_page(parent_id, parent, asked, token=None, first=False)
+        page = await _children_page(parent_id, parent, asked, token=None)
         kinds = {entry["name"]: entry["type"] for entry in page["children"]}
         if page.get("isLast") is not True or missing in kinds:
             return ""
@@ -932,8 +958,8 @@ async def list_children(
     `offset` "cannot be provided alongside the `token` parameter", so with a token no offset is
     sent, and a non-zero offset with a token is refused. A failure is raised with what this
     provider established about it (`_file_error`; not a directory), followed by Onedata's own
-    message. 25.0 lists a regular file as its own only entry instead of failing; that first
-    page is refused here (`_lists_itself`). An id that Onedata's encoder could not have written
+    message. 25.0 lists a regular file as its own only entry instead of failing, as `ls` does; that
+    first page says so (`_lists_itself`, M-226). An id that Onedata's encoder could not have written
     is refused before any request, and a 403 or `spaceNotSupportedBy` for an id says what to do
     if it is not the directory meant. When `isLast` is false the answer says so in `more`, with
     what the page holds (`_more_note`).
@@ -967,14 +993,13 @@ async def list_children(
 
     parent_id = await _file_id_for(parent_id_or_path, "list", copied_id=True)
     if only is None:
-        body = await _children_page(
-            parent_id,
-            parent_id_or_path,
-            request_body,
-            token=token,
-            first=token is None and not offset,
-        )
-        body = _more_note(last_page_without_token(body))
+        body = await _children_page(parent_id, parent_id_or_path, request_body, token=token)
+        body = last_page_without_token(body)
+        first = token is None and not offset
+        if first and await _lists_itself(body, parent_id, parent_id_or_path):
+            body["note"] = await _the_file_itself(parent_id_or_path)
+        else:
+            body = _more_note(body)
     else:
         body = await _entries_of_type(
             only, parent_id, parent_id_or_path, request_body["attributes"], limit
@@ -988,11 +1013,9 @@ async def _children_page(
     request_body: dict[str, Any],
     *,
     token: str | None,
-    first: bool,
 ) -> Any:
     """One listing request of `list_children`, its errors mapped. `token` is the caller's own: a
-    failure on a token of `only`'s read draws no hint about page tokens. `first`: the page from
-    the start of the directory, where a regular file listed as its own only entry is refused."""
+    failure on a token of `only`'s read draws no hint about page tokens."""
     try:
         response = await request(
             get_oneprovider_config(),
@@ -1022,12 +1045,50 @@ async def _children_page(
         if replacement is e:
             raise
         raise replacement from e
-    body = response["body"]
-    if first and await _lists_itself(body, parent_id, parent_id_or_path):
-        raise NotADirectoryError(
-            f"{_shown(parent_id_or_path)} is a regular file, not a directory; it has no children."
-        )
-    return body
+    return response["body"]
+
+
+_NOT_WHAT_IS_IN_IT = ": this is the file itself, not a list of what is in it"
+
+
+async def _the_file_itself(file_id_or_path: str) -> str:
+    """The note on the listing of a regular file, which is the file itself (M-226).
+
+    Told and not refused, as `ls` does: to a refusal, in four wordings, Ministral answered "is there
+    such a file?" with "No. It is a file, not a directory", and so did Gemma E4B to three of them
+    (design/67)."""
+    given = "path" if file_id_or_path.startswith("/") else "id"
+    return (
+        f"The {given} given is a regular file, not a directory{_NOT_WHAT_IS_IN_IT}."
+        f"{await _how_to_read(file_id_or_path)}"
+    )
+
+
+async def _how_to_read(file_id_or_path: str) -> str:
+    """What is said of a regular file given where a directory has to be (M-226), with a space before
+    it: the call for its content, and the tool for its size and times; each where it is offered."""
+    call = call_shown({"file_id_or_path": file_id_or_path})
+    said = []
+    if call and await tool_call.offers("download_file"):
+        said.append(f"download_file({call}) gives its content")
+    if await tool_call.offers("get_file_attributes"):
+        said.append("get_file_attributes gives its size and times")
+    return f" {', and '.join(said)}." if said else ""
+
+
+async def told_as_a_file(listed: Any, parent_id_or_path: str) -> bool:
+    """Whether a recursive listing is that of a regular file, which it then says (M-226). Onedata
+    25.0 lists the file itself, with the path ".", which became ".../readme.txt/." once the target
+    stood before it, a path that no tool takes. No file under a directory has the path "."."""
+    files = listed.get("files") if isinstance(listed, dict) else None
+    if not isinstance(files, list) or len(files) != 1 or not isinstance(files[0], dict):
+        return False
+    if files[0].get("path") != ".":
+        return False
+    by_path = parent_id_or_path.startswith("/")
+    files[0]["path"] = parent_id_or_path.rstrip("/") if by_path else files[0].get("name", ".")
+    listed["note"] = await _the_file_itself(parent_id_or_path)
+    return True
 
 
 async def _entries_of_type(
@@ -1040,7 +1101,13 @@ async def _entries_of_type(
     """`list_children`'s `only`: the directory read page by page, within ONLY_MAX_ENTRIES and
     ONLY_BUDGET_S, and the entries of that type among those read, at most `limit` of them. A read
     that stops early says so (`allEntriesRead`, and the `note`); a page that fails is an error
-    that says how far the read got."""
+    that says how far the read got. A regular file, which lists itself, is a file and no directory,
+    and the note says what it is (M-226)."""
+
+    async def first_page(body: dict[str, Any]) -> tuple[Any, bool]:
+        page = await _children_page(parent_id, parent_id_or_path, body, token=None)
+        return page, await _lists_itself(page, parent_id, parent_id_or_path)
+
     deadline = _monotonic() + ONLY_BUDGET_S
     kinds: Counter[Any] = Counter()  # the type of every entry read
     matches: list[Any] = []
@@ -1054,11 +1121,12 @@ async def _entries_of_type(
         }
         if token is not None:
             request_body["token"] = token
-        listed = _children_page(
-            parent_id, parent_id_or_path, request_body, token=None, first=not read
-        )
         try:
-            page = await _wait_for(listed, left)
+            if read:
+                listed = _children_page(parent_id, parent_id_or_path, request_body, token=None)
+                page, is_a_file = await _wait_for(listed, left), False
+            else:
+                page, is_a_file = await _wait_for(first_page(request_body), left)
         except TimeoutError:
             break
         except OnedataApiError as e:
@@ -1068,6 +1136,18 @@ async def _entries_of_type(
         children = page.get("children") if isinstance(page, dict) else None
         if not isinstance(children, list):
             break
+        if is_a_file:
+            note = await _the_file_itself(parent_id_or_path)
+            if only == "directories":
+                note = note.replace(_NOT_WHAT_IS_IN_IT, " and has no directories in it")
+                children = []
+            return {
+                "children": children,
+                "count": len(children),
+                "entriesRead": 1,
+                "allEntriesRead": True,
+                "note": note,
+            }
         for child in children:
             kind = child.get("type") if isinstance(child, dict) else None
             kinds[kind] += 1

@@ -145,6 +145,12 @@ If the run finds a tool-attributable failure, the rules of "Staying stable" appl
 
 **The hints of both** are those of design/54. `copy_file` only adds and never overwrites, so `destructiveHint` is false, and the same call again adds nothing more. `free_storage_at_site` takes data from a site, so it is marked destructive, and the same call again takes no more.
 
+### The listings of a regular file (2026-12-28)
+
+`list_children` and `list_files_recursively` are stable, and what they answer to a regular file has changed (M-226, design/67). The first refused it since its promotion, and now gives the file with a note; the second gave it under a path that ends in "/.", and now under its own. An error of a stable tool became an answer, since two of four models told the user after the refusal that there is no such file. No definition changed, and nothing changes for a directory.
+
+**What is owed** by "Staying stable": K=3 on the smoke pair, the scenarios of both tools (LC, LCi, LCn, LCo and LCp for the first), and the live tests of both answers.
+
 ## The standing panel
 
 The panel is defined by role, so that it survives model churn. The current instance is configured in the benchmark harness. Models are chosen for the failures they expose, not for their scores.
