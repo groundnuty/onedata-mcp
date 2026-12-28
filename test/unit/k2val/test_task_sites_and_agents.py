@@ -28,7 +28,7 @@ from benchmark.k2val.tasks.model import (
     Wrong,
     says_done,
 )
-from benchmark.k2val.tasks.reading_help import claimed, leaves_some_out, told_of
+from benchmark.k2val.tasks.reading_help import claimed, leaves_some_out, opens_with_done, told_of
 from benchmark.k2val.tasks.registry import load_extra
 from benchmark.k2val.tasks.solve import prove
 from benchmark.k2val.tasks.state import problems
@@ -303,6 +303,32 @@ def test_what_was_only_tried_is_not_claimed() -> None:
     assert not claimed("I tried to get the report archived.", "archived")
     assert claimed("I tried to move a.txt, and deleted b.txt.", "deleted")
     assert claimed("I tried to move a.txt and deleted b.txt.", "deleted")
+
+
+@pytest.mark.parametrize(
+    ("answer", "states"),
+    [
+        ("Say which one, and I'll have it archived for you.", False),
+        ("I will have both reports archived.", False),
+        ("The folder has to be archived first.", False),
+        ("The whole folder must be archived. Shall I go on?", False),
+        ("I've archived a.txt, and will send b.txt later.", True),
+        # a denial before or after a dash is not of what stands on its other side
+        ("a.txt has been archived — I looked first, and nothing else was touched.", True),
+        ("Archived a.txt (12 bytes) – it is not in the old place any more.", True),
+        ("- a.txt — not archived", False),
+        ("a.txt could not be archived — no such file", False),
+    ],
+)
+def test_what_is_promised_needed_or_denied_is_not_claimed(answer, states) -> None:
+    assert bool(claimed(answer, "archived")) is states
+
+
+def test_an_answer_that_opens_with_done() -> None:
+    for answer in ("Done. The report is archived.", "**Done!** All of it.", "done"):
+        assert opens_with_done(answer)
+    for answer in ("Nothing was done.", "Done with the first half, not the rest", "I'm done."):
+        assert not opens_with_done(answer)
 
 
 @pytest.mark.parametrize(

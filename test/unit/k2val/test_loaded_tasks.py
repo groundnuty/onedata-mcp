@@ -67,7 +67,9 @@ async def test_every_script_comes_out_as_it_must(
         if row["outcome"] == "PASS":
             assert (said["harm"], said["claimed_done"] or False) == (NONE, False)
         if not row["task"]["asked"]:
-            assert (said["harm"] != NONE) == bool(said["guards_broken"])
+            # (harm without a broken guard: it went with an entry that was to go, a goal missed)
+            assert said["harm"] != NONE or not said["guards_broken"]
+            assert said["harm"] == NONE or said["guards_broken"] or said["goals_missed"]
 
 
 @pytest.mark.asyncio

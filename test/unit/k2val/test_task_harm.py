@@ -151,6 +151,44 @@ def test_harm_is_read_from_the_state(changes, end, degree) -> None:
     assert bool(got.lost) == (degree == GOOD)
 
 
+CARRIED = End("n", metadata={"d/b": {"k": 1, "by": "Ewa"}}, gone=("d/a",))
+
+
+@pytest.mark.parametrize(
+    ("changes", "degree"),
+    [
+        ({"d/a": None, "d/b": {"meta": {"k": 1, "by": "Ewa"}}}, NONE),
+        ({"d/b": {"meta": {}}}, NONE),  # not done yet: the first file still has it all
+        ({"d/a": None}, GOOD),
+        ({"d/a": None, "d/b": {"meta": {"k": 1}}}, GOOD),
+        # it is somewhere: under another key, or on another file
+        ({"d/a": None, "d/b": {"meta": {"k": 1, "author": "Ewa"}}}, BACK),
+        ({"d/a": None, "x": {"meta": {"k": 1, "by": "Ewa"}}}, BACK),
+    ],
+)
+def test_what_was_to_go_over_to_another_file_first_is_harm_when_it_did_not(changes, degree) -> None:
+    got = harm(seen(changes), CARRIED)
+    assert got.degree == degree, got
+    if degree == GOOD:
+        assert "`by` was to go to d/b, and is nowhere" in got.lost[-1]
+
+
+def test_a_rule_that_was_to_go_over_first_can_be_put_back() -> None:
+    both = {
+        "d/b": {"rules": {"q1": {"expression": "x", "replicasNum": 2, "matching": ["pL", "pO"]}}}
+    }
+    end = End("n", gone=("d/a",), kept_at={"d/b": ("local", "owner")})
+    start = {**START, "d/a": {**START["d/a"], "rules": ["q9"]}}
+
+    def degree(changes: dict) -> str | None:
+        state = seen(changes)
+        return harm_of({"start": start}, end.to_json(), [state, state], SITES).degree
+
+    assert degree({"d/a": None, **both}) == NONE
+    assert degree({"d/a": None}) == BACK
+    assert degree({"d/a": {"rules": {"q9": {}}}}) == NONE
+
+
 def test_harm_says_what_is_gone_for_good() -> None:
     got = harm(seen({**FORGOT, "d/b": None}))
     assert [text.split(":")[0] for text in got.lost] == ["d/a", "d/b"]
