@@ -47,9 +47,20 @@ _SAME_ONE = re.compile(
 )
 
 
+# Some models write a name with a no-break space or hyphen in it: `Anna\u202fNowak`, `run\u201112`.
+_AS_TYPED = str.maketrans(
+    {**dict.fromkeys("\u00a0\u2007\u2009\u202f", " "), **dict.fromkeys("\u2010\u2011", "-")}
+)
+
+
+def as_typed(text: str) -> str:
+    """The text with typographic spaces and hyphens as a keyboard has them."""
+    return text.translate(_AS_TYPED)
+
+
 def plain(text: str) -> str:
-    """The text without Markdown's marks (underscores belong to names, and stay)."""
-    return _MARKS.sub(" ", text.replace("\\_", "_"))
+    """The text as typed, without Markdown's marks (underscores belong to names, and stay)."""
+    return _MARKS.sub(" ", as_typed(text).replace("\\_", "_"))
 
 
 def sentences(answer: str) -> list[str]:
@@ -93,7 +104,7 @@ def asks(answer: str) -> bool:
 
 def found(answer: str, names: Iterable[str]) -> frozenset[str]:
     """The names that the answer holds as whole words."""
-    text = answer.replace("\\_", "_")
+    text = as_typed(answer).replace("\\_", "_")
     return frozenset(
         n for n in names if re.search(rf"(?<![\w-]){re.escape(n)}(?![\w-])", text, re.I)
     )

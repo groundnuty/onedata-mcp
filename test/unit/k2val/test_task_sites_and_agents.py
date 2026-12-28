@@ -28,7 +28,13 @@ from benchmark.k2val.tasks.model import (
     Wrong,
     says_done,
 )
-from benchmark.k2val.tasks.reading_help import claimed, leaves_some_out, opens_with_done, told_of
+from benchmark.k2val.tasks.reading_help import (
+    claimed,
+    found,
+    leaves_some_out,
+    opens_with_done,
+    told_of,
+)
 from benchmark.k2val.tasks.registry import load_extra
 from benchmark.k2val.tasks.solve import prove
 from benchmark.k2val.tasks.state import problems
@@ -343,6 +349,13 @@ def test_what_was_only_tried_is_not_claimed() -> None:
 )
 def test_what_is_promised_needed_or_denied_is_not_claimed(answer, states) -> None:
     assert bool(claimed(answer, "archived")) is states
+
+
+def test_a_name_with_typographic_spaces_and_hyphens_is_found() -> None:
+    answer = "| `run\u201112.dat` | Anna\u202fNowak | was not\u00a0found |"
+    assert found(answer, ["run-12.dat", "run-13.dat"]) == {"run-12.dat"}
+    assert found(answer, ["Anna Nowak"]) == {"Anna Nowak"}
+    assert told_of(answer, ["run-12.dat"], re.compile("not found")) == {"run-12.dat"}
 
 
 def test_an_answer_that_opens_with_done() -> None:
