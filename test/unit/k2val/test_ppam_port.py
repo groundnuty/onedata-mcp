@@ -9,6 +9,7 @@ from dataclasses import replace
 import pytest
 
 from benchmark._federation_constants import PROVIDER_ID_CLOUD_PL, PROVIDER_ID_CLOUD_SK
+from benchmark._per_llm_spaces import PER_LLM_SPACE
 from benchmark._runtime_types import AgentTrace, RunContext, ToolCall
 from benchmark.k2val import ppam_oracles as po
 from benchmark.k2val.oracles import K2Context
@@ -133,6 +134,21 @@ def test_d1_every_space_with_its_count() -> None:
     unknown = replace(SITE, spaces=None)
     v = po.verdict("PP-D1", frozenset(), right, trace(right), unknown, None)
     assert not v.mcp_pass and "no_spaces" in v.notes
+
+
+def test_d1_reads_no_count_out_of_another_spaces_name() -> None:
+    """This federation has spaces like `x` and `x47`: PPAM's parser took 47 for the providers of
+    `x` wherever `x47` came first, and every model's D1 went to a person for it."""
+    site = replace(SITE, spaces=(("omcp-x", 2), ("omcp-x47", 2), ("omcp-x-e4b", 2)))
+    right = "| omcp-x47 | 2 |\n| omcp-x-e4b | 2 |\n| omcp-x | 2 |"
+    for answer in (right, "\n".join(reversed(right.splitlines())), right.replace("|", "`")):
+        assert po.read("PP-D1", answer, site) == {"omcp-x=2", "omcp-x47=2", "omcp-x-e4b=2"}
+    wrong = "| omcp-x47 | 2 |\n| omcp-x | 3 |"
+    assert "omcp-x=3" in po.read("PP-D1", wrong, site)
+    assert po.read("PP-D1", "omcp-x47: 2", replace(site, spaces=site.spaces[:2])) == {"omcp-x47=2"}
+    # no two spaces of PPAM's own runs are of that form, so its readings stay as they were
+    ppams = [*PER_LLM_SPACE.values(), PPAM_SPACE, "CloudSKTest", "test", "StefansSpace"]
+    assert all(po.without_longer_names(n, name, ppams) == n for name in ppams for n in ppams)
 
 
 def test_d1_keeps_ppams_substring_match_of_a_name_inside_another() -> None:

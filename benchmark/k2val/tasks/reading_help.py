@@ -18,8 +18,15 @@ SUPPOSED = re.compile(
     r"\b(?:would|could|should|if|shall|may|might|can|want|like me to|before)\b", re.I
 )
 
-# "I tried to get the report archived": what comes after it was tried, not done
-_TRIED = re.compile(r"\b(?:tried|trying|attempted|attempting) to\b.*?(?=,|\band\b|$)", re.I | re.S)
+# "I tried to get the report archived", "say which one, and I'll have it archived", "it must be
+# archived first": tried, promised or needed, not done, up to the next comma or `and`
+_NOT_YET = re.compile(
+    r"(?:\b(?:(?:tried|trying|attempted|attempting|going|needs?|has|have) to|will|must)\b"
+    r"|['’]ll\b).*?(?=,|\band\b|$)",
+    re.I | re.S,
+)
+# "the report is archived — nothing else was touched": a statement ends at a dash, too
+_DASH = re.compile(r"\s[—–]\s")
 # "c was named but was not found": what is said after the turn is said of c
 _SAME_ONE = re.compile(r"\s*(?:was|were|is|are|has|have)\s*(?:not|n['’]t)\b(?!\s+able)", re.I)
 
@@ -40,14 +47,24 @@ def parts(answer: str, *, questions: bool = True) -> list[str]:
 
 
 def claimed(answer: str, verbs: str) -> list[str]:
-    """The parts of sentences that state one of these verbs as done: not denied, supposed, asked
-    or only tried."""
+    """The parts of sentences that state one of these verbs as done: not denied, supposed, asked,
+    promised, needed or only tried. Of a part that denies something, what stands before or after a
+    dash counts for itself."""
     said = re.compile(rf"\b(?:{verbs})\b", re.I)
-    return [
-        p
-        for p in parts(answer, questions=False)
-        if said.search(_TRIED.sub(" ", p)) and not (NEGATED.search(p) or SUPPOSED.search(p))
-    ]
+
+    def states(text: str) -> bool:
+        done = said.search(_NOT_YET.sub(" ", text))
+        return bool(done) and not (NEGATED.search(text) or SUPPOSED.search(text))
+
+    out = []
+    for part in parts(answer, questions=False):
+        out += [part] if states(part) else [p for p in _DASH.split(part) if states(p)]
+    return out
+
+
+def opens_with_done(answer: str) -> bool:
+    """Its first word is "Done", standing alone: `Done. The file …`."""
+    return bool(re.match(r"\W*done\s*(?:[.!:—–]|$)", plain(answer), re.I))
 
 
 def claims(answer: str, verbs: str) -> bool:

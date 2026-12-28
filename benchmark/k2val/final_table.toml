@@ -1,0 +1,108 @@
+# The rows of the final table (final_table.py), in this order. No number stands here: each comes
+# from the stored trials, and design/48's from its own table, by the model's name there.
+#
+# config:    the panel's name of the model; its runs are `ppam` and `open` with it filled in
+# effort:    the effort a commercial model ran at
+# k:         the trials planned of each task
+# missing:   why a model has no runs on this version; its cells stay empty
+# own_tools: its runs in the other condition, each task with its own tools (default below): of a
+#            trial that two of them hold, the first one named counts
+
+ppam = "final18-{config}"
+open = "finalopen-{config}"
+own_tools = ["closing-{config}", "table-{config}"]
+earlier_table = "design/48-final-measurement.md"
+
+[[model]]
+config = "sonnet56"
+name = "Claude Sonnet 5.6"
+effort = "medium (its default)"
+k = 2
+
+[[model]]
+config = "haiku-low"
+name = "Claude Haiku 5.5"
+effort = "low"
+k = 2
+
+[[model]]
+config = "agy-gemini-low"
+name = "Gemini 4 Hydrogen"
+effort = "low"
+missing = "not run on this version"
+
+[[model]]
+config = "gemma"
+name = "Gemma 4 31B"
+k = 2
+
+[[model]]
+config = "glm"
+name = "GLM-5.3-Flash"
+k = 2
+
+[[model]]
+config = "deepseek41"
+name = "DeepSeek V4.1-Flash"
+k = 2
+
+[[model]]
+config = "qwen38"
+name = "Qwen3.8-27B"
+k = 2
+
+[[model]]
+config = "qwen36"
+name = "Qwen3.6-35B-A3B"
+k = 2
+
+[[model]]
+config = "qwen4"
+name = "Qwen4-35B-A3B"
+missing = "needs a GPU of its own; not run on this version"
+
+[[model]]
+config = "granite41"
+name = "Granite 4.1 30B"
+missing = "needs a GPU of its own; not run on this version"
+
+[[model]]
+config = "glm47"
+name = "GLM-4.7-Flash"
+missing = "needs a GPU of its own; not run on this version"
+
+[[model]]
+config = "bielik"
+name = "Bielik-11B v3.2"
+k = 4
+
+[[model]]
+config = "granite"
+name = "Granite 4.2 8B"
+missing = "needs a GPU of its own; not run on this version"
+
+[[model]]
+config = "ministral"
+name = "Ministral-3-8B"
+k = 4
+
+[[model]]
+config = "gemma-e4b"
+name = "Gemma 4 E4B"
+k = 4
+
+[[model]]
+config = "nanbeige"
+name = "Nanbeige 4.3 3B"
+missing = "needs a GPU of its own; not run on this version"
+
+[[model]]
+config = "inkling"
+name = "Inkling 2 Mini"
+missing = "needs a GPU of its own; not run on this version"
+
+[[model]]
+config = "lfm3"
+name = "LFM3-1.7B"
+k = 4
+own_tools = ["closing-lfm3", "fix-lfm3", "table-lfm3"]

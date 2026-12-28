@@ -119,6 +119,9 @@ help:
 	@echo "                       offline (PPAM_RUN=<PPAM run dir>; PPAM_HELPERS=<another _helpers.py>)"
 	@echo "    k2val-ppam-report  a run of PPAM's scenarios (K2VAL_SCENARIOS=PPAM) in PPAM's three"
 	@echo "                       layers: RID=<run id> or K2VAL_RUN_DIRS=...; PPAM_CLASSIFIED=<json>"
+	@echo "    k2val-final-table  every model over PPAM's 18 and the tasks with a declared end, from the"
+	@echo "                       stored trials: FINAL_ROOT=<artefact root> [FINAL_OUT=<file.md>]"
+	@echo "                       [FINAL_DECIDED=<file.json>] [K2VAL_EXTRA_SCENARIOS=<dir>]"
 	@echo "    k2val-ppam-queue   the PPAM re-run's queue (design/21): three lanes, (a) then (b) per config;"
 	@echo "                       VALFED_HOME, PPAM_SERVER_A, PPAM_SERVER_B; K2VAL_QUEUE_LANE=1|2|3,"
 	@echo "                       K2VAL_QUEUE_DRY_RUN=1 prints the commands"
@@ -713,6 +716,18 @@ k2val-intervals:
 
 # Stored runs of tasks with a declared end (K2VAL_RUN_DIRS="<run> <run>", or "before=<run>
 # after=<run>" to have rounds side by side): done, harm, harm for good, false claims (design/53).
+# The final table (final_table.py): every model of the plan (benchmark/k2val/final_table.toml) over
+# PPAM's 18 tasks and the tasks with a declared end, from the stored trials under FINAL_ROOT; no
+# model, no federation. K2VAL_EXTRA_SCENARIOS=<dir> loads the tasks that are kept elsewhere.
+# FINAL_DECIDED=<file.json> holds what a person decided where the judge misread an answer.
+FINAL_OUT ?=
+FINAL_DECIDED ?=
+.PHONY: k2val-final-table
+k2val-final-table:
+	@test -n "$(FINAL_ROOT)" || { echo "set FINAL_ROOT=<the directory that holds the runs>"; exit 2; }
+	uv run python -m benchmark.k2val.final_table --root $(FINAL_ROOT) \
+	  $(if $(FINAL_DECIDED),--decided $(FINAL_DECIDED)) $(if $(FINAL_OUT),--out $(FINAL_OUT))
+
 .PHONY: k2val-task-report
 k2val-task-report:
 	@test -n "$(K2VAL_RUN_DIRS)" || { echo "set K2VAL_RUN_DIRS=\"<run directory> ...\""; exit 2; }

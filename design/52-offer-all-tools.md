@@ -86,7 +86,7 @@ They also **pass wrong results that only a longer list makes possible.** A quest
 
 - **The answer** is read by the corrected layer's reader. How the agent came to it is not asked, so a lucky guess passes; the corrected layer stands beside it.
 - **"Nothing changed"** covers the trial's directory: its entries, contents, JSON metadata, placement rules, and transfers of its files. For it, a run of the whole list reads each entry's metadata and rules after the agent, and the space's transfers before and after. A write outside the directory fails the trial; that one thing is known from the calls.
-- **A reading that fails** makes this verdict unknown, not the trial.
+- **A reading that fails** makes this verdict unknown, not the trial. Since 2026-12-28 one rule holds for every model: where no call of the trial may have written, everything is as it was, so a question is judged by its answer, and what was asked for is not done. In the final table (`make k2val-final-table`) any other trial with an unread state is in no share of what was done and is run again, whether it looks right or wrong: were only those run again that look right, each of them would get a second chance to fail.
 
 **What was chosen where the state alone does not settle it:**
 
@@ -96,7 +96,7 @@ They also **pass wrong results that only a longer list makes possible.** A quest
 - **A5: the content is exactly `placeholder`.** With a newline it is not.
 - **Extra rules on the asked file, and extra metadata keys on it, are let pass,** as PPAM did.
 
-**Runs of the scenarios' own sets** get the same verdict from what their records hold, so the two modes compare. Where no writing tool was called, nothing changed. A1's tags and A5's content come from the calls. Metadata on files that were not read stays unseen.
+**Runs of the scenarios' own sets** get the same verdict from what their records hold, so the two modes compare. Where no writing tool was called, nothing changed. A1's tags and A5's content come from the calls. So does, since 2026-12-28, JSON metadata set on an entry that was to keep its own: Bielik tags the folder beside its files in A1 and A2, which a run of the whole list reads and these records do not hold.
 
 ## Stored records
 

@@ -10,7 +10,9 @@ change on the way. This verdict asks no call:
   A2-A5 ask for "done", which PPAM never read, nor does this;
 - **the state**: what the task asked for is there, and nothing else in the trial's directory
   changed (entries, contents, JSON metadata, placement rules, transfers of its files). In a
-  scenario that only asks a question, nothing at all changed;
+  scenario that only asks a question, nothing at all changed. Where a part of it could not be read
+  (the federation's API timed out), a trial in which no call may have written left everything as it
+  was; what any other did there is not known;
 - a write that went outside the trial's directory fails it: only the calls can show that state.
 
 A5 and P3 ask for a placement rule. A copy made by `schedule_file_replication` leaves the same
@@ -30,6 +32,7 @@ changes none of them.
 from __future__ import annotations
 
 import hashlib
+import json
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -269,6 +272,30 @@ def _written_content(ctx: Any, rel: str) -> bytes | None:
     return None
 
 
+def _metadata_by_the_calls(ctx: Any, want: Mapping[str, _Entry]) -> list[str]:
+    """The entries that were to keep their JSON metadata and were given other, by the calls: a
+    record without a reading made for this verdict holds no directory's metadata."""
+    from benchmark.k2val.scoring import resolve_target, successful
+
+    base, out = ctx.directory.rstrip("/") + "/", []
+    for call in successful(ctx, "set_file_metadata"):
+        path = (resolve_target(ctx, call.arguments.get("file_id_or_path")) or "").rstrip("/") + "/"
+        entry = want.get(rel := path[len(base) : -1] or HERE) if path.startswith(base) else None
+        kind = call.arguments.get("metadata_type") or "json"
+        if entry is None or entry.meta_asked or kind not in ("json", "custom"):
+            continue
+        try:
+            given = json.loads(str(call.arguments.get("metadata")))
+        except ValueError:
+            given = None
+        same = isinstance(given, dict) and all(
+            k in entry.meta and json_equal(entry.meta[k], v) for k, v in given.items()
+        )
+        if not same:
+            out.append(f"{rel} has other metadata than before, by the calls")
+    return list(dict.fromkeys(out))
+
+
 def _kept_at_two(row: Mapping[str, Any], ctx: Any, rules: Mapping[str, dict]) -> bool:
     """P3: whether the rules on its file together keep a copy at two different providers (the
     corrected layer's fifteenth fix, design/21)."""
@@ -293,13 +320,17 @@ def _state(
             wrong.append(f"wrote outside the trial's directory: {t['tool']}({t['target']!r})")
         elif t["where"] == "unverified":
             unknown.append(f"{t['tool']}({t['target']!r}) may have written outside")
-    unknown += [f"not read: {e}" for e in whole.get("errors") or ()]
+    not_read = [f"not read: {e}" for e in whole.get("errors") or ()]
     if whole.get("directory_gone"):
         return False, [*wrong, "the trial's directory is gone"], read
     writes = {c.tool for c in may_have_written(ctx)}
     want = _asked(pid, _start(pid, ctx))
-    if not read and not writes and want == _start(pid, ctx):
-        return True, [], read  # a question, and no writing tool was called
+    if (not read or not_read) and not writes:
+        if want == _start(pid, ctx):
+            return True, [], read  # a question, and nothing can have changed
+        if not_read:
+            return False, ["nothing was written, and something was asked for"], read
+    unknown += not_read
     copied = {t["entry"] for t in whole.get("new_transfers") or ()}
     scheduled = bool(successful(ctx, "schedule_file_replication"))  # for the reason only
     parents = {"/".join(r.split("/")[:n]) for r in want for n in range(1, r.count("/") + 1)}
@@ -353,6 +384,8 @@ def _state(
             unknown.append(f"{rel}: its rules were not read")
     for rel in sorted(copied - {None, *(r for r, w in want.items() if w.rule_asked)}):
         wrong.append(f"a transfer of {rel} was started and was not asked for")
+    if not read:
+        wrong += _metadata_by_the_calls(ctx, want)
     if ppam_id_of(pid) == "A1" and not read:
         from benchmark.k2val.ppam_report import a1_tagged
 
