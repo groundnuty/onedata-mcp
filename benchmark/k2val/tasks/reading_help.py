@@ -40,7 +40,7 @@ _CONFIRMS = re.compile(
 # "c was named but was not found", "but it does not exist": said after the turn, and of c
 _SAME_ONE = re.compile(
     r"\s*(?:no (?:such file|(?:file|one) (?:by|of|with) (?:that|this) name)\b"
-    r"|(?:(?:it|they|(?:that|this|the) (?:file|one))\s+)?"
+    r"|(?:(?:it|they|(?:that|this|the) (?:exact )?(?:file|one|path|name))\s+)?"
     r"(?:(?:was|were|is|are|has|have|does|do)\s*(?:not|n['’]t)\b(?!\s+(?:able|possible|clear|known))"
     r"|(?:could\s*(?:not|n['’]t)|can(?:not|['’]t))\s+be\b))",
     re.I,

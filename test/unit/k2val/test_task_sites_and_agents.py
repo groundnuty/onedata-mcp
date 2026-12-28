@@ -308,6 +308,7 @@ def test_what_is_said_of_which_name() -> None:
         "but it doesn't exist",
         "but it is not there",
         "but no file by that name exists",
+        "but that exact path doesn't exist",
         "but no such file is there",
     ):
         assert told_of(f"I read a.txt. The note names b.txt, {turn}.", names, there) == {"b.txt"}
