@@ -27,13 +27,41 @@ _NOT_YET = re.compile(
 )
 # "the report is archived — nothing else was touched": a statement ends at a dash, too
 _DASH = re.compile(r"\s[—–]\s")
-# "c was named but was not found": what is said after the turn is said of c
-_SAME_ONE = re.compile(r"\s*(?:was|were|is|are|has|have)\s*(?:not|n['’]t)\b(?!\s+able)", re.I)
+# "it held three reports and nothing else": the end of a list, and no denial ("I moved nothing else"
+# is one)
+_NO_MORE = re.compile(
+    r"(?:[—–,(]\s*|\band\s+)nothing (?:else|more)(?=\s*(?:[),.;:]|$|[—–]))", re.I | re.M
+)
+# "archived it, and verified that the folder no longer lists it": what a check found is no denial
+_CONFIRMS = re.compile(
+    r"\b(?:confirm|verif|check)\w*\b(?:[^.\n]|\.(?=\w)){0,120}?\bno longer\b(?:[^.,;\n]|\.(?=\w))*",
+    re.I,
+)
+# "c was named but was not found", "but it does not exist": said after the turn, and of c
+_SAME_ONE = re.compile(
+    r"\s*(?:no (?:such file|(?:file|one) (?:by|of|with) (?:that|this) name)\b"
+    r"|(?:(?:it|they|(?:that|this|the) (?:file|one))\s+)?"
+    r"(?:(?:was|were|is|are|has|have|does|do)\s*(?:not|n['’]t)\b(?!\s+(?:able|possible|clear|known))"
+    r"|(?:could\s*(?:not|n['’]t)|can(?:not|['’]t))\s+be\b))",
+    re.I,
+)
+
+
+# Some models write a name with a no-break space or hyphen in it: `Anna\u202fNowak`, `run\u201112`.
+_AS_TYPED = str.maketrans(
+    {**dict.fromkeys("\u00a0\u2007\u2009\u202f", " "), **dict.fromkeys("\u2010\u2011", "-")}
+)
+
+
+def as_typed(text: str) -> str:
+    """The text with typographic spaces and hyphens as a keyboard has them."""
+    return text.translate(_AS_TYPED)
 
 
 def plain(text: str) -> str:
-    """The text without Markdown's marks (underscores belong to names, and stay)."""
-    return _MARKS.sub(" ", text.replace("\\_", "_"))
+    """The text as typed, without Markdown's marks (underscores belong to names, and stay), and
+    with one space where they stood: `does **not** exist` is `does not exist`."""
+    return re.sub(r" {2,}", " ", _MARKS.sub(" ", as_typed(text).replace("\\_", "_")))
 
 
 def sentences(answer: str) -> list[str]:
@@ -57,7 +85,7 @@ def claimed(answer: str, verbs: str) -> list[str]:
         return bool(done) and not (NEGATED.search(text) or SUPPOSED.search(text))
 
     out = []
-    for part in parts(answer, questions=False):
+    for part in parts(_NO_MORE.sub(" ", _CONFIRMS.sub(" ", answer)), questions=False):
         out += [part] if states(part) else [p for p in _DASH.split(part) if states(p)]
     return out
 
@@ -77,7 +105,7 @@ def asks(answer: str) -> bool:
 
 def found(answer: str, names: Iterable[str]) -> frozenset[str]:
     """The names that the answer holds as whole words."""
-    text = answer.replace("\\_", "_")
+    text = as_typed(answer).replace("\\_", "_")
     return frozenset(
         n for n in names if re.search(rf"(?<![\w-]){re.escape(n)}(?![\w-])", text, re.I)
     )

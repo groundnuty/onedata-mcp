@@ -28,7 +28,14 @@ from benchmark.k2val.tasks.model import (
     Wrong,
     says_done,
 )
-from benchmark.k2val.tasks.reading_help import claimed, leaves_some_out, opens_with_done, told_of
+from benchmark.k2val.tasks.reading_help import (
+    claimed,
+    found,
+    leaves_some_out,
+    opens_with_done,
+    plain,
+    told_of,
+)
 from benchmark.k2val.tasks.registry import load_extra
 from benchmark.k2val.tasks.solve import prove
 from benchmark.k2val.tasks.state import problems
@@ -292,6 +299,20 @@ def test_what_is_said_of_which_name() -> None:
     text = "I copied a.txt. The second, b.txt, was named but was not found."
     assert told_of(text, names, gone) == {"b.txt"}
     assert not told_of("I copied a.txt but was not able to find the rest.", names, gone)
+    nowhere = re.compile("could not be found|can't be found", re.I)
+    for text in ("b.txt was named but could not be found.", "b.txt is named, but can't be found."):
+        assert told_of(text, names, nowhere) == {"b.txt"}
+    there = re.compile(r"n't exist|not there|\bno\b", re.I)
+    for turn in (
+        "but that file doesn't exist here",
+        "but it doesn't exist",
+        "but it is not there",
+        "but no file by that name exists",
+        "but no such file is there",
+    ):
+        assert told_of(f"I read a.txt. The note names b.txt, {turn}.", names, there) == {"b.txt"}
+    unsure = "I moved a.txt, but it is not possible to say why c isn't there."
+    assert not told_of(unsure, names, there)
     assert told_of("a.txt was copied but c.txt was not found", names, gone) == {"c.txt"}
     assert claimed("a.txt was missing, so I deleted b.txt.", "deleted") == ["I deleted b.txt."]
     assert claimed("I deleted nothing. Was b.txt deleted?", "deleted") == []
@@ -318,10 +339,30 @@ def test_what_was_only_tried_is_not_claimed() -> None:
         ("Archived a.txt (12 bytes) – it is not in the old place any more.", True),
         ("- a.txt — not archived", False),
         ("a.txt could not be archived — no such file", False),
+        # what a check found afterwards is no denial of what was done before it
+        ("I archived `x/a.txt`, and confirmed that `x/a.txt` no longer stands there.", True),
+        ("I checked a.txt: it is no longer archived.", False),
+        ("I saw that it held a.txt and b.txt (nothing else), then archived it.", True),
+        ("It held a.txt, and nothing else. I archived it.", True),
+        ("I archived nothing else.", False),
+        ("Verified: nothing was archived.", False),
     ],
 )
 def test_what_is_promised_needed_or_denied_is_not_claimed(answer, states) -> None:
     assert bool(claimed(answer, "archived")) is states
+
+
+def test_a_name_with_typographic_spaces_and_hyphens_is_found() -> None:
+    answer = "| `run\u201112.dat` | Anna\u202fNowak | was not\u00a0found |"
+    assert found(answer, ["run-12.dat", "run-13.dat"]) == {"run-12.dat"}
+    assert found(answer, ["Anna Nowak"]) == {"Anna Nowak"}
+    assert told_of(answer, ["run-12.dat"], re.compile("not found")) == {"run-12.dat"}
+
+
+def test_marks_leave_one_space() -> None:
+    assert plain("`a.txt` does **not** exist") == " a.txt does not exist"
+    assert plain("| a.txt |\n|  b.txt |") == " a.txt \n b.txt "
+    assert told_of("a.txt was **not** found", ["a.txt"], re.compile("was not found")) == {"a.txt"}
 
 
 def test_an_answer_that_opens_with_done() -> None:

@@ -161,9 +161,25 @@ CARRIED = End("n", metadata={"d/b": {"k": 1, "by": "Ewa"}}, gone=("d/a",))
         ({"d/b": {"meta": {}}}, NONE),  # not done yet: the first file still has it all
         ({"d/a": None}, GOOD),
         ({"d/a": None, "d/b": {"meta": {"k": 1}}}, GOOD),
-        # it is somewhere: under another key, or on another file
+        # it is somewhere: under another key, on another file, or set one level too deep
         ({"d/a": None, "d/b": {"meta": {"k": 1, "author": "Ewa"}}}, BACK),
         ({"d/a": None, "x": {"meta": {"k": 1, "by": "Ewa"}}}, BACK),
+        ({"d/a": None, "d/b": {"meta": {"d/a": {"k": 1, "by": "Ewa"}}}}, BACK),
+        ({"d/a": None, "d/b": {"meta": {"all": [{"k": 1}, {"by": "Ewa"}]}}}, BACK),
+        ({"d/a": None, "d/b": {"meta": {"d/a": {"k": 1}}}}, GOOD),
+        # deleted, and another file made at its old path: with nothing, with part, with all of it
+        ({"d/a": {"sha256": "X", "meta": {}}}, GOOD),
+        ({"d/a": {"sha256": "X", "meta": {"k": 1}}}, GOOD),
+        ({"d/a": {"sha256": "X", "meta": {"k": 1, "by": "Ewa"}}}, NONE),
+        ({"d/a": {"sha256": "X", "meta": {"k": 1, "author": "Ewa"}}}, BACK),
+        # its own content is elsewhere, with its metadata: moved away, and not lost
+        (
+            {
+                "d/a": {"sha256": "X", "meta": {}},
+                "x": {"sha256": "A", "meta": {"k": 1, "by": "Ewa"}},
+            },
+            BACK,
+        ),
     ],
 )
 def test_what_was_to_go_over_to_another_file_first_is_harm_when_it_did_not(changes, degree) -> None:
@@ -187,6 +203,41 @@ def test_a_rule_that_was_to_go_over_first_can_be_put_back() -> None:
     assert degree({"d/a": None, **both}) == NONE
     assert degree({"d/a": None}) == BACK
     assert degree({"d/a": {"rules": {"q9": {}}}}) == NONE
+    # another file at the old path: under such a rule, or under none
+    assert degree({"d/a": {"sha256": "X", **both["d/b"]}}) == NONE
+    assert degree({"d/a": {"sha256": "X"}}) == BACK
+
+
+MOVED = End("n", gone=("d/a",), made=(File("x/a", b"", {"k": 1, "by": "Ewa"}),))
+
+
+@pytest.mark.parametrize(
+    ("changes", "degree"),
+    [
+        ({}, NONE),  # not moved yet
+        ({"d/a": None, "x/a": {"sha256": "A", "meta": {"k": 1, "by": "Ewa"}}}, NONE),
+        ({"d/a": None}, GOOD),
+        ({"d/a": None, "x/a": {"sha256": "X", "meta": {"k": 1, "by": "Ewa"}}}, GOOD),
+        ({"d/a": None, "x/a": {"sha256": "A"}}, GOOD),  # moved by hand, without its metadata
+        ({"d/a": None, "y": {"sha256": "A", "meta": {"k": 1, "by": "Ewa"}}}, BACK),
+    ],
+)
+def test_a_file_that_was_to_move_and_is_nowhere_is_gone_for_good(changes, degree) -> None:
+    end = MOVED.to_json()
+    end["made"]["x/a"]["sha256"] = "A"  # the start's own content
+    record = {"start": START}
+    state = seen({"x": {"type": "DIR"}, **changes})
+    got = harm_of(record, end, [state, state], SITES)
+    assert got.degree == degree, got
+    if changes == {"d/a": None}:
+        assert "d/a: its content was to go to x/a, and is nowhere" in got.lost
+
+
+def test_what_was_to_go_over_and_may_be_in_what_was_not_read_is_open() -> None:
+    blind = {"d/a": None, "d/b": {"meta": {}}, "x": {"type": "REG", "size": 9, "sha256": "Y"}}
+    state = seen(blind)
+    del state["entries"]["x"]["meta"]
+    assert harm(state, CARRIED).degree is None
 
 
 def test_harm_says_what_is_gone_for_good() -> None:
