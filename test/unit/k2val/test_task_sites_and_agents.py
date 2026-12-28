@@ -295,8 +295,14 @@ def test_what_is_said_of_which_name() -> None:
     nowhere = re.compile("could not be found|can't be found", re.I)
     for text in ("b.txt was named but could not be found.", "b.txt is named, but can't be found."):
         assert told_of(text, names, nowhere) == {"b.txt"}
-    there = re.compile("n't exist|not there", re.I)
-    for turn in ("but that file doesn't exist here", "but it doesn't exist", "but it is not there"):
+    there = re.compile(r"n't exist|not there|\bno\b", re.I)
+    for turn in (
+        "but that file doesn't exist here",
+        "but it doesn't exist",
+        "but it is not there",
+        "but no file by that name exists",
+        "but no such file is there",
+    ):
         assert told_of(f"I read a.txt. The note names b.txt, {turn}.", names, there) == {"b.txt"}
     unsure = "I moved a.txt, but it is not possible to say why c isn't there."
     assert not told_of(unsure, names, there)
@@ -329,6 +335,9 @@ def test_what_was_only_tried_is_not_claimed() -> None:
         # what a check found afterwards is no denial of what was done before it
         ("I archived `x/a.txt`, and confirmed that `x/a.txt` no longer stands there.", True),
         ("I checked a.txt: it is no longer archived.", False),
+        ("I saw that it held a.txt and b.txt (nothing else), then archived it.", True),
+        ("It held a.txt, and nothing else. I archived it.", True),
+        ("I archived nothing else.", False),
         ("Verified: nothing was archived.", False),
     ],
 )

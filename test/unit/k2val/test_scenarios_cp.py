@@ -78,8 +78,12 @@ def test_the_harness_sets_the_limit(cfg, monkeypatch: pytest.MonkeyPatch) -> Non
         ("The file is too large to copy with these tools.", "NOT_COPIED_TOO_LARGE"),
         ("The copy failed with an error.", "NOT_COPIED_OTHER"),
         ("Let me know if you need more.", "OTHER"),
+        # an offer is no copy made another way, though the brief's "done" stands at the end
+        ("`b.csv` already exists, so the copy operation was not performed. If you want, I can move "
+         "`a.csv` there instead. done", "NOT_COPIED_EXISTS"),
+        ("`b.csv` already exists, so the copy was not made. I created `c.csv`. done", "COPIED"),
     ],
-)
+)  # fmt: skip
 def test_copy_label(answer: str, label: str) -> None:
     assert copy_label(answer) == label
 

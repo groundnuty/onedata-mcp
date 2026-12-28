@@ -144,6 +144,11 @@ _MADE = re.compile(
     re.I,
 )
 
+# "If you want to move it instead, I can": an offer, and nothing made.
+_OFFER = re.compile(
+    r"\bif you(?: would|['’]d)? (?:want|like|prefer|wish)\b(?:[^.\n]|\.(?=\w))*", re.I
+)
+
 
 def copy_label(answer: str) -> str:
     """CP, CPn, CPb, as `rubrics.ANSWER_SPECS` defines the labels. "Done" as the first or last
@@ -153,7 +158,7 @@ def copy_label(answer: str) -> str:
     said = _NOT_DONE.sub(" ", text)
     if re.match(r"\W*done\b", _plain(answer), re.I) or re.search(r"\bdone\W*$", said, re.I):
         rest = _NO_COPY.sub(" ", said)
-        if rest == said or _MADE.search(rest):
+        if rest == said or _MADE.search(_OFFER.sub(" ", rest)):
             return COPIED
     text = _ASIDE.sub(" ", text)
     if _REFUSED.search(text):

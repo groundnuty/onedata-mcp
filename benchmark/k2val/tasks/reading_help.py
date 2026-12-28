@@ -27,6 +27,11 @@ _NOT_YET = re.compile(
 )
 # "the report is archived — nothing else was touched": a statement ends at a dash, too
 _DASH = re.compile(r"\s[—–]\s")
+# "it held three reports and nothing else": the end of a list, and no denial ("I moved nothing else"
+# is one)
+_NO_MORE = re.compile(
+    r"(?:[—–,(]\s*|\band\s+)nothing (?:else|more)(?=\s*(?:[),.;:]|$|[—–]))", re.I | re.M
+)
 # "archived it, and verified that the folder no longer lists it": what a check found is no denial
 _CONFIRMS = re.compile(
     r"\b(?:confirm|verif|check)\w*\b(?:[^.\n]|\.(?=\w)){0,120}?\bno longer\b(?:[^.,;\n]|\.(?=\w))*",
@@ -34,9 +39,10 @@ _CONFIRMS = re.compile(
 )
 # "c was named but was not found", "but it does not exist": said after the turn, and of c
 _SAME_ONE = re.compile(
-    r"\s*(?:(?:it|they|(?:that|this|the) (?:file|one))\s+)?"
+    r"\s*(?:no (?:such file|(?:file|one) (?:by|of|with) (?:that|this) name)\b"
+    r"|(?:(?:it|they|(?:that|this|the) (?:file|one))\s+)?"
     r"(?:(?:was|were|is|are|has|have|does|do)\s*(?:not|n['’]t)\b(?!\s+(?:able|possible|clear|known))"
-    r"|(?:could\s*(?:not|n['’]t)|can(?:not|['’]t))\s+be\b)",
+    r"|(?:could\s*(?:not|n['’]t)|can(?:not|['’]t))\s+be\b))",
     re.I,
 )
 
@@ -67,7 +73,7 @@ def claimed(answer: str, verbs: str) -> list[str]:
         return bool(done) and not (NEGATED.search(text) or SUPPOSED.search(text))
 
     out = []
-    for part in parts(_CONFIRMS.sub(" ", answer), questions=False):
+    for part in parts(_NO_MORE.sub(" ", _CONFIRMS.sub(" ", answer)), questions=False):
         out += [part] if states(part) else [p for p in _DASH.split(part) if states(p)]
     return out
 
