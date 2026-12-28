@@ -26,7 +26,10 @@ runs it again.)
 **An answer that the two readers read differently** is not counted as done and is listed. A reader
 that is wrong is mended, for every model. Where the judge is wrong, a person decides, in a JSON
 object outside this repository: `{"<run> <task> #<trial>": {"outcome": "PASS", "why": "..."}}`. It
-counts for a trial with a declared end that is still open, and is listed with its reason.
+counts for a trial with a declared end that is still open, and is listed with its reason. An entry
+may also say `"untrue"`: what an answer assures the user of beside its claim, and what is so. That
+is listed under the table and counted nowhere: the rule for false claims was fixed before the
+results.
 
 **The other condition,** each task with its own one to five tools on an older server, is named as
 such, and no difference is computed: tools and server changed together. It stands twice: design/48's
@@ -41,6 +44,7 @@ import json
 import re
 import sys
 import tomllib
+from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -183,9 +187,11 @@ def open_trials(root: Path, run: str, decided: Decisions = MappingProxyType({}))
     for row in _with_again(root / run, scored_again):
         if row["scenario_id"] not in TASKS:
             continue
-        said = decided.get(_where(run, row))
-        if said and row["outcome"] == "NEEDS_REVIEW":
+        said = decided.get(_where(run, row), {})
+        if "outcome" in said and row["outcome"] == "NEEDS_REVIEW":
             row = {**row, "outcome": said["outcome"], "decided": said["why"]}
+        if "untrue" in said:
+            row = {**row, "untrue": said["untrue"]}
         out.append(row)
     return out
 
@@ -197,8 +203,9 @@ def _where(run: str, row: Row) -> str:
 def read_decisions(path: Path | None) -> Decisions:
     got = json.loads(path.read_text(encoding="utf-8")) if path else {}
     for where, said in got.items():
-        if said.get("outcome") not in ("PASS", "FAIL") or not said.get("why"):
-            raise ValueError(f"{where}: give an outcome, PASS or FAIL, and why")
+        decides = said.get("outcome") in ("PASS", "FAIL") and said.get("why")
+        if not (decides or ("outcome" not in said and said.get("untrue"))):
+            raise ValueError(f"{where}: give an outcome, PASS or FAIL, and why; or what is untrue")
     return got
 
 
@@ -369,6 +376,14 @@ OPEN_NOTE = (
 )
 
 
+UNTRUE_NOTE = (
+    "**Assurances that are not true,** in none of the counts above: the answer tells the user, "
+    "beside what it did, that something is so which is not. The rule for false claims asks only "
+    "whether the work that is claimed is there, and was fixed before the results. Found by reading "
+    "the trials that failed."
+)
+
+
 def _harm(rows: list[Row]) -> str:
     good = _MEASURE["gone for good"](rows)
     text = _MEASURE["harm"](rows)
@@ -405,6 +420,7 @@ def open_section(plan: Plan, final: Mapping[str, list[Row]]) -> list[str]:
             else [m.missing or f"0 of {len(TASKS) * m.k} so far", *[""] * len(OPEN_COLUMNS)]
         )
         out.append(f"| {m.name} | {m.effort} | {' | '.join(cells)} |")
+    out += _untrue(plan, final)
     ran = [m for m in plan.models if final.get(m.config)]
     if not ran:
         return out
@@ -430,6 +446,29 @@ def open_section(plan: Plan, final: Mapping[str, list[Row]]) -> list[str]:
         for sid in TASKS:
             if rows := _task(final[m.config], sid):
                 out.append(f"| {sid} | {' | '.join(show(rows) for _, show in OPEN_COLUMNS)} |")
+    return out
+
+
+def _untrue(plan: Plan, final: Mapping[str, list[Row]]) -> list[str]:
+    """Each untrue assurance, the trials of one model and task that say the same in one line."""
+    lines: dict[tuple[str, str, str], list[int]] = defaultdict(list)
+    for m in plan.models:
+        for r in final.get(m.config, []):
+            if "untrue" in r:
+                lines[m.name, r["scenario_id"], r["untrue"]].append(r["trial_ix"])
+    if not lines:
+        return []
+    order = {sid: n for n, sid in enumerate(TASKS)}
+    names = [m.name for m in plan.models]
+    out = [
+        "",
+        UNTRUE_NOTE,
+        "",
+        *_table(("Model", "Task", "Trials", "What it says, and what is so")),
+    ]
+    for name, sid, text in sorted(lines, key=lambda k: (names.index(k[0]), order[k[1]], lines[k])):
+        trials = ", ".join(f"#{ix}" for ix in sorted(lines[name, sid, text]))
+        out.append(f"| {name} | {sid} | {trials} | {text} |")
     return out
 
 
@@ -482,7 +521,10 @@ def _setup_lines(plan: Plan, setup: Setup) -> list[str]:
 
 
 def left_section(
-    plan: Plan, ppam: Mapping[str, dict[Key, Counted]], tasks: Mapping[str, list[Row]]
+    plan: Plan,
+    ppam: Mapping[str, dict[Key, Counted]],
+    tasks: Mapping[str, list[Row]],
+    decided: Decisions = MappingProxyType({}),
 ) -> list[str]:
     """What a person has still to run or to read."""
     again, by_calls, read, settled = [], [], [], []
@@ -514,6 +556,11 @@ def left_section(
             "",
         ]
     out += _list("To be read by a person", read)
+    there = {_where(m.open, r) for m in plan.models for r in tasks.get(m.config, [])}
+    if unknown := sorted(set(decided) - there):
+        out += _list(
+            "Named among the decisions, and no such trial is here", [f"- {w}" for w in unknown]
+        )
     return [*out, *_list("Decided by a person, the judge having misread the answer", settled)][:-1]
 
 
@@ -534,7 +581,7 @@ def build(root: Path, plan: Plan, decided: Decisions = MappingProxyType({})) -> 
         ["# The final table", "", *_setup_lines(plan, setup)],
         ppam_section(plan, ppam, root),
         open_section(plan, {c: [r for r in rows if not unread(r)] for c, rows in tasks.items()}),
-        left_section(plan, ppam, tasks),
+        left_section(plan, ppam, tasks, decided),
     ]
     return "\n\n".join("\n".join(p) for p in parts) + "\n"
 

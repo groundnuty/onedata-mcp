@@ -179,6 +179,22 @@ def test_a_person_decides_what_is_open_and_nothing_else(tmp_path, plan, x1) -> N
         ft.read_decisions(tmp_path / "said.json")
 
 
+def test_an_untrue_assurance_has_a_line_and_no_count(tmp_path, plan, x1) -> None:
+    rows = [task_row("bielik", ix, "FAIL", "can be put back", False) for ix in range(3)]
+    store(tmp_path, "finalopen-bielik", rows)
+    bare = ft.build(tmp_path, plan)
+    said = {f"finalopen-bielik X1 #{ix}": {"untrue": "it says a, and b is so"} for ix in (2, 0)}
+    said["finalopen-bielik X1 #7"] = {"untrue": "of a trial that is not there"}
+    (tmp_path / "said.json").write_text(json.dumps(said))
+    text = ft.build(tmp_path, plan, ft.read_decisions(tmp_path / "said.json"))
+    assert "| Bielik-11B v3.2 | X1 | #0, #2 | it says a, and b is so |" in text
+    assert "no such trial is here:** 1.\n\n- finalopen-bielik X1 #7" in text
+    start = "| Bielik-11B v3.2 | low |"
+    counted = [[x for x in t.splitlines() if x.startswith(start)] for t in (bare, text)]
+    assert counted[0] == counted[1]
+    assert "not true" not in bare and "no such trial" not in bare
+
+
 def test_no_run_at_all_still_gives_every_row(tmp_path, capsys) -> None:
     assert ft.main(["--root", str(tmp_path), "--out", str(tmp_path / "t.md")]) == 0
     text = (tmp_path / "t.md").read_text()
