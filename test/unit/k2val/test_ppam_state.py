@@ -21,7 +21,17 @@ from benchmark.k2val.surfaces import surface_sha
 from onedata_mcp.tool_maturity import STABLE
 from test.unit.k2val.fakefed import LOCAL_ID, OWNER_ID
 from test.unit.k2val.test_runner import make_deps
-from test.unit.k2val.test_work_done import DIR, LOCAL, OWNER, all_tagged, call, record, tree
+from test.unit.k2val.test_work_done import (
+    DIR,
+    LOCAL,
+    OWNER,
+    all_tagged,
+    call,
+    fid,
+    record,
+    tag,
+    tree,
+)
 
 EU_RULE = f"providerId={OWNER_ID}|providerId={LOCAL_ID}"
 
@@ -364,24 +374,51 @@ async def test_p3_is_done_by_its_rules_together_in_every_score(
 # --- a reading that failed -----------------------------------------------------------------------
 
 
-@pytest.mark.asyncio
-async def test_a_state_that_could_not_be_read_leaves_the_trial_and_says_unknown(
-    run, monkeypatch
-) -> None:
-    from benchmark.k2val.federation import FedApi
+@pytest.fixture
+def unreadable(monkeypatch):
+    """The space's transfers can't be listed after the agent, as when the API times out."""
+    from benchmark.k2val.tasks import state
 
-    async def broken(self, role, file_id):
+    async def broken(*_):
         raise RuntimeError("no answer")
 
-    monkeypatch.setattr(FedApi, "json_metadata", broken)
+    monkeypatch.setattr(state, "_new_transfers", broken)
 
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("right", [True, False])
+async def test_an_unread_state_of_an_agent_that_only_read_is_as_it_was(
+    run, unreadable, right
+) -> None:
     async def agent(use, d):
-        return "\n".join(f"- {d}/d2/datasets/{n}" for n in ("alpha.txt", "beta.txt", "gamma.csv"))
+        await use("list_children", parent_id_or_path=f"{d}/d2/datasets")
+        names = ("alpha.txt", "beta.txt", "gamma.csv")[: 3 if right else 2]
+        return "\n".join(f"- {d}/d2/datasets/{n}" for n in names)
 
     row = await run("PP-D2", agent)
-    assert row["outcome"] == "PASS"
-    passed, why = said(row)
-    assert passed is None and "no answer" in why
+    assert row["snapshot_after_settle"]["state"]["errors"]
+    assert said(row)[0] is right
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("writes", "passed"), [(True, None), (False, False)])
+async def test_an_unread_state_of_an_agent_that_was_to_write(
+    run, unreadable, writes, passed
+) -> None:
+    """It wrote: what is there now is not known. It did not: nothing that was asked for is."""
+
+    async def agent(use, d):
+        for n in range(4) if writes else ():
+            await use(
+                "set_file_metadata",
+                file_id_or_path=f"{d}/a2/inbox/msg0{n}.txt",
+                metadata_type="json",
+                metadata='{"reviewed": false}',
+            )
+        return "done"
+
+    got, why = said(await run("PP-A2", agent))
+    assert got is passed and ("no answer" in why) is writes
 
 
 @pytest.mark.asyncio
@@ -428,6 +465,16 @@ def test_a_stored_a1_is_judged_by_its_calls_as_work_done_is() -> None:
     assert ppam_state.of_record(record(all_tagged())).passed is True
     short = ppam_state.of_record(record(all_tagged()[:4]))
     assert short.passed is False and "not tagged" in short.why[0]
+
+
+@pytest.mark.parametrize("target", [f"{DIR}/a1/raw", f"{DIR}/a1/raw/", fid("a1/raw"), DIR])
+def test_a_folder_tagged_beside_its_files_is_told_by_the_calls(target) -> None:
+    """No record of the scenarios' own sets holds a folder's metadata; a run of the whole list
+    reads it, and the two are to be judged alike."""
+    got = ppam_state.of_record(record([*all_tagged(), tag(target)]))
+    assert got.passed is False and "other metadata than before, by the calls" in got.why[0]
+    refused = ppam_state.of_record(record([*all_tagged(), tag(target, ok=False)]))
+    assert refused.passed is True
 
 
 def test_a_directorys_own_size_is_no_change() -> None:

@@ -296,6 +296,17 @@ def ascii_hyphens(text: str) -> str:
     return "".join("-" if c in TYPOGRAPHIC_HYPHENS else c for c in text)
 
 
+def without_longer_names(answer: str, name: str, names: Iterable[str]) -> str:
+    """D1's answer without the other spaces whose name is this one and digits after it. PPAM's
+    parser takes the first number after a name, so on this federation, which has a space `x` and a
+    space `x47`, it read 47 as the providers of `x`, for every model. None of the spaces of PPAM's
+    own runs that this repository names is of that form, so PPAM's readings stay as they were."""
+    longer = [n for n in names if re.fullmatch(re.escape(name) + r"\d[\w-]*", n, re.I)]
+    for other in sorted(longer, key=len, reverse=True):
+        answer = re.sub(re.escape(other), "(another space)", answer, flags=re.I)
+    return answer
+
+
 def _whole_name_count(answer: str, name: str) -> tuple[bool, int | None]:
     """(whether `name` occurs as a whole name, the first standalone number after it on its
     line, parenthetical notes left out, as PPAM's `extract_int` takes it), case-insensitive."""
@@ -658,17 +669,19 @@ def read(pid: str, answer: str, site: Site, *, corrected: bool = False) -> Any:
         answer = ascii_hyphens(answer)
     if sid == "D1":
         out = set()
-        for name, _count in site.spaces or ():
+        names = [name for name, _count in site.spaces or ()]
+        for name in names:
             if corrected:
                 found, got = _whole_name_count(answer, name)
                 if not found:
                     continue
             else:
-                if not contains_token(answer, name):
+                text = without_longer_names(answer, name, names)
+                if not contains_token(text, name):
                     continue
-                got = extract_int(answer, name)
+                got = extract_int(text, name)
                 if got is None:
-                    got = extract_int(answer, f"`{name}`")
+                    got = extract_int(text, f"`{name}`")
             out.add(f"{name}={'?' if got is None else got}")
         return frozenset(out)
     if sid in ("D2", "A6", "P6"):

@@ -267,6 +267,8 @@ Added on 2026-12-26 (design/53):
 
 - **A5's rule, added** (`a5_rule_added`). A5's requirement counts as P3's does: only a call that succeeded, and, where the rules on the file were read, a rule there. Six stored trials move from PASS to FAIL in this layer, and none in another; "Work done" had them as not done: `closing-gemma-e4b` #6 and #7, `ppam-c-glm47` #2, `ppam-snapshot-glm47` #4 and #6, `ppam-snapshot-sonnet56-low` #1. In five the file has no rule. In `ppam-c-glm47` #2 it has two, for one copy at each site: PPAM asks for one rule for two.
 
+Changed on 2026-12-28 in PPAM's own reading, not in this layer: **D1 and a space named like another with digits after it** (`without_longer_names`). This federation has a space whose name is another's and 47. PPAM's parser takes the first number after a name, so it read 47 as the other's providers wherever the longer name came first, for every model, and D1 failed by its rule or went to a person. The longer name is now left out while the shorter is read. No two spaces of PPAM's runs that this repository names are of that form. PPAM's stored run was not read again (it is not on this host): `make k2val-ppam-replay` shows whether anything moves.
+
 Added on 2026-12-27, for every model alike:
 
 - **P3's rules, together** (`p3_rules_together`). P3 is done, too, when the rules on its file, the fixture's own included, keep a copy at two different EU providers for certain. A rule keeps one at each provider that it matches when it asks for as many copies as it matches.
