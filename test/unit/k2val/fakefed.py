@@ -26,6 +26,45 @@ ZONE_HOST = "https://zone.k2val.datahub.test"
 OWNER_ID = "pOwner"
 LOCAL_ID = "pLocal"
 API = "/api/v3/oneprovider"
+LAST_PAGE_TOKEN = "tok-last"  # 25.0 gives a last page of `/children` a token too
+# The names 25.0 takes as `attributes`, as its refusal of any other lists them (asked of a real
+# provider on 2026-12-28; test_fakefed_as_25_0.py holds the fake against its answers).
+ATTRIBUTES = (
+    "fileId",
+    "parentFileId",
+    "index",
+    "type",
+    "activePermissionsType",
+    "posixPermissions",
+    "acl",
+    "originProviderId",
+    "directShareIds",
+    "ownerUserId",
+    "hardlinkCount",
+    "symlinkValue",
+    "name",
+    "conflictingName",
+    "path",
+    "displayGid",
+    "displayUid",
+    "creationTime",
+    "atime",
+    "mtime",
+    "ctime",
+    "size",
+    "isFullyReplicatedLocally",
+    "localReplicationRate",
+    "hasCustomMetadata",
+    "hasJsonMetadata",
+    "jsonMetadata",
+    "effDatasetInheritancePath",
+    "effDatasetProtectionFlags",
+    "effProtectionFlags",
+    "effQosInheritancePath",
+    "aggregateQosStatus",
+    "archiveRecallRootFileId",
+    "xattr.*",
+)
 
 
 def error(status: int, errno: str = "enoent") -> httpx.Response:
@@ -347,6 +386,8 @@ class FakeFed:
         node = self.nodes.get(fid)
         if node is None:
             return error(400)
+        if refused := self._unknown_attribute(body):
+            return refused
         if node.kind != "DIR":
             attributes = body.get("attributes") or ["fileId", "name", "type"]
             return httpx.Response(
@@ -354,7 +395,7 @@ class FakeFed:
                 json={
                     "children": [{a: self._attr(node, a) for a in attributes}],
                     "isLast": True,
-                    "nextPageToken": None,
+                    "nextPageToken": LAST_PAGE_TOKEN,
                 },
             )
         if "token" in body and "offset" in body:
@@ -371,7 +412,7 @@ class FakeFed:
         attributes = body.get("attributes") or ["fileId", "name", "type"]
         children = [{a: self._attr(k, a) for a in attributes} for k in page]
         last = start + limit >= len(kids)
-        token = None if last else f"tok-{start + limit}"
+        token = LAST_PAGE_TOKEN if last else f"tok-{start + limit}"
         return httpx.Response(
             200, json={"children": children, "isLast": last, "nextPageToken": token}
         )
@@ -426,26 +467,73 @@ class FakeFed:
         return httpx.Response(200, json={"type": "REG", "distributionPerProvider": per})
 
     def _attr(self, node: Node, name: str):
+        """One attribute, of the type 25.0 gives it. A directory's size is 0, whether it is
+        replicated is not said, and an extended attribute that is not there is null."""
+        regular, held = node.kind == "REG", self.covered(node.blocks.get(LOCAL_ID, []), node.size)
         full = {
             "fileId": node.fid,
+            "parentFileId": node.parent,
+            "index": f"index-{node.fid}",
             "name": node.name,
             "type": node.kind,
-            "size": node.size if node.kind == "REG" else None,
+            "size": node.size if regular else 0,
             "path": self.path_of(node),
+            "activePermissionsType": "posix",
             "posixPermissions": node.mode,
             "acl": [],
+            "ownerUserId": "uOwner",
+            "originProviderId": OWNER_ID if OWNER_ID in node.blocks else LOCAL_ID,
+            "directShareIds": [],
+            "hardlinkCount": 1,
+            "displayUid": 1000,
+            "displayGid": 1000,
             "hasCustomMetadata": node.meta is not None,
+            "hasJsonMetadata": node.meta is not None,
+            "jsonMetadata": node.meta,
+            "effDatasetInheritancePath": "none",
+            "effDatasetProtectionFlags": [],
+            "effProtectionFlags": [],
+            "effQosInheritancePath": self._rules_from(node),
+            "aggregateQosStatus": self._rules_status(node.fid),
+            "creationTime": 1_700_000_000,
             "atime": 1_700_000_000,
             "mtime": 1_700_000_000,
-            "isFullyReplicatedLocally": self.covered(node.blocks.get(LOCAL_ID, []), node.size)
-            >= node.size,
+            "ctime": 1_700_000_000,
+            "isFullyReplicatedLocally": held >= node.size if regular else None,
+            "localReplicationRate": min(1.0, held / node.size) if regular and node.size else 1.0,
         }
         return full.get(name)
+
+    @staticmethod
+    def _unknown_attribute(body: dict) -> httpx.Response | None:
+        """25.0's refusal of a name it does not know, with the list of those it does."""
+        asked = [str(name) for name in body.get("attributes") or []]
+        if all(name in ATTRIBUTES or name.startswith("xattr.") for name in asked):
+            return None
+        said = f'Bad value: provided "attributes" must be one of: {", ".join(ATTRIBUTES)}.'
+        details = {"key": "attributes", "allowed": list(ATTRIBUTES)}
+        refused = {"id": "badValueNotAllowed", "details": details, "description": said}
+        return httpx.Response(400, json={"error": refused})
+
+    def _rules_from(self, node: Node) -> str:
+        """Whether the file's QoS rules are its own or a directory's above it, in 25.0's words."""
+        ruled = {rule["fileId"] for rule in self.rules.values()}
+        above = ruled & (set(self.lineage(node.fid)) - {node.fid})
+        said = {(True, False): "direct", (False, True): "ancestor", (False, False): "none"}
+        return said.get((node.fid in ruled, bool(above)), "direct_and_ancestor")
+
+    def _rules_status(self, fid: str) -> str | None:
+        """What the QoS rules in effect for a node come to; None without any."""
+        lineage = self.lineage(fid)
+        has = {rule["status"] for rule in self.rules.values() if rule["fileId"] in lineage}
+        return next((s for s in ("impossible", "pending", "fulfilled") if s in has), None)
 
     def _attrs(self, fid: str, body: dict) -> httpx.Response:
         node = self.nodes.get(fid)
         if node is None:
             return error(400)
+        if refused := self._unknown_attribute(body):
+            return refused
         names = body.get("attributes") or ["fileId", "name", "type", "size", "path"]
         return httpx.Response(200, json={a: self._attr(node, a) for a in names})
 
@@ -458,10 +546,12 @@ class FakeFed:
         root = self.nodes.get(fid)
         if root is None:
             return error(400)
+        if refused := self._unknown_attribute(body):
+            return refused
         if root.kind != "DIR":
             attributes = body.get("attributes") or ["path", "name", "type", "size"]
             itself = {**{a: self._attr(root, a) for a in attributes}, "path": "."}
-            return httpx.Response(200, json={"files": [itself], "isLast": True})
+            return self._listed([itself])
         prefix = self.path_of(root) + "/"
         found = [
             n for n in self.nodes.values() if n.kind == "REG" and self.path_of(n).startswith(prefix)
@@ -472,7 +562,13 @@ class FakeFed:
             entry = {a: self._attr(node, a) for a in attributes}
             entry["path"] = self.path_of(node).removeprefix(prefix)
             files.append(entry)
-        return httpx.Response(200, json={"files": files, "isLast": True, "nextPageToken": None})
+        return self._listed(files)
+
+    @staticmethod
+    def _listed(files: list[dict]) -> httpx.Response:
+        """A last page of `/files`: no `isLast`, unlike `/children`, and what could not be read."""
+        page = {"files": files, "inaccessiblePaths": [], "nextPageToken": None}
+        return httpx.Response(200, json=page)
 
     def _set_attrs(self, fid: str, body: dict) -> httpx.Response:
         node = self.nodes.get(fid)
@@ -589,7 +685,8 @@ class FakeFed:
         # effective, as Onedata's: the node's own rules and those inherited from its ancestors
         lineage = self.lineage(fid)
         reqs = {q: r["status"] for q, r in self.rules.items() if r["fileId"] in lineage}
-        return httpx.Response(200, json={"requirements": reqs, "status": "fulfilled"})
+        status = self._rules_status(fid) or "fulfilled"  # 25.0's word without any rule, too
+        return httpx.Response(200, json={"requirements": reqs, "status": status})
 
     def _qos_post(self, body: dict) -> httpx.Response:
         qid = self.new_id("q")
@@ -784,10 +881,11 @@ class FakeFed:
         )
 
     def _zone(self, request: httpx.Request) -> httpx.Response:
-        """Onezone `GET /spaces/{id}` (with `list_spaces`): a space's details, so that a tool
-        given a space name finds its id. Anything else at the zone is unexpected."""
+        """Onezone `GET /spaces/{id}` (with `list_spaces`): a space's details, by its name, so
+        that a tool given one finds the id, or by the id the whole file ids carry, as `_space`.
+        Anything else at the zone is unexpected."""
         mm = re.fullmatch(r"/api/v3/onezone/spaces/([^/]+)", request.url.path)
-        if request.method == "GET" and mm and mm[1] in self.roots:
+        if request.method == "GET" and mm and mm[1] in (*self.roots, WHOLE_ID_SPACE):
             providers = dict.fromkeys(self.PROVIDER_NAMES, 2_147_483_648)
             return httpx.Response(
                 200, json={"spaceId": mm[1], "name": mm[1], "providers": providers}

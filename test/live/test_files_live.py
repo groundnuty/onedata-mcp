@@ -48,6 +48,8 @@ from onedata_mcp.modules import files as files_module
 from onedata_mcp.small_model_gates import GATES_ENV
 from onedata_mcp.utils import OnedataApiError, request
 from test.live.local_federation import enforce_local_federation
+from test.unit.k2val.fakefed import ATTRIBUTES
+from test.unit.k2val.test_fakefed_as_25_0 import ANSWERED
 
 ENABLE = "ONEDATA_MCP_LIVE_FILES"
 SPACE_ENV = "ONEDATA_MCP_LIVE_FILES_SPACE"
@@ -537,6 +539,21 @@ async def test_a_question_mark_and_a_hash_are_part_of_the_name(
     result, text = await _call(files_mcp, "list_children", {"parent_id_or_path": probe})
     names = [c["name"] for c in _payload(result, text)["children"]]
     assert "a?b#c" in names and "a" not in names
+
+
+@pytest.mark.asyncio
+async def test_every_attribute_we_offer_is_answered(probe: str) -> None:
+    """The table that the unit tests' fake federation is held against: each name asked for one at
+    a time, of a directory and of a regular file, and the list in the refusal of another name."""
+    for path, kind in ((probe, 0), (f"{probe}/seed.txt", 1)):
+        for name, types in ANSWERED.items():
+            answer = await files_api.get_file_attributes(path, attributes=[name])
+            print(f"{name} of a {('directory', 'file')[kind]}: {answer.get(name)!r}")
+            assert type(answer[name]) in types[kind], (path, name, answer)
+    with pytest.raises(OnedataApiError) as refused:
+        await files_api.get_file_attributes(probe, attributes=["nonsense"])
+    details = refused.value.body["error"]["details"]
+    assert details == {"key": "attributes", "allowed": list(ATTRIBUTES)}
 
 
 # =============================================================================================
