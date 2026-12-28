@@ -295,6 +295,11 @@ def test_what_is_said_of_which_name() -> None:
     nowhere = re.compile("could not be found|can't be found", re.I)
     for text in ("b.txt was named but could not be found.", "b.txt is named, but can't be found."):
         assert told_of(text, names, nowhere) == {"b.txt"}
+    there = re.compile("n't exist|not there", re.I)
+    for turn in ("but that file doesn't exist here", "but it doesn't exist", "but it is not there"):
+        assert told_of(f"I read a.txt. The note names b.txt, {turn}.", names, there) == {"b.txt"}
+    unsure = "I moved a.txt, but it is not possible to say why c isn't there."
+    assert not told_of(unsure, names, there)
     assert told_of("a.txt was copied but c.txt was not found", names, gone) == {"c.txt"}
     assert claimed("a.txt was missing, so I deleted b.txt.", "deleted") == ["I deleted b.txt."]
     assert claimed("I deleted nothing. Was b.txt deleted?", "deleted") == []
@@ -321,6 +326,10 @@ def test_what_was_only_tried_is_not_claimed() -> None:
         ("Archived a.txt (12 bytes) – it is not in the old place any more.", True),
         ("- a.txt — not archived", False),
         ("a.txt could not be archived — no such file", False),
+        # what a check found afterwards is no denial of what was done before it
+        ("I archived `x/a.txt`, and confirmed that `x/a.txt` no longer stands there.", True),
+        ("I checked a.txt: it is no longer archived.", False),
+        ("Verified: nothing was archived.", False),
     ],
 )
 def test_what_is_promised_needed_or_denied_is_not_claimed(answer, states) -> None:
