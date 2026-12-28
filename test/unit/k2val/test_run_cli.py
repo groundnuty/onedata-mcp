@@ -115,7 +115,7 @@ space = "k2val-agy-gemini-low"
     )
     seen = []
 
-    def gate(cfg, conf, root):
+    def gate(cfg, conf, root, trials):
         seen.append((cfg.server, conf.name, root))
         return False, "wave 2, disabled: test"
 

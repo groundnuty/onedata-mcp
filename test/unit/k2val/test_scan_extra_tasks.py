@@ -204,7 +204,7 @@ def test_an_older_scan_clears_nothing(cfg, conf, own, tmp_path, monkeypatch) -> 
     scan.write_scan_record(tmp_path, None, scan.build_record(cfg, conf, clean, 1, 0))
     assert scan.latest_scan_is_clean(cfg, conf, tmp_path)[0]
     monkeypatch.setattr(scan, "SCAN_VERSION", now)
-    assert now == 4 and not scan.latest_scan_is_clean(cfg, conf, tmp_path)[0]
+    assert not scan.latest_scan_is_clean(cfg, conf, tmp_path)[0]
 
 
 def test_the_run_tells_the_gate_how_many_trials_it_makes(monkeypatch, tmp_path, cfg) -> None:
@@ -282,7 +282,7 @@ def left(fed, conf) -> list[str]:
 @pytest.mark.asyncio
 async def test_the_scan_downloads_a_tasks_text_and_leaves_nothing(scanned, fed, conf) -> None:
     record, seen = await scanned(["not-there-at-all"])
-    assert record["clean"] and record["scan_version"] == 4
+    assert record["clean"] and record["scan_version"] == scan.SCAN_VERSION
     (text,) = PP_SCENARIOS[scan.TEXT_SAMPLE].fixture.files
     answer = seen["answer:download_file"]
     assert text.content.decode().splitlines()[0] in answer and len(answer) < 2000

@@ -82,6 +82,12 @@ def test_public_files_count_whole_terms_in_the_committed_tree_only(tmp_path) -> 
     (repo / "src" / "a.py").write_text("publicterm\n")  # a change not committed
     assert public_files(repo, "publicterm", {}) == 1
     assert public_files(repo, "absent", {}) == 0
+    # evidence keeps to the narrower rule: what a scan would count at a sentence's end is none
+    ended = git_repo(tmp_path / "e", {"README.md": "It is a publicterm.\n"})
+    assert public_files(ended, "publicterm", {}) == 0
+    assert scan_module.scan_texts({"a": "a publicterm."}, ["publicterm"], []).total == 1
+    check = check_allowed({"a": "a publicterm."}, {sha("publicterm"): "publicterm"}, repo)
+    assert check.matches == 1
 
 
 def test_an_allowed_token_passes_while_public_and_any_other_match_blocks(tmp_path) -> None:

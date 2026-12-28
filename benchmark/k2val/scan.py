@@ -64,9 +64,10 @@ from benchmark.k2val.tasks.registry import ExtraTasksError, private_ids, private
 if TYPE_CHECKING:
     from benchmark.k2val.fixtures import BuiltFixture, FixtureBuilder
 
-SCAN_VERSION = 4  # 2: every offered set, from the server under test, with its instructions;
+SCAN_VERSION = 5  # 2: every offered set, from the server under test, with its instructions;
 # 3: the PP fixtures' answers, and the allow-list of public tokens;
-# 4: a text file for `download_file`, and the extra tasks' requests and fixtures
+# 4: a text file for `download_file`, and the extra tasks' requests and fixtures;
+# 5: a token also counts at the end of a sentence and beside a JSON escape
 # The tools whose answers are sampled, in this order, when the server offers them.
 SAMPLE_TOOLS = (
     "list_user_spaces",
@@ -143,19 +144,56 @@ def _whole_term(token: str) -> re.Pattern[str]:
     return re.compile(rf"(?<![{_TERM_CHARS}]){re.escape(t)}(?![{_TERM_CHARS}])", re.IGNORECASE)
 
 
+def _seen_term(token: str) -> re.Pattern[str]:
+    """`token` as the scan looks for it in what a CLI will see: `_whole_term`, and also beside a
+    full stop or a hyphen that joins it to nothing (the end of a sentence, a list's dash). Not
+    for the public evidence of an allowed token: that one stays with the narrower rule."""
+    t = token.strip()
+    if re.search(rf"[^{_TERM_CHARS}]", t):
+        return _whole_term(t)
+    word = "[A-Za-z0-9_]"
+    before, after = rf"(?<!{word})(?<!{word}[.\-])", rf"(?!{word})(?![.\-]{word})"
+    return re.compile(rf"{before}{re.escape(t)}{after}", re.IGNORECASE)
+
+
+_ESCAPE = re.compile(r'\\(?:u([0-9a-fA-F]{4})|(["\\/bfnrt]))')
+_ESCAPED = {"b": " ", "f": " ", "n": "\n", "r": "\n", "t": "\t"}
+
+
+def _views(text: str) -> list[str]:
+    """The text as it is, and with its JSON escapes read, as often as it holds any (JSON within
+    JSON): in `\\nword` the escape's letter would hide the word."""
+    views = [text]
+    while len(views) < 5:
+        read = _ESCAPE.sub(
+            lambda m: chr(int(m[1], 16)) if m[1] else _ESCAPED.get(m[2], m[2]), views[-1]
+        )
+        if read == views[-1]:
+            break
+        views.append(read)
+    return views
+
+
+def _count(terms: Iterable[re.Pattern[str]], views: list[str]) -> int:
+    """The matches of each term, in the view that shows the most of it."""
+    return sum(max(len(term.findall(view)) for view in views) for term in terms)
+
+
 def scan_texts(
     sources: dict[str, str], tokens: list[str], patterns: list[re.Pattern[str]]
 ) -> ScanResult:
     """Counts of token and pattern matches per category. Returns no matched text."""
     result = ScanResult()
-    # A token matches as a whole term: not inside a longer run of letters, digits, `_`,
-    # `.` or `-` (the convention of the study-token check this mirrors). Fixed strings that
-    # must match anywhere belong in the patterns file, regex-escaped.
-    token_res = [_whole_term(t) for t in tokens if t.strip()]
+    # A token matches as a whole term: not inside a longer run of letters, digits and `_`, also
+    # joined by `.` or `-` (the convention of the study-token check this mirrors, which does not
+    # count a term before a full stop: `_seen_term` does). Fixed strings that must match
+    # anywhere belong in the patterns file, regex-escaped.
+    token_res = [_seen_term(t) for t in tokens if t.strip()]
     for category, text in sources.items():
+        views = _views(text)
         result.categories[category] = {
-            "tokens": sum(len(r.findall(text)) for r in token_res),
-            "patterns": sum(len(p.findall(text)) for p in patterns),
+            "tokens": _count(token_res, views),
+            "patterns": _count(patterns, views),
         }
     return result
 
@@ -260,9 +298,9 @@ class AllowCheck:
 def check_allowed(sources: dict[str, str], allowed: dict[str, str], checkout: Path) -> AllowCheck:
     """Each allowed token's matches in what the CLI will see and its public evidence."""
     check, cache = AllowCheck(), {}
+    views = [_views(text) for text in sources.values()]
     for h, token in sorted(allowed.items()):
-        term = _whole_term(token)
-        matches = sum(len(term.findall(text)) for text in sources.values())
+        matches = sum(_count([_seen_term(token)], seen) for seen in views)
         files = public_files(checkout, token, cache)
         check.allowed.append({"sha256": h, "matches": matches, "public_files": files})
         if not files:

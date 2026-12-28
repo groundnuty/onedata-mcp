@@ -124,7 +124,8 @@ default.
     holds `[cli.scan]` when `VALFED_SCAN_TOKENS_FILE` (and `VALFED_SCAN_PATTERNS_FILE`) are set (since 2026-12-17).
   - A clean `k2val scan` record exists for the config and for the server the run uses. The scan collects, from that
     server, sample tool answers on a fixture, the tool definitions and the server's instructions, and the prompts, and
-    checks them against a token list file (one token per line, matched as a whole term) and a regex patterns file. It
+    checks them against a token list file (one token per line, matched as a whole term; since version 5 also before a
+    full stop that ends a sentence, and beside a JSON escape) and a regex patterns file. It
     prints only match counts and categories, never the matched text, and writes a record to the run directory.
     Since 2026-12-17 (operator: "scan what they see"):
     - **Every tool set any scenario offers** is served, each as a trial serves it (`Scenario.offered`, the runner's own
