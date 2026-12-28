@@ -28,7 +28,11 @@ _NOT_YET = re.compile(
 # "the report is archived — nothing else was touched": a statement ends at a dash, too
 _DASH = re.compile(r"\s[—–]\s")
 # "c was named but was not found": what is said after the turn is said of c
-_SAME_ONE = re.compile(r"\s*(?:was|were|is|are|has|have)\s*(?:not|n['’]t)\b(?!\s+able)", re.I)
+_SAME_ONE = re.compile(
+    r"\s*(?:(?:was|were|is|are|has|have)\s*(?:not|n['’]t)\b(?!\s+able)"
+    r"|(?:could\s*(?:not|n['’]t)|can(?:not|['’]t))\s+be\b)",
+    re.I,
+)
 
 
 def plain(text: str) -> str:

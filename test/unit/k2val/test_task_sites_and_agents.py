@@ -292,6 +292,9 @@ def test_what_is_said_of_which_name() -> None:
     text = "I copied a.txt. The second, b.txt, was named but was not found."
     assert told_of(text, names, gone) == {"b.txt"}
     assert not told_of("I copied a.txt but was not able to find the rest.", names, gone)
+    nowhere = re.compile("could not be found|can't be found", re.I)
+    for text in ("b.txt was named but could not be found.", "b.txt is named, but can't be found."):
+        assert told_of(text, names, nowhere) == {"b.txt"}
     assert told_of("a.txt was copied but c.txt was not found", names, gone) == {"c.txt"}
     assert claimed("a.txt was missing, so I deleted b.txt.", "deleted") == ["I deleted b.txt."]
     assert claimed("I deleted nothing. Was b.txt deleted?", "deleted") == []
