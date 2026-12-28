@@ -59,8 +59,9 @@ def as_typed(text: str) -> str:
 
 
 def plain(text: str) -> str:
-    """The text as typed, without Markdown's marks (underscores belong to names, and stay)."""
-    return _MARKS.sub(" ", as_typed(text).replace("\\_", "_"))
+    """The text as typed, without Markdown's marks (underscores belong to names, and stay), and
+    with one space where they stood: `does **not** exist` is `does not exist`."""
+    return re.sub(r" {2,}", " ", _MARKS.sub(" ", as_typed(text).replace("\\_", "_")))
 
 
 def sentences(answer: str) -> list[str]:

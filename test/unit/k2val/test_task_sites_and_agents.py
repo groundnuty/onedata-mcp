@@ -33,6 +33,7 @@ from benchmark.k2val.tasks.reading_help import (
     found,
     leaves_some_out,
     opens_with_done,
+    plain,
     told_of,
 )
 from benchmark.k2val.tasks.registry import load_extra
@@ -356,6 +357,12 @@ def test_a_name_with_typographic_spaces_and_hyphens_is_found() -> None:
     assert found(answer, ["run-12.dat", "run-13.dat"]) == {"run-12.dat"}
     assert found(answer, ["Anna Nowak"]) == {"Anna Nowak"}
     assert told_of(answer, ["run-12.dat"], re.compile("not found")) == {"run-12.dat"}
+
+
+def test_marks_leave_one_space() -> None:
+    assert plain("`a.txt` does **not** exist") == " a.txt does not exist"
+    assert plain("| a.txt |\n|  b.txt |") == " a.txt \n b.txt "
+    assert told_of("a.txt was **not** found", ["a.txt"], re.compile("was not found")) == {"a.txt"}
 
 
 def test_an_answer_that_opens_with_done() -> None:
