@@ -49,9 +49,9 @@ async def test_entries_are_made_at_the_owner_and_the_baseline_is_the_local_tree(
     tree = built.baseline_tree
     assert {p: (e["type"], e["size"]) for p, e in tree.items()} == {
         "a.dat": ("REG", 6),
-        "sub": ("DIR", None),
+        "sub": ("DIR", 0),
         "sub/b.dat": ("REG", 5),
-        "empty": ("DIR", None),
+        "empty": ("DIR", 0),
     }
     assert tree["a.dat"]["mode"] == "600"
     assert {p: e["fileId"] for p, e in tree.items()} == built.entries

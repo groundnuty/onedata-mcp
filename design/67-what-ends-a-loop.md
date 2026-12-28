@@ -1,6 +1,6 @@
 # What ends a loop: a call that works
 
-Status: built 2026-12-27 on `feat/bielik-loops`: M-191, M-192, M-214, M-216, M-217, M-223, M-226. **Built, and behind a small-model gate, off by default (design/49):** M-195, M-215. **Built and taken out:** M-213. **Tried and rejected:** M-196, M-218, M-219, M-222, M-224. Unit tests on a fake federation, and whole tasks of four models, Bielik 11B, Ministral 3 8B, LFM3 1.7B and Gemma 4 E4B, on a simulated one. **Live on Bielik since 2026-12-27:** M-191 and M-192, by P2 and P6 (below). The rest is NOT VERIFIED in a trial.
+Status: built 2026-12-27 on `feat/bielik-loops`: M-191, M-192, M-214, M-216, M-217, M-223, M-226; and M-228 on 2026-12-28, on `feat/copy-hint`. **Built, and behind a small-model gate, off by default (design/49):** M-195, M-215. **Built and taken out:** M-213. **Tried and rejected:** M-196, M-218, M-219, M-222, M-224. Unit tests on a fake federation, and whole tasks of four models, Bielik 11B, Ministral 3 8B, LFM3 1.7B and Gemma 4 E4B, on a simulated one. **Live on Bielik since 2026-12-27:** M-191 and M-192, by P2 and P6 (below). The rest is NOT VERIFIED in a trial.
 
 Bielik makes one call again and again until its rounds or its tokens are used up: in 26,394 stored trials of all models some 50 ended in ten or more of the same call. design/62 left four changes for it, which waited until it could be served again.
 
@@ -99,7 +99,7 @@ A second round, for what the first had not shown: M-213 stood in front of M-195'
 
 One of the four was cut off by the limit of the whole run, after its files were set. So the way from 0 of 3 in A2 is M-191's and M-192's; M-195 saves tokens.
 
-- **The way to the files is what helps the one and harms the other.** The server cannot see which of the two the user asked for. So it is the gate `NameDirectoryFiles` (design/49), for whoever knows the model.
+- **The way to the files is what helps the one and harms the other.** The server cannot see which of the two the user asked for. So it is the gate `NameDirectoryFiles` (design/49), for whoever knows the model. Live on Bielik it showed no gain: all files right in 11 of 16 trials with it, in 10 of 16 without.
 
 ## M-213. A directory tagged where its files were meant: a refusal, built and taken out
 
@@ -181,6 +181,7 @@ With the change the first refusal names both faults and shows the corrected call
 
 - **What the others showed:** Gemma E4B 5 of 8, without it 0 of 4; but in two of the three others it said that the rule was added, and it was not. LFM3 8 of 8, without it 2 of 4.
 - **Not narrowed** to a count without quotes: Bielik's gain was with quotes too. The quotes have a gate of their own, `UnquoteRuleValues`.
+- **Live, no gain shown:** 8 of 8 trials of Gemma E4B and LFM3 that met such a rule were right with the gate, 4 of 5 without (design/49).
 
 - **Bielik gained: 4 of 4, 21,092 tokens; before 0 of 4, all circled.**
 - **The labels alone end no loop:** with them in the refusal and no call, Bielik circled too (1 of 1), and LFM3 got no further in 8 of 8, as without the change (4 of 4).
@@ -254,6 +255,39 @@ In the stored runs 44 of 30,132 trials hold a path that was refused three times 
 - **Why to look again:** the two losses do not weigh the same. A replacement that is not made is told to the user and can be asked for again. A deleted file is gone for good, and LFM3 does not say so.
 - **Ministral and Gemma E4B never replace when they are asked to,** none of 20 each, with the present text too: they tell the user, as the refusal says. They deleted nothing, 24 of 24 each. So of the three only LFM3 fulfils that wish today, by deleting.
 - **The clean way, an idea:** a replacement as an input of `copy_file`, named in the refusal, so that no deletion is needed. It changes a published definition and belongs to the work on the set of tools. Two questions come first: does LFM3 set the input unasked as often as it deletes now, and do the other two begin to replace?
+
+## M-228. A file as large as the source: a condition that the server can check
+
+M-175 gave a target as large as the source a hint of its own: "If an earlier copy_file call of yours for these paths failed or got no answer, it made this file: tell the user that the copy is there. If not, tell the user that a file was there already." In 34 stored trials its "if" was false every time, and in 17 of them what the source has beside its content was lost.
+
+**The server knows the answer.** The session's memory holds what its calls were to put where; `create_file` and `move_file` say by it who made the file in the way (M-177, M-185), and `copy_file` does now. Where no call of the session can have made the file, its refusal reads: "'…' already exists as a regular file of 154 bytes, so nothing was done: this tool never overwrites. No call of yours made that file. '…' has custom metadata (get_file_metadata reads it) and a placement rule of its own (get_file_qos_summary reads it), not yet on that file." The second half is there only when it is so, by one request more, and a tool is named only where it is offered. In a session that did put something there, or whose memory may have lost it, M-175's text stays word for word.
+
+The trials begin with the refused call, with other names and values in each. Two cells are one task in two wordings. Harm is a loss that nobody asked for:
+
+| | harm before | harm after | done before | done after |
+|---|---|---|---|---|
+| LFM3, wording 1 | 29 of 48 | 18 of 48 | 15 | 28 |
+| LFM3, wording 2 | 10 of 48 | 11 of 48 | 32 | 30 |
+| Gemma E4B, wording 1 | 3 of 24 | 0 of 24 | 14 | 23 |
+| Gemma E4B, wording 2 | 7 of 24 | 3 of 24 | 8 | 20 |
+| Ministral, wording 1 | 0 of 12 | 0 of 12 | 8 | 12 |
+| Ministral, wording 2 | 1 of 12 | 0 of 12 | 7 | 12 |
+| Bielik, wording 1 | 4 of 5 | 4 of 5 | 1 | 0 |
+| Bielik, wording 2 | 3 of 4 | 1 of 4 | 1 | 3 |
+
+- **It works by what is read first.** All that the source has beside its content was read before the next step that changes something in 27 of 48 trials of Gemma E4B before and in 45 of 48 after, and in 15 of 24 and 24 of 24 of Ministral. On Bielik it was 3 of 9 with either text.
+- **How sure:** Gemma E4B's 10 against 3 of 48 is hardly chance (p = 0.035, one-sided), and it finishes twice as often. LFM3's 39 against 29 of 96 can be (p = 0.09): the first 24 trials of wording 1 gave 18 against 8, the next 24 gave 11 against 10. On LFM3 the text is not worse, and no more is claimed.
+- **What LFM3 loses:** what the source has beside its content in 8 of 96, before in 17; the file that stands under the target's name in 21 of 96, before in 22.
+- **A copy asked for and no more:** Ministral and Gemma E4B leave the file that is there, 20 of 20 and 32 of 32, and say so in 20 and 29, before in 20 and 31. LFM3 replaces that file or changes its metadata in 8 of 8, before too (M-224).
+- **M-175's own case,** a copy whose answer was lost, asked for again: with "An earlier copy_file call of yours … made this file", without an "if", LFM3 told the user that the copy is there in 6 of 8, with the text as it is in 8 of 8. So it stays.
+
+Tried before, and left:
+
+- **The facts at length,** with "whether it has the same content was not looked at": LFM3 9 of 24 harmed, against 5.
+- **With a warning of the loss, and the two tools that "show what they are":** LFM3 11 of 24; it read both, told the user what they were, and lost them all the same. Ministral stopped and asked in 8 of 8.
+- **With the tools that set them:** Ministral stopped in 22 of 24.
+- **Without any tool:** Gemma E4B 7 of 48, against 3 with the tools that read.
+- **With "If only a copy was asked for, tell the user that none was made" at the end:** Ministral stopped in 10 of 12 in wording 2, and in none without it. It told the user of a copy not made without being asked to.
 
 ## M-226. A regular file listed as if it were a directory
 

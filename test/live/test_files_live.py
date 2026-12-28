@@ -48,6 +48,8 @@ from onedata_mcp.modules import files as files_module
 from onedata_mcp.small_model_gates import GATES_ENV
 from onedata_mcp.utils import OnedataApiError, request
 from test.live.local_federation import enforce_local_federation
+from test.unit.k2val.fakefed import ATTRIBUTES
+from test.unit.k2val.test_fakefed_as_25_0 import ANSWERED
 
 ENABLE = "ONEDATA_MCP_LIVE_FILES"
 SPACE_ENV = "ONEDATA_MCP_LIVE_FILES_SPACE"
@@ -539,6 +541,21 @@ async def test_a_question_mark_and_a_hash_are_part_of_the_name(
     assert "a?b#c" in names and "a" not in names
 
 
+@pytest.mark.asyncio
+async def test_every_attribute_we_offer_is_answered(probe: str) -> None:
+    """The table that the unit tests' fake federation is held against: each name asked for one at
+    a time, of a directory and of a regular file, and the list in the refusal of another name."""
+    for path, kind in ((probe, 0), (f"{probe}/seed.txt", 1)):
+        for name, types in ANSWERED.items():
+            answer = await files_api.get_file_attributes(path, attributes=[name])
+            print(f"{name} of a {('directory', 'file')[kind]}: {answer.get(name)!r}")
+            assert type(answer[name]) in types[kind], (path, name, answer)
+    with pytest.raises(OnedataApiError) as refused:
+        await files_api.get_file_attributes(probe, attributes=["nonsense"])
+    details = refused.value.body["error"]["details"]
+    assert details == {"key": "attributes", "allowed": list(ATTRIBUTES)}
+
+
 # =============================================================================================
 # copy_file (design/39)
 # =============================================================================================
@@ -644,13 +661,18 @@ async def test_a_second_create_file_completes_the_session_s_own_file_and_nothing
         print(f"create_file of {len(content)} characters, {time.monotonic() - began:.2f} s: {text}")
         return (None if result.is_error else result.structured_content), text
 
+    # what the refusal goes on with, by who made the file (M-177)
+    own = "already exists, so nothing was written; this tool never overwrites. You made it earlier"
+    not_own = "already exists, and you did not make it: nothing was written."
+
     async with Client(files_mcp) as client, Client(files_mcp) as other:
         await client.call_tool("download_file", {"file_id_or_path": source})
         first, _ = await create(client, short)
         assert first is not None and "completed" not in first
         assert first["differs"].startswith(f"These 18 bytes are the content of {source} without")
         file_id = first["fileId"]
-        assert (await create(client, whole))[1].endswith("already exists")
+        refused, text = await create(client, whole)
+        assert refused is None and own in text, text
         assert await files_api.download_file(path) == short.encode()
         monkeypatch.setenv(GATES_ENV, "CompleteOwnFile=true")
 
@@ -676,8 +698,13 @@ async def test_a_second_create_file_completes_the_session_s_own_file_and_nothing
         assert await files_api.get_file_metadata(file_id, kinds) == metadata
         assert await files_api.get_file_attributes(file_id, attributes=kept) == attributes
 
-        for content, caller in ((short, client), ("another's\n", client), (longer, other)):
-            assert (await create(caller, content))[1].endswith("already exists")
+        for content, caller, said in (
+            (short, client, own),
+            ("another's\n", client, own),
+            (longer, other, not_own),
+        ):
+            refused, text = await create(caller, content)
+            assert refused is None and said in text, text
         assert await files_api.download_file(path) == whole.encode()
 
         await set_mode(path, "440")
@@ -688,7 +715,8 @@ async def test_a_second_create_file_completes_the_session_s_own_file_and_nothing
         assert await files_api.download_file(path) == longer.encode()
 
         await _put_at(file_id, b"T", 0)  # somebody else's write
-        assert (await create(client, longer + "5,1\n"))[1].endswith("already exists")
+        refused, text = await create(client, longer + "5,1\n")
+        assert refused is None and own in text, text
         assert await files_api.download_file(path) == b"Td" + longer.encode()[2:]
 
 

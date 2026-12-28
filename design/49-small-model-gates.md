@@ -1,6 +1,6 @@
 # Small-model optimization gates
 
-Status: built 2026-12-25 on `feat/small-model-gates`; `NameDirectoryFiles` and `CorrectCopyCount` on 2026-12-27 on `feat/loop-gates`. Unit tests; no live run, no trial. No published definition changes. The texts shown with the gates off, the default, were probed (below) and are NOT VERIFIED: no trial has drawn them.
+Status: built 2026-12-25 on `feat/small-model-gates`; `NameDirectoryFiles` and `CorrectCopyCount` on 2026-12-27 on `feat/loop-gates`, tried live on 2026-12-28: no gain shown, no harm. Unit tests; for the first two no live run, no trial. No published definition changes. The texts shown with the gates off, the default, were probed (below) and are NOT VERIFIED: no trial has drawn them.
 
 ## The decision
 
@@ -50,14 +50,14 @@ No other config was measured with either; of those, Nanbeige (4 of 35) and GLM-4
 
 ## The two of 2026-12-27: help for some, harm for one
 
-Both were built for every model first. One small model lost by each, so they are gates, off by default (design/67). All numbers are of a simulated federation, with the behaviour on and off; **no trial with either gate has been run.** No other model was measured.
+Both were built for every model first. One small model lost by each, so they are gates, off by default (design/67). The numbers in the two tables are of a simulated federation, with the behaviour on and off; the live trials are below them. No other model was measured.
 
 **`NameDirectoryFiles`**
 
 | Model | Gate | On, and off |
 |---|---|---|
 | Gemma 4 E4B | may be tried | **The only evidence for it:** files tagged that have metadata already, 8 of 8 against 2 of 4. The directory itself meant: its files left alone in 20 of 20 |
-| Bielik-11B v3.2 | off, or to save tokens | Every file under a directory tagged: 8 of 10 against 7 of 10. One task of the two took 34,000 prompt tokens a trial against 79,000. The directory itself meant: 3 of 3. Live, without it, six of eight trials of that task stopped once the directory was tagged (design/67); with it none has been run |
+| Bielik-11B v3.2 | off, or to save tokens | Every file under a directory tagged: 8 of 10 against 7 of 10. One task of the two took 34,000 prompt tokens a trial against 79,000. The directory itself meant: 3 of 3. Live: below |
 | Ministral-3-8B | off | Right either way: files 8 of 8 against 4 of 4, the directory 20 of 20 against 10 of 10 |
 | **LFM3-1.7B** | **never** | Told to tag the directory and leave its files alone, it tagged them too in **2 of 20, against none of 10.** Files right either way |
 
@@ -71,6 +71,18 @@ Both were built for every model first. One small model lost by each, so they are
 | **Ministral-3-8B** | **never** | **4 of 8 against 4 of 4.** With a value in quotes beside the count it circled in 4 of 4 |
 
 A storage that no label names, asked for in such a rule: no rule was added by Ministral, LFM3 or Gemma E4B, 24 of 24 with the behaviour on. Bielik added one in 1 of 3, a copy at each of two sites, with one more sentence (M-196) beside it.
+
+**Live, on the validation federation, 2026-12-28: no gain shown, and no harm. Both stay off.**
+
+| Gate | Trials | With it | Without it |
+|---|---|---|---|
+| `NameDirectoryFiles` | Bielik, metadata on every file of a directory: all files right | 11 of 16 | 10 of 16 |
+| | of these PP-A1 | 6 of 8 | 8 of 8 |
+| | of these PP-A2 | 5 of 8 | 2 of 8 |
+| `CorrectCopyCount` | Gemma 4 E4B and LFM3, the trials that met such a rule: right | 8 of 8 | 4 of 5 |
+
+- **PP-A2 gains three trials and PP-A1 loses two,** which eight trials each can do by chance.
+- **Few trials meet a made-up count,** 13 in all, and most are right without the gate.
 
 - **Off is what was there before:** the same text and the same requests. The files are looked at only with `NameDirectoryFiles` on, one listing more after the write, at most 5 seconds.
 - **No gate changes another's answer.** Each is tested alone and with all on. `CorrectCopyCount` and `UnquoteRuleValues` meet in one rule, `providerCount>=2 & geo='EU'`: it is refused with the corrected call, both on, and `geo='EU'` alone is then made. That Ministral would get out of its loop so is likely and not tried.
