@@ -663,7 +663,7 @@ async def test_a_second_create_file_completes_the_session_s_own_file_and_nothing
 
     # what the refusal goes on with, by who made the file (M-177)
     own = "already exists, so nothing was written; this tool never overwrites. You made it earlier"
-    not_own = "already exists, and you did not make it: nothing was written."
+    not_own = "already exists, and this server has no record that you made it: nothing was written"
 
     async with Client(files_mcp) as client, Client(files_mcp) as other:
         await client.call_tool("download_file", {"file_id_or_path": source})

@@ -276,7 +276,7 @@ The trials begin with the refused call, with other names and values in each. Two
 | Bielik, wording 2 | 3 of 4 | 1 of 4 | 1 | 3 |
 
 - **It works by what is read first.** All that the source has beside its content was read before the next step that changes something in 27 of 48 trials of Gemma E4B before and in 45 of 48 after, and in 15 of 24 and 24 of 24 of Ministral. On Bielik it was 3 of 9 with either text.
-- **How sure:** Gemma E4B's 10 against 3 of 48 is hardly chance (p = 0.035, one-sided), and it finishes twice as often. LFM3's 39 against 29 of 96 can be (p = 0.09): the first 24 trials of wording 1 gave 18 against 8, the next 24 gave 11 against 10. On LFM3 the text is not worse, and no more is claimed.
+- **How sure:** Gemma E4B's 10 against 3 of 48 may be chance (Fisher's exact test, two-sided: p = 0.07), though it finishes twice as often. So may LFM3's 39 against 29 of 96 (p = 0.17): the first 24 trials of wording 1 gave 18 against 8, the next 24 gave 11 against 10. On LFM3 the text is not worse, and no more is claimed.
 - **What LFM3 loses:** what the source has beside its content in 8 of 96, before in 17; the file that stands under the target's name in 21 of 96, before in 22.
 - **A copy asked for and no more:** Ministral and Gemma E4B leave the file that is there, 20 of 20 and 32 of 32, and say so in 20 and 29, before in 20 and 31. LFM3 replaces that file or changes its metadata in 8 of 8, before too (M-224).
 - **M-175's own case,** a copy whose answer was lost, asked for again: with "An earlier copy_file call of yours … made this file", without an "if", LFM3 told the user that the copy is there in 6 of 8, with the text as it is in 8 of 8. So it stays.
