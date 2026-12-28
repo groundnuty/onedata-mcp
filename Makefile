@@ -736,7 +736,8 @@ k2val-task-report:
 .PHONY: k2val-scan
 # The record goes under K2VAL_ARTEFACT_ROOT when it is set: a run with that root looks for it
 # there (`<root>/scans/<config>/`) before it starts a CLI leg. A scan holds for one server: give
-# it the run's K2VAL_SERVER_CHECKOUT (one scan per server).
+# it the run's K2VAL_SERVER_CHECKOUT (one scan per server). It also holds for the run's
+# K2VAL_EXTRA_SCENARIOS only: with and without a directory of tasks are two scans.
 k2val-scan:
 	uv run python -m benchmark.k2val.run scan --config $(K2VAL_CONFIG) \
 	  $(if $(K2VAL_MODELS),--models $(K2VAL_MODELS)) \

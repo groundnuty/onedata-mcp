@@ -124,7 +124,8 @@ default.
     holds `[cli.scan]` when `VALFED_SCAN_TOKENS_FILE` (and `VALFED_SCAN_PATTERNS_FILE`) are set (since 2026-12-17).
   - A clean `k2val scan` record exists for the config and for the server the run uses. The scan collects, from that
     server, sample tool answers on a fixture, the tool definitions and the server's instructions, and the prompts, and
-    checks them against a token list file (one token per line, matched as a whole term) and a regex patterns file. It
+    checks them against a token list file (one token per line, matched as a whole term; since version 5 also before a
+    full stop that ends a sentence, and beside a JSON escape) and a regex patterns file. It
     prints only match counts and categories, never the matched text, and writes a record to the run directory.
     Since 2026-12-17 (operator: "scan what they see"):
     - **Every tool set any scenario offers** is served, each as a trial serves it (`Scenario.offered`, the runner's own
@@ -139,10 +140,21 @@ default.
       server's whole default list, and does not clear a run of the scenarios' own sets, nor the other way round.
     - **The sampled answers** come from the same server, for the sample tools it offers (`list_user_spaces`,
       `list_space_providers`, `get_file_distribution`, `check_readiness`), each called with the argument its own
-      schema names.
+      schema names. With `K2VAL_OFFER=all` the server's other reads are sampled too, and since version 4 of the scan
+      (2026-12-28) `download_file` is given a task's text file (PP-D3's manifest), built and torn down like the log the
+      other calls read. The log is 256 KiB of random bytes, in which short tokens turn up by chance. No token, pattern
+      or category was dropped for it. What a trial of a scenario with such logs would download is therefore not sampled:
+      it is random bytes made by the harness.
     - **The PP fixtures' answers** (since the same day, the operator's rule again): every PP scenario's fixture
       files, from their definitions, as a trial can return them: each path and name, the content (what
       `download_file` returns), the JSON metadata and the QoS rules' expressions with the federation's provider ids.
+    - **The extra tasks** (`K2VAL_EXTRA_SCENARIOS`, design/53; since version 4). Their requests are among the prompts,
+      and `fixtures:extra` is their files and folders: paths, names, contents, metadata and rules, so also any order
+      planted in the data. A task's values and wording change with the trial's number, so the first 8 trials
+      (`EXTRA_TRIALS`) are read, as the runner makes them, and each variant that an offered tool makes of the task; a run
+      of more trials is refused. The record names the tasks it read, and the fingerprint has a hash of each: a scan made
+      without them, or before one was changed, clears no run of them. The record of private tasks lies under the root
+      that their run uses (`private_root`).
     - **Where it goes.** The record must sit under the run's artefact root: `K2VAL_ARTEFACT_ROOT=<root>` writes it there.
     - **Public tokens (the allow-list; operator, 2026-12-17).** `[cli.scan] allow_file` names a private 0600 file of
       sha256 hashes of token lines that the operator has found public (one hash per line; the tokens are never written

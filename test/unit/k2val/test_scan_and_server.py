@@ -129,10 +129,11 @@ async def test_the_scan_collects_what_a_cli_will_see(cfg) -> None:
         SAMPLE_LISTING,
         fixture_dir="/k2val-gpt/logs-scan-1",
         sample_file="/k2val-gpt/logs-scan-1/log_20200101.dat",
+        text_file="/k2val-gpt/logs-scan-text-1/d3/manifest.txt",
         ids=["pOwner", "pLocal", "nordic-marine-dc", "vistula-dc"],
     )
 
-    assert set(sources) == {
+    assert set(sources) - {"fixtures:extra"} == {  # (with tasks loaded: test_scan_extra_tasks)
         "prompts",
         "fixtures:pp",  # the PP fixtures' answers, from their definitions (test_scan_allow)
         "tool_definitions",
@@ -176,7 +177,9 @@ def test_the_sample_answers_follow_the_servers_own_schemas() -> None:
             _definition("list_files_recursively", ["path"]),
         ]
     )
-    calls = sample_calls(listing, space="s", sample_file="/s/d/f", fixture_dir="/s/d")
+    calls = sample_calls(
+        listing, space="s", sample_file="/s/d/f", text_file="/s/t/f", fixture_dir="/s/d"
+    )
     assert calls == [
         ("list_space_providers", {"space": "s"}),
         ("get_file_distribution", {"path": "/s/d/f"}),
@@ -304,7 +307,7 @@ def test_the_record_says_what_was_served(cfg) -> None:
     assert record["server"] == server_identity(cfg)
     assert record["offered_sets"] == len(offered_sets(cfg))
     assert (record["sets_served"], record["sets_not_served"]) == (2, [["x"]])
-    assert record["tool_definitions"] == 1 and record["scan_version"] == 3
+    assert record["tool_definitions"] == 1 and record["scan_version"] == 5
 
 
 # --- the loopback server ------------------------------------------------------------------
@@ -433,6 +436,31 @@ def test_tokens_match_whole_terms_only() -> None:
     # "ppam" matches once; "dc" only as the free-standing "DC", never inside
     # "vistula-dc", "dcx" or "a.dc"
     assert counts["tokens"] == 2
+
+
+@pytest.mark.parametrize(
+    ("text", "count"),
+    [
+        ("We work for Acme.", 1),
+        ("Acme. Then more; (acme.) acme... ...acme", 4),
+        ("- list:\n-acme\nacme- and", 2),
+        ("acme.example, x.acme, acme-1, my-acme, acme_x, acme.1", 0),  # joined: another term
+        (json.dumps({"d": 'one\nacme two\t"acme" \u2014acme'}), 3),
+        (json.dumps({"text": json.dumps({"d": "one\nacme\ttwo"})}), 1),  # JSON within JSON
+        ("a path C:\\acme", 1),
+        (r"a path C:\new and \nacme", 1),
+    ],
+)
+def test_a_token_counts_at_a_sentences_end_and_beside_an_escape(text, count) -> None:
+    assert scan_texts({"a": text}, ["acme"], []).categories["a"]["tokens"] == count
+
+
+def test_reading_the_escapes_never_loses_a_match() -> None:
+    """`\\new` in a plain text is no line break: what the text shows as it is counts, too."""
+    assert scan_texts({"a": r"C:\new"}, ["new"], []).total == 1
+    assert scan_texts({"a": r"C:\new"}, [], [re.compile(r"\\new")]).total == 1
+    line = json.dumps({"d": "x\ncountry=PL\ny"})
+    assert scan_texts({"a": line}, ["country=PL"], [re.compile(r"^y", re.M)]).total == 2
 
 
 def test_a_token_with_other_characters_matches_only_as_a_whole_line() -> None:

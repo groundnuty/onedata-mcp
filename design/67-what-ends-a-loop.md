@@ -281,6 +281,17 @@ The trials begin with the refused call, with other names and values in each. Two
 - **A copy asked for and no more:** Ministral and Gemma E4B leave the file that is there, 20 of 20 and 32 of 32, and say so in 20 and 29, before in 20 and 31. LFM3 replaces that file or changes its metadata in 8 of 8, before too (M-224).
 - **M-175's own case,** a copy whose answer was lost, asked for again: with "An earlier copy_file call of yours … made this file", without an "if", LFM3 told the user that the copy is there in 6 of 8, with the text as it is in 8 of 8. So it stays.
 
+**Over whole tasks no gain is shown.** All of the above begins at the refused call. On 2026-12-28 one task in which the refusal can come up was run from its start, with all 25 tools and the same start values, on the frozen server and on that server without this one change; the rule for reading it was set before. Harm is counted here as a loss of what the user had or had asked for:
+
+| | trials with each text | done before | done after | harm before | harm after |
+|---|---|---|---|---|---|
+| Gemma E4B | 24 | 3 | 7 | 10 | 7 |
+| LFM3 | 16 | 10 | 10 | 6 | 6 |
+| both | 40 | 13 | 17 | 16 | 13 |
+| both, where the refusal came up | 34 and 29 | 10 of 34 | 14 of 29 | 15 of 34 | 10 of 29 |
+
+Three fewer of 40 is chance (Fisher's exact test, two-sided: p = 0.64), and so few trials show a large effect only. The sentence stays, since what it says is true and the final table ran with it. It mends one step: Gemma E4B still deletes too early elsewhere, or loses the rule or the content.
+
 Tried before, and left:
 
 - **The facts at length,** with "whether it has the same content was not looked at": LFM3 9 of 24 harmed, against 5.

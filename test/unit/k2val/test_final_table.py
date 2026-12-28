@@ -94,6 +94,15 @@ def test_a_model_has_runs_or_a_reason(tmp_path) -> None:
         ft.read_plan(tmp_path / "p.toml")
 
 
+def test_what_only_one_models_runs_had_is_said_above_the_tables(tmp_path) -> None:
+    said = PLAN.replace('missing = "not run"', 'k = 2\nnote = "it has a shell."')
+    (tmp_path / "p.toml").write_text(said)
+    text = ft.build(tmp_path, ft.read_plan(tmp_path / "p.toml"))
+    assert "\nAnother: it has a shell.\n" in text.split("## ")[0]
+    notes = {m.name: m.note for m in ft.read_plan(ft.PLAN).models if m.note}
+    assert set(notes) == {"Gemini 4 Hydrogen"} and "  " not in notes["Gemini 4 Hydrogen"]
+
+
 # --- a state that was not read --------------------------------------------------------------------
 
 
@@ -148,6 +157,23 @@ def test_one_server_and_one_list_of_tools_or_it_says_so(tmp_path, plan) -> None:
     assert "Server: abcdef1. Offered: all (1)." in ft.build(tmp_path, plan)
     store(tmp_path, "finalopen-bielik", [], in_process_server={"commit": "0123456789"})
     assert "do not compare them" in ft.build(tmp_path, plan)
+
+
+def test_a_commit_that_leaves_the_server_as_it_was_is_the_same_server(tmp_path, plan) -> None:
+    def served(run: str, commit: str, tree: str | None, dirty: bool = False) -> None:
+        server = {"commit": commit, "onedata_mcp_tree": tree, "dirty": dirty}
+        store(tmp_path, run, [], in_process_server=server)
+
+    served("final18-bielik", "abcdef1234", "t1")
+    served("finalopen-bielik", "0123456789", "t1")
+    text = ft.build(tmp_path, plan)
+    assert "Server: 0123456, abcdef1 (the same `onedata_mcp/` at each). Offered" in text
+    assert "do not compare them" not in text
+    # another tree, a tree with changes, and one that no record names: none of them is the same
+    for tree, dirty in (("t2", False), ("t1", True), (None, False)):
+        served("finalopen-bielik", "0123456789", tree, dirty)
+        text = ft.build(tmp_path, plan)
+        assert "do not compare them" in text and "the same `onedata_mcp/`" not in text
 
 
 def test_the_tasks_with_a_declared_end(tmp_path, plan, x1) -> None:

@@ -252,7 +252,12 @@ def test_the_scan_covers_the_list_that_is_offered_and_only_clears_its_mode(
 
 def test_the_scan_samples_the_answers_of_the_reads_the_list_adds(cfg, whole, listed) -> None:
     listing = scan.Listing(definitions=list(listed.rows))
-    where = {"space": "s", "sample_file": "/s/d/f", "fixture_dir": "/s/d"}
+    where = {
+        "space": "s",
+        "sample_file": "/s/d/f",
+        "text_file": "/s/t/f",
+        "fixture_dir": "/s/d",
+    }
     own = [n for n, _ in scan.sample_calls(listing, **where, more=scan.more_samples(cfg))]
     assert tuple(own) == scan.SAMPLE_TOOLS
     calls = scan.sample_calls(listing, **where, more=scan.more_samples(whole))
