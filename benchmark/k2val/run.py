@@ -728,7 +728,7 @@ def run_main(argv: list[str]) -> int:
             return 2
     for conf in selected:
         if conf.is_cli:
-            ok, why = cli_agents.leg_enabled(cfg, conf, root)
+            ok, why = cli_agents.leg_enabled(cfg, conf, root, args.k)
             if not ok:
                 skipped.append(f"{conf.name}: {why}")
                 continue

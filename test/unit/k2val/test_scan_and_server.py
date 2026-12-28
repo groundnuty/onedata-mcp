@@ -129,10 +129,11 @@ async def test_the_scan_collects_what_a_cli_will_see(cfg) -> None:
         SAMPLE_LISTING,
         fixture_dir="/k2val-gpt/logs-scan-1",
         sample_file="/k2val-gpt/logs-scan-1/log_20200101.dat",
+        text_file="/k2val-gpt/logs-scan-text-1/d3/manifest.txt",
         ids=["pOwner", "pLocal", "nordic-marine-dc", "vistula-dc"],
     )
 
-    assert set(sources) == {
+    assert set(sources) - {"fixtures:extra"} == {  # (with tasks loaded: test_scan_extra_tasks)
         "prompts",
         "fixtures:pp",  # the PP fixtures' answers, from their definitions (test_scan_allow)
         "tool_definitions",
@@ -176,7 +177,9 @@ def test_the_sample_answers_follow_the_servers_own_schemas() -> None:
             _definition("list_files_recursively", ["path"]),
         ]
     )
-    calls = sample_calls(listing, space="s", sample_file="/s/d/f", fixture_dir="/s/d")
+    calls = sample_calls(
+        listing, space="s", sample_file="/s/d/f", text_file="/s/t/f", fixture_dir="/s/d"
+    )
     assert calls == [
         ("list_space_providers", {"space": "s"}),
         ("get_file_distribution", {"path": "/s/d/f"}),
@@ -304,7 +307,7 @@ def test_the_record_says_what_was_served(cfg) -> None:
     assert record["server"] == server_identity(cfg)
     assert record["offered_sets"] == len(offered_sets(cfg))
     assert (record["sets_served"], record["sets_not_served"]) == (2, [["x"]])
-    assert record["tool_definitions"] == 1 and record["scan_version"] == 3
+    assert record["tool_definitions"] == 1 and record["scan_version"] == 4
 
 
 # --- the loopback server ------------------------------------------------------------------

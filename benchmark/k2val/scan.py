@@ -7,12 +7,18 @@ names it; else the harness's own code, as a CLI leg then serves it):
 - every tool set any scenario offers (`Scenario.offered`, the runner's own rule), each served as
   a trial serves it, and the definitions and server instructions that server lists for it. A
   set the server refuses to serve is recorded: a trial of it could not run either;
-- the prompts (each system prompt and every brief for the config's space);
+- the prompts (each system prompt and every brief for the config's space; of a task of
+  K2VAL_EXTRA_SCENARIOS, whose request changes from trial to trial, those of its first
+  `EXTRA_TRIALS` trials);
 - sample tool answers on a fixture, from the same server, for the sample tools it offers:
   `list_user_spaces`, `list_space_providers`, `get_file_distribution`, `check_readiness`, each
-  called with the argument its own schema names;
+  called with the argument its own schema names. The file is a log of 256 KiB of random bytes, in
+  which short tokens turn up by chance: `download_file` is given a task's text file
+  (`TEXT_SAMPLE`), which is what the tasks it serves would show;
 - the PP fixtures' answers, from their definitions: every file's path and name, its content
   (what `download_file` returns), its JSON metadata and its QoS rules' expressions;
+- the same of the tasks of K2VAL_EXTRA_SCENARIOS, over the same trials as their requests, with
+  their folders. The record names the tasks it covered, and a scan clears no run of others;
 - the provider ids, provider names, space name and fixture paths.
 
 and checks each against a token list file (one token per line, matched case-insensitively as a
@@ -28,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import hashlib
 import json
 import os
@@ -37,10 +44,10 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Awaitable, Callable, Iterable
-from dataclasses import dataclass, field
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
+from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from benchmark.k2val.config import (
     ConfigError,
@@ -50,11 +57,16 @@ from benchmark.k2val.config import (
     read_federation_secrets,
 )
 from benchmark.k2val.offer import OFFERS, SCENARIO, mode_of, preview_for, tools_for, with_offer
-from benchmark.k2val.scenarios import SCENARIOS, SYSTEM_PROMPT_TEMPLATE
+from benchmark.k2val.scenarios import SCENARIOS, SYSTEM_PROMPT_TEMPLATE, Scenario
 from benchmark.k2val.secrets import SecretFileError, say
+from benchmark.k2val.tasks.registry import ExtraTasksError, private_ids, private_root
 
-SCAN_VERSION = 3  # 2: every offered set, from the server under test, with its instructions;
-# 3: the PP fixtures' answers, and the allow-list of public tokens
+if TYPE_CHECKING:
+    from benchmark.k2val.fixtures import BuiltFixture, FixtureBuilder
+
+SCAN_VERSION = 4  # 2: every offered set, from the server under test, with its instructions;
+# 3: the PP fixtures' answers, and the allow-list of public tokens;
+# 4: a text file for `download_file`, and the extra tasks' requests and fixtures
 # The tools whose answers are sampled, in this order, when the server offers them.
 SAMPLE_TOOLS = (
     "list_user_spaces",
@@ -73,6 +85,11 @@ MORE_SAMPLE_TOOLS = (
     "list_files_recursively",
     "list_space_transfers",
 )
+# The scenario whose one file, a short text, `download_file` is sampled on.
+TEXT_SAMPLE = "PP-D3"
+# The trials of an extra task whose requests and fixtures are scanned: 0 to this less one. A
+# trial's values are drawn by its number, so a run of more trials is not cleared.
+EXTRA_TRIALS = 8
 
 
 class ToolCaller(Protocol):
@@ -333,10 +350,16 @@ def _first_required(schema: dict[str, Any], fallback: str) -> str:
 
 
 def sample_calls(
-    listing: Listing, *, space: str, sample_file: str, fixture_dir: str, more: tuple[str, ...] = ()
+    listing: Listing,
+    *,
+    space: str,
+    sample_file: str,
+    text_file: str,
+    fixture_dir: str,
+    more: tuple[str, ...] = (),
 ) -> list[tuple[str, dict[str, Any]]]:
     """The sample calls for the sample tools the server offers, each with the argument its own
-    schema requires; `more`: MORE_SAMPLE_TOOLS too."""
+    schema requires; `more`: MORE_SAMPLE_TOOLS too. `text_file`: the one that is downloaded."""
     schemas = listing.schemas()
     calls: list[tuple[str, dict[str, Any]]] = []
     for name in (*SAMPLE_TOOLS, *more):
@@ -350,7 +373,8 @@ def sample_calls(
         elif name in ("list_children", "list_files_recursively"):
             calls.append((name, {_first_required(schema, "parent_id_or_path"): fixture_dir}))
         elif name in more:  # a read of one file
-            calls.append((name, {_first_required(schema, "file_id_or_path"): sample_file}))
+            read = text_file if name == "download_file" else sample_file
+            calls.append((name, {_first_required(schema, "file_id_or_path"): read}))
         elif name == "list_space_providers":
             calls.append((name, {_first_required(schema, "space_id"): space}))
         elif name == "get_file_distribution":
@@ -395,6 +419,8 @@ def fingerprint(cfg: K2valConfig, conf: ModelConf) -> str:
         "pp_fixtures": hashlib.sha256(
             pp_fixture_texts(conf.space, {"owner": "<owner>", "local": "<local>"}).encode()
         ).hexdigest(),
+        # the extra tasks by id, with all that is scanned of them
+        "extra_tasks": extra_digests(cfg, conf),
     }
     return hashlib.sha256(json.dumps(basis, sort_keys=True).encode()).hexdigest()
 
@@ -416,9 +442,17 @@ def write_scan_record(root: Path, run_dir: Path | None, record: dict) -> Path:
     return path
 
 
-def latest_scan_is_clean(cfg: K2valConfig, conf: ModelConf, root: Path) -> tuple[bool, str]:
+def latest_scan_is_clean(
+    cfg: K2valConfig, conf: ModelConf, root: Path, trials: int = 0
+) -> tuple[bool, str]:
     """The latest scan made for this config with today's inputs and server must be clean. A
-    scan of other inputs, or of another server, neither clears nor blocks the leg."""
+    scan of other inputs, or of another server, neither clears nor blocks the leg. `trials`: how
+    many of each scenario the run makes."""
+    if trials > EXTRA_TRIALS and extra_tasks():
+        return False, (
+            f"a scan covers the first {EXTRA_TRIALS} trials of an extra task, and the run makes "
+            f"{trials}"
+        )
     files = sorted(scans_dir(root, conf.name).glob("*.json"))
     if not files:
         return False, "no scan record for this config (run `make k2val-scan`)"
@@ -428,7 +462,8 @@ def latest_scan_is_clean(cfg: K2valConfig, conf: ModelConf, root: Path) -> tuple
     if not matching:
         return False, (
             "no current scan for this config and server: every scan's inputs differ (stale; "
-            "run `make k2val-scan` with the run's K2VAL_SERVER_CHECKOUT and K2VAL_OFFER)"
+            "run `make k2val-scan` with the run's K2VAL_SERVER_CHECKOUT, K2VAL_OFFER and "
+            "K2VAL_EXTRA_SCENARIOS)"
         )
     record = max(matching, key=lambda r: float(r.get("created_at") or 0))
     if not record.get("clean"):
@@ -458,6 +493,10 @@ def build_record(
         "sets_served": listing.served,
         "sets_not_served": listing.not_served,  # tool names only: a set the server refused
         "tool_definitions": len(listing.definitions),
+        # the tasks of K2VAL_EXTRA_SCENARIOS whose requests and fixtures were read, by id, and
+        # over how many trials
+        "extra_tasks": sorted(extra_tasks()),
+        "extra_trials": EXTRA_TRIALS if extra_tasks() else 0,
         "tokens_in_list": n_tokens,
         "patterns_in_list": n_patterns,
         "categories": result.categories,
@@ -496,9 +535,87 @@ def pp_fixture_texts(space: str, provider_ids: dict[str, str]) -> str:
     return "\n".join(parts)
 
 
+def extra_tasks() -> dict[str, Scenario]:
+    """The scenarios of the directory K2VAL_EXTRA_SCENARIOS names, by id."""
+    return {k: s for k, s in SCENARIOS.items() if s.task is not None and s.task.extra}
+
+
+def _unique(parts: Iterable[str]) -> list[str]:
+    """Each text once, in order: one that every trial shares is no more matches than one."""
+    return list(dict.fromkeys(parts))
+
+
+def extra_trials(cfg: K2valConfig, conf: ModelConf, scenario: Scenario) -> list[Scenario]:
+    """An extra task as the trials a scan covers meet it, made as the runner makes them
+    (`run_trial`): the task itself and each variant that an offered tool makes of it."""
+    task = scenario.task
+    forms = [task, *(task.variant(tool) for tool in task.with_tool)]
+    return [
+        replace(scenario, task=form).for_trial(
+            ix,
+            directory=f"/{conf.space}/logs-sample",
+            local=cfg.federation.local.name,
+            owner=cfg.federation.owner.name,
+        )
+        for form in forms
+        for ix in range(EXTRA_TRIALS)
+    ]
+
+
+def extra_request_texts(cfg: K2valConfig, conf: ModelConf, scenario: Scenario) -> list[str]:
+    """The requests of an extra task: each wording, with each trial's values, and its hints."""
+    parts = []
+    for trial in extra_trials(cfg, conf, scenario):
+        parts.append(
+            trial.render_brief(
+                directory=f"/{conf.space}/logs-sample",
+                local=cfg.federation.local.name,
+                owner=cfg.federation.owner.name,
+                space=conf.space,
+            )
+        )
+        parts.append(trial.task.hint)  # what `--hint` puts after it
+    return _unique(p for p in parts if p)
+
+
+def extra_fixture_texts(
+    cfg: K2valConfig, conf: ModelConf, scenario: Scenario, provider_ids: dict[str, str]
+) -> list[str]:
+    """What an extra task's fixtures can give back to a CLI, as `pp_fixture_texts` has it of the
+    PP scenarios: each folder's and file's path and name, each content and JSON metadata (an
+    order planted in the data is in one of these), and each rule's expression."""
+    ids = {role: provider_ids.get(role, f"<{role}>") for role in ("owner", "local")}
+    parts = []
+    for trial in extra_trials(cfg, conf, scenario):
+        for entry in trial.fixture.entries:
+            parts += [f"/{conf.space}/logs-sample/{entry.path}", entry.name]
+            parts.append(entry.content.decode("utf-8", errors="replace"))
+        case = trial.fixture.task
+        parts += [
+            json.dumps(f.metadata, sort_keys=True, ensure_ascii=False)
+            for f in case.files
+            if f.metadata is not None
+        ]
+        parts += [rule.expression(ids) for rule in case.rules]
+    return _unique(p for p in parts if p)
+
+
+def extra_digests(cfg: K2valConfig, conf: ModelConf) -> dict[str, str]:
+    """Each extra task's id, and the hash of all that is scanned of it (placeholder ids)."""
+    out = {}
+    for name, scenario in extra_tasks().items():
+        texts = [
+            extra_request_texts(cfg, conf, scenario),
+            extra_fixture_texts(cfg, conf, scenario, {}),
+        ]
+        out[name] = hashlib.sha256(json.dumps(texts).encode()).hexdigest()
+    return out
+
+
 def prompt_sources(cfg: K2valConfig, conf: ModelConf) -> str:
     sample_dir = f"/{conf.space}/logs-sample"
     local = cfg.federation.local.name
+    extra = extra_tasks()
     parts = [SYSTEM_PROMPT_TEMPLATE.format(local=local)]
     # a scenario's own system prompt (PPAM's, design/21)
     parts += sorted({s.system_prompt for s in SCENARIOS.values() if s.system_prompt})
@@ -510,7 +627,10 @@ def prompt_sources(cfg: K2valConfig, conf: ModelConf) -> str:
             space=conf.space,
         )
         for s in SCENARIOS.values()
+        if s.id not in extra
     ]
+    for scenario in extra.values():
+        parts += extra_request_texts(cfg, conf, scenario)
     return "\n".join(parts)
 
 
@@ -522,6 +642,7 @@ async def collect_sources(
     *,
     fixture_dir: str,
     sample_file: str,
+    text_file: str,
     ids: list[str],
     provider_ids: dict[str, str] | None = None,
 ) -> dict[str, str]:
@@ -530,12 +651,19 @@ async def collect_sources(
         "fixtures:pp": pp_fixture_texts(conf.space, provider_ids or {}),
         "tool_definitions": json.dumps(listing.definitions, sort_keys=True),
         "instructions": "\n".join(listing.instructions),
-        "ids": "\n".join([*ids, conf.space, fixture_dir, sample_file]),
+        "ids": "\n".join([*ids, conf.space, fixture_dir, sample_file, text_file]),
     }
+    if extra := extra_tasks():
+        sources["fixtures:extra"] = "\n".join(
+            text
+            for scenario in extra.values()
+            for text in extra_fixture_texts(cfg, conf, scenario, provider_ids or {})
+        )
     calls = sample_calls(
         listing,
         space=conf.space,
         sample_file=sample_file,
+        text_file=text_file,
         fixture_dir=fixture_dir,
         more=more_samples(cfg),
     )
@@ -612,6 +740,18 @@ async def serve_listing(cfg: K2valConfig, tools: frozenset[str]) -> tuple[list[d
 # ---------------------------------------------------------------------------
 
 
+@contextlib.asynccontextmanager
+async def sample_fixture(
+    builder: FixtureBuilder, scenario_id: str, dir_name: str
+) -> AsyncIterator[BuiltFixture]:
+    """A scenario's fixture, for as long as answers on it are sampled."""
+    fixture = await builder.build(SCENARIOS[scenario_id].fixture, dir_name)
+    try:
+        yield fixture
+    finally:
+        await builder.teardown(fixture)
+
+
 async def _scan_one(
     cfg: K2valConfig, conf: ModelConf, fed, tokens, patterns, allow: set[str], root: Path
 ) -> dict:
@@ -621,29 +761,32 @@ async def _scan_one(
 
     listing = await collect_listing(offered_sets(cfg), lambda t: serve_listing(cfg, t))
     builder = FixtureBuilder(fed, conf.space, REAL_CLOCK)
-    fixture = await builder.build(SCENARIOS["V4"].fixture, f"logs-scan-{int(time.time())}")
+    stamp = int(time.time())
     scratch = new_scratch("k2val-scan-")
     try:
-        owner_id = await fed.provider_id("owner")
-        local_id = await fed.provider_id("local")
-        sample = next(iter(fixture.files.values()))
-        wanted = (*SAMPLE_TOOLS, *more_samples(cfg))
-        samples = frozenset(name for name in wanted if name in listing.schemas())
-        ids = [owner_id, local_id, cfg.federation.owner.name, cfg.federation.local.name]
-        where = {
-            "fixture_dir": fixture.dir_path,
-            "sample_file": sample.path,
-            "ids": ids,
-            "provider_ids": {"owner": owner_id, "local": local_id},
-        }
-        if not samples:  # the server offers no sample tool: no answer to sample
-            sources = await collect_sources(cfg, conf, _NoCaller(), listing, **where)
-        else:
-            async with scan_server(cfg, samples, scratch) as server:
-                caller = FastMcpHttpCaller(server.url, server.auth_token)
-                sources = await collect_sources(cfg, conf, caller, listing, **where)
+        async with (
+            sample_fixture(builder, "V4", f"logs-scan-{stamp}") as fixture,
+            sample_fixture(builder, TEXT_SAMPLE, f"logs-scan-text-{stamp}") as text,
+        ):
+            owner_id = await fed.provider_id("owner")
+            local_id = await fed.provider_id("local")
+            (written,) = SCENARIOS[TEXT_SAMPLE].fixture.ppam.files
+            wanted = (*SAMPLE_TOOLS, *more_samples(cfg))
+            samples = frozenset(name for name in wanted if name in listing.schemas())
+            where = {
+                "fixture_dir": fixture.dir_path,
+                "sample_file": next(iter(fixture.files.values())).path,
+                "text_file": f"{text.dir_path}/{written.path}",
+                "ids": [owner_id, local_id, cfg.federation.owner.name, cfg.federation.local.name],
+                "provider_ids": {"owner": owner_id, "local": local_id},
+            }
+            if not samples:  # the server offers no sample tool: no answer to sample
+                sources = await collect_sources(cfg, conf, _NoCaller(), listing, **where)
+            else:
+                async with scan_server(cfg, samples, scratch) as server:
+                    caller = FastMcpHttpCaller(server.url, server.auth_token)
+                    sources = await collect_sources(cfg, conf, caller, listing, **where)
     finally:
-        await builder.teardown(fixture)
         shutil.rmtree(scratch, ignore_errors=True)
     blocking, allowed = split_tokens(tokens, allow)
     check = check_allowed(sources, allowed, evidence_checkout(cfg))
@@ -695,14 +838,17 @@ def scan_main(argv: list[str]) -> int:
         from benchmark.k2val.app import configure_environment
         from benchmark.k2val.federation import FedApi
 
+        if private_ids():  # their ids are in the record: it lies where their run looks for it
+            root = private_root(a.artefact_root, cfg.artefact_root)
+        else:
+            root = Path(a.artefact_root) if a.artefact_root else cfg.artefact_root
         os.environ["ONEDATA_MCP_DOTENV"] = "0"
         configure_environment(cfg)
         fed = FedApi.from_conf(cfg.federation, read_federation_secrets(cfg.federation))
-    except (ConfigError, SecretFileError, KeyError, OSError) as e:
+    except (ConfigError, ExtraTasksError, SecretFileError, KeyError, OSError) as e:
         say(f"[k2val scan] {e}", file=sys.stderr)
         return 2
 
-    root = Path(a.artefact_root) if a.artefact_root else cfg.artefact_root
     run_dir = root / a.run_id if a.run_id else None
     exit_code = 0
     for conf in confs:
@@ -715,6 +861,11 @@ def scan_main(argv: list[str]) -> int:
             f"{', dirty' if server['dirty'] else ''}; sets served {record['sets_served']} of "
             f"{record['offered_sets']}, {record['tool_definitions']} tool definitions)"
         )
+        if record["extra_tasks"]:
+            say(
+                f"    with the extra tasks {', '.join(record['extra_tasks'])}, "
+                f"{record['extra_trials']} trials of each"
+            )
         for tools in record["sets_not_served"]:
             say(f"    not served by this server (a trial of it cannot run either): {tools}")
         if record["allowed"]:

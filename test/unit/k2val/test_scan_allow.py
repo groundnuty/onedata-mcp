@@ -195,6 +195,7 @@ async def test_the_scan_reads_the_pp_fixtures_answers(cfg) -> None:
         Listing(),
         fixture_dir="/k2val-gpt/logs-scan-1",
         sample_file="/k2val-gpt/logs-scan-1/f",
+        text_file="/k2val-gpt/logs-scan-text-1/f",
         ids=["pOwner", "pLocal", "nordic-marine-dc", "vistula-dc"],
         provider_ids={"owner": "pOwner", "local": "pLocal"},
     )
