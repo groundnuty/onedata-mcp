@@ -1175,7 +1175,9 @@ the target itself (or reads the target's type when it was given by
 id) and answers "'…' is a regular file, not a directory; it has no
 children."
 
-**Decision:** Fixed (PR #35).
+**Decision:** Fixed (PR #35). Its refusal is taken back since 2026-12-28 (M-226):
+Ministral read it as "there is no such file" in 8 of 8, Gemma E4B in 6 of 8. The listing now gives
+the file, as Onedata and `ls` do, and says that it is the file itself.
 
 ---
 
@@ -4074,7 +4076,8 @@ tool takes, and an agent may copy it on.
 **Fix (proposed, not made):** take a file as a one-file dataset under
 its own path, or refuse it with how to give it (in `files`).
 
-**Decision:** Open (a gate-1 defect, not a failure in this run).
+**Decision:** Open (a gate-1 defect, not a failure in this run). Looked at again
+with M-226, which mends the path in `list_files_recursively` alone: here it is still open.
 
 ---
 
@@ -12231,6 +12234,34 @@ asked to.
 
 **Decision:** Not changed: tried and left. The answer was made to say how many characters and lines
 the text has, with the input to give, or its lines alone: 1 of 12 each, as without.
+
+---
+
+## M-226. A regular file is listed as if it were a directory
+
+**Surface:** `list_files_recursively` and `list_children` (stable); the refusals of a path that goes
+on behind a file, on every tool that takes a path.
+
+**Behaviour:** the recursive listing of `/s/d/readme.txt` gave the file itself, as
+`/s/d/readme.txt/.`. 25.0 does not refuse it, as with its children (M-23).
+
+**Why this matters:** the file reads as a folder. LFM3 built paths behind it and had 18 calls
+refused, by "A component of path '…' before its last part is not a directory", which does not say
+which; Bielik asked for the listing until its rounds were used up, or changed the text file itself
+in place of reading it.
+
+**How it was found:** stored trials, 2026-12-27.
+
+**Evidence:** design/67; M-23, M-60. 26 stored trials, not named here, none of them right by it.
+
+**Root cause:** Onedata-side, passed on.
+
+**Decision:** Fixed: both listings give the file under its own path, as `ls` does, with a note that
+it is the file itself and the call for its content. The refusal of a path behind a file names the
+file. A refusal in place of the listing was built first and taken back: to "is there such a file?"
+Ministral then said no in 18 of 20 trials with three wordings, and Gemma E4B in 12 of 36 with four,
+before in none of 4 each. `list_children`'s own refusal (M-23) did the same and went too. NOT
+VERIFIED in a trial.
 
 ---
 

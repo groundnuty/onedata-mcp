@@ -417,10 +417,14 @@ async def test_a_bare_404_gives_the_possible_causes_not_one(
 
 @pytest.mark.asyncio
 async def test_a_file_on_the_way_names_a_component_not_the_path(httpx_mock: HTTPXMock) -> None:
+    """The component itself is named where it can be told (M-226, test_listing_a_file.py)."""
     httpx_mock.add_response(
         method="POST",
         url=lookup_url("/Alpha/a.dat/x"),
         **onedata_error(400, "posix", "enotdir"),
+    )
+    httpx_mock.add_response(
+        method="POST", url=lookup_url("/Alpha/a.dat"), **onedata_error(500, "internal")
     )
 
     with pytest.raises(OnedataApiError) as caught:

@@ -589,7 +589,10 @@ async def test_other_lookup_failures_do_not_try_the_second_reading(
     with pytest.raises(kind) as caught:
         await metadata.query_by_metadata(SPACE, "k=v", path=BRIEF)
     assert not isinstance(caught.value, FileNotFoundError)
-    assert fed.looked_up == [f"/{SPACE}{BRIEF}"]
+    # after an enotdir the path's own upper parts are looked up, to say which is a file (M-226)
+    whole = f"/{SPACE}{BRIEF}"
+    assert fed.looked_up[0] == whole and BRIEF not in fed.looked_up
+    assert all(whole.startswith(path) for path in fed.looked_up)
 
 
 # --- through the MCP tool ------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 # What ends a loop: a call that works
 
-Status: built 2026-12-27 on `feat/bielik-loops`: M-191, M-192, M-214, M-216, M-217, M-223. **Built, and behind a small-model gate, off by default (design/49):** M-195, M-215. **Built and taken out:** M-213. **Tried and rejected:** M-196, M-218, M-219, M-222, M-224. Unit tests on a fake federation, and whole tasks of four models, Bielik 11B, Ministral 3 8B, LFM3 1.7B and Gemma 4 E4B, on a simulated one. **Live on Bielik since 2026-12-27:** M-191 and M-192, by P2 and P6 (below). The rest is NOT VERIFIED in a trial.
+Status: built 2026-12-27 on `feat/bielik-loops`: M-191, M-192, M-214, M-216, M-217, M-223, M-226. **Built, and behind a small-model gate, off by default (design/49):** M-195, M-215. **Built and taken out:** M-213. **Tried and rejected:** M-196, M-218, M-219, M-222, M-224. Unit tests on a fake federation, and whole tasks of four models, Bielik 11B, Ministral 3 8B, LFM3 1.7B and Gemma 4 E4B, on a simulated one. **Live on Bielik since 2026-12-27:** M-191 and M-192, by P2 and P6 (below). The rest is NOT VERIFIED in a trial.
 
 Bielik makes one call again and again until its rounds or its tokens are used up: in 26,394 stored trials of all models some 50 ended in ten or more of the same call. design/62 left four changes for it, which waited until it could be served again.
 
@@ -254,6 +254,51 @@ In the stored runs 44 of 30,132 trials hold a path that was refused three times 
 - **Why to look again:** the two losses do not weigh the same. A replacement that is not made is told to the user and can be asked for again. A deleted file is gone for good, and LFM3 does not say so.
 - **Ministral and Gemma E4B never replace when they are asked to,** none of 20 each, with the present text too: they tell the user, as the refusal says. They deleted nothing, 24 of 24 each. So of the three only LFM3 fulfils that wish today, by deleting.
 - **The clean way, an idea:** a replacement as an input of `copy_file`, named in the refusal, so that no deletion is needed. It changes a published definition and belongs to the work on the set of tools. Two questions come first: does LFM3 set the input unasked as often as it deletes now, and do the other two begin to replace?
+
+## M-226. A regular file listed as if it were a directory
+
+Onedata 25.0 does not refuse to list a regular file. `list_children` did so itself since M-23. `list_files_recursively` gave the file back as `/s/d/readme.txt/.`, with the note on what a listing of a directory shows.
+
+**Who does it, and what for:** 26 stored trials, 98 calls.
+
+| Trials | What was asked | What came of it |
+|---|---|---|
+| 17, Bielik | metadata set on every file of a directory | it listed each file in place of tagging it, and reported the files as tagged |
+| 7, three models | something that needs a text file's content | four failed: LFM3 built paths behind the file, `/s/d/readme.txt/a.dat`, and had 18 calls refused; Bielik asked for the listing up to 12 times, or until its rounds were used up |
+| 2, Inkling | a file's size and first characters | the size stood in `download_file`'s answer as well |
+
+**No right trial needed the answer.**
+
+**It was refused first, and that did harm.** `list_children` refused, so did this, with the size and the call for the content. From the first listing of a text file, right answers:
+
+| Said of the file | "is there such a file?" | a task that needs its content |
+|---|---|---|
+| as it was: listed as `…/readme.txt/.` | Ministral 4 of 4, Gemma E4B 4 of 4 | Bielik none of 4, Ministral none of 4 |
+| "… is a regular file of 48 bytes, not a directory; there are no files under it." | Gemma E4B **7 of 12** | Bielik **6 of 8** |
+| the same without its last part | Ministral **none of 4**, Gemma E4B **3 of 8** | Ministral 2 of 8 |
+| "… exists and is a regular file of 48 bytes, not a directory." | Ministral **none of 8**, Gemma E4B 8 of 8 | Bielik 3 of the 3 that ran to the end, Ministral 4 of 8 |
+| "The file … exists and has 48 bytes. Only a directory can be listed." | Ministral **2 of 8**, Gemma E4B 6 of 8 | Ministral 4 of 8 |
+| **told, not refused** | Ministral 8 of 8, Gemma E4B 8 of 8 | Bielik 1 of 6, Ministral none of 8 |
+
+- "No, there is no file at that path because it is a regular file", says Gemma E4B; "No. It is a file, not a directory", Ministral. **A refusal is taken for the answer to the user's question,** whatever it says. Bielik (10 of 10) and LFM3 (28 of 28) read every form they saw rightly.
+- **Told now, as `ls readme.txt` does:** a listing given a file shows the file. It is the convention that models have seen most, and the numbers are for it. The file stands under its own path, and the note is "The path given is a regular file, not a directory: this is the file itself, not a list of what is in it. download_file(file_id_or_path="/s/d/readme.txt") gives its content, and get_file_attributes gives its size and times." Each tool is named only where it is offered.
+- **What is given up:** Bielik changes the text file itself in place of reading it, as before, 5 of 6. The refusal had mended that. It is no small-model gate: Bielik's alone, 6 of 8, in one kind of task.
+- **LFM3** does that task either way, 8 of 8 told and 4 of 4 before; in 5 of 8 and 2 of 4 it changes other files too. Gemma E4B asks for the directory, whatever it is told. "How large is the file?" is right with every form, 4 of 4 on each small model.
+
+**A path that goes on behind a file** got "A component of path '…' before its last part is not a directory". Now the file is named: "'/s/d/readme.txt' is a regular file, not a directory, so this provider cannot resolve path '/s/d/readme.txt/a.dat'." One lookup and one read more, only after such a refusal; the old sentence stands where that cannot be told. It does not say where the file that is meant may be (M-207). From that refusal Gemma E4B did the whole task in 1 of 8 and most of it in 4 of 8, before nothing of it in 4 of 4; Ministral 8 of 8 and LFM3 8 of 8, as before.
+
+**`list_children` tells it too, since 2026-12-28.** Its refusal, in the words it had since M-23, did the same harm live. From a first call of it, "is there such a file?":
+
+| | refused, as since M-23 | refused, "exists and is …", with the call for the content | told |
+|---|---|---|---|
+| Ministral | **none of 8** | none of 8 | 8 of 8, and 4 of 4 of the code as built |
+| Gemma E4B | **2 of 8** | 4 of 8 | 8 of 8 |
+| LFM3 | 8 of 8 | 8 of 8 | 8 of 8, and 4 of 4 of the code as built |
+
+- **The task that needs the content,** from the same call: LFM3 8 of 8, before 4 of 4, and in half of both with changes to other files. It reads the content next in 4 of 8, before in 2 of 4. Ministral none of 8, before 1 of 4: it tells the user that the file is no directory and asks. It changed the text file itself in 1 of 4 before, and no more.
+- **With `only`** the file is one file and no directory, and the note says so. A page's token is left out, since it would lead nowhere. An offset beyond the file gives an empty page, as beyond the end of a directory.
+
+**The metadata search and the readiness tools** take a file as before (M-60), and models were right with it.
 
 ## Re-check
 

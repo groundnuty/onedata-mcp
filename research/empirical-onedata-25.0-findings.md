@@ -455,8 +455,10 @@ directory, and a client that reads the answer as it comes reports "the
 directory contains `<file>`". Check the target's type first, or compare the
 single entry with the target: a directory is never its own child, so an
 entry that is the target itself means a regular file. `list_children` does
-this on the first page and answers "'…' is a regular file, not a
-directory; it has no children."
+this on the first page and says in a note that it is the file itself (until
+2026-12-28 it refused, which two models read as "there is no such file": M-226).
+The recursive listing, `GET /data/{id}/files`, does the same,
+with "." as the file's path (seen live, 2026-12-27; M-226).
 
 ## 22. A made-up page token answers `500 internalServerError`
 

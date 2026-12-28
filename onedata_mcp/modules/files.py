@@ -44,6 +44,7 @@ from onedata_mcp.api.files import (
     set_file_metadata_and_kind,
     set_file_xattrs,
     set_json_metadata,
+    told_as_a_file,
     unchanged_note,
 )
 from onedata_mcp.api.files import (
@@ -898,6 +899,8 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             token=token,
             start_after=start_after,
         )
+        if await told_as_a_file(result, parent_id_or_path):
+            return result if read_as is None else {**result, "read_as": read_as}
         listing.answered(memory, result)
         # Enrich each returned file with absolute path when the caller
         # gave us a path to begin with. We use the caller's original
