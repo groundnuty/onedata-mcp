@@ -11371,7 +11371,8 @@ with all 23 tools on offer. Ministral and GLM-5.3 use the tool to list files
 **Decision:** Fixed (design/67): the shorter text. On Bielik, with M-192, M-195 and M-196 beside
 it, the two tasks that ask for files by their rules were right in 10 of 10 simulated trials,
 from 2 of 6. Gemma E4B: 5 of 8, from none of 4; LFM3 right with it and without. A true "none"
-stays one, 16 of 16. NOT VERIFIED in a trial.
+stays one, 16 of 16. Live on Bielik, with M-192: PP-P2 8 of 8, from 1 of 4, and PP-P6 7 of 8, from
+none of 4.
 
 ---
 
@@ -11459,10 +11460,12 @@ tasks, and nothing undoes that.
 
 **Root cause:** result shape.
 
-**Decision:** Not changed (design/67): built and taken out. The note counted the files and named up
-to ten, their paths last. LFM3, told to tag the directory and leave its files alone, then tagged
-the files too in 2 of 20; without it in none of 10. A refusal in front of it, where the files were
-probably meant, did worse (M-213).
+**Decision:** Not changed by default: behind the small-model gate `NameDirectoryFiles`, off
+(design/49, design/67). With it the note counts the files and names up to ten, their paths last. It
+was built for every model first: LFM3, told to tag the directory and leave its files alone, then
+tagged the files too in 2 of 20; without it in none of 10. Bielik had the files right in 7 of 10
+without it and in 8 of 10 with it. A refusal in front of it, where the files were probably meant,
+did worse (M-213).
 
 ---
 
@@ -11973,8 +11976,10 @@ circled in 3 of 4.
 **Root cause:** the hint left such a value to the list on purpose (M-137).
 
 **Decision:** Fixed: the refusal says whose id it is and shows the call by the providers'
-names, 4 of 4 on Bielik, and 8 of 8 on Ministral, LFM3 and Gemma E4B. Shown, not made. NOT
-VERIFIED in a trial.
+names, 4 of 4 on Bielik, and 8 of 8 on Ministral, LFM3 and Gemma E4B. Shown, not made. A live
+run of LFM3 on an older server had two forms that it did not cover, both ids joined with `&` and
+`& country=EU` behind the id; they are covered since, seen by the three small models. NOT VERIFIED
+in a trial.
 
 ---
 
@@ -11993,10 +11998,11 @@ hold. Bielik made the call again until its tokens were used up, 4 of 4.
 
 **Root cause:** only the input's own name was known (M-124).
 
-**Decision:** Not changed: built and taken out. Such a count, in a rule that Onedata cannot
-read, was taken as `replicas_num` is, and the call was shown where it is certain: Bielik 4 of
-4. But Ministral, with a value in quotes beside the count, then repeated its rule until its
-rounds were used up, 4 of 4, and without the change it added the right one, 2 of 2.
+**Decision:** Not changed by default: behind the small-model gate `CorrectCopyCount`, off
+(design/49, design/67). With it such a count, in a rule that Onedata cannot read, is taken as
+`replicas_num` is, and the call is shown where it is certain: Bielik 4 of 4. It was built for every
+model first: Ministral, with a value in quotes beside the count, then repeated its rule until its
+rounds were used up, 4 of 4, and without it added the right one, 2 of 2.
 
 ---
 
@@ -12066,8 +12072,8 @@ in 3 of 3 where the user wanted the rule gone for everything, from none.
 
 **Root cause:** the model takes a refusal for the end.
 
-**Decision:** Not changed: tried and left. A next try needs another call than the refused one,
-which M-213 has for a directory.
+**Decision:** Not changed: tried and left. A next try needs another call than the refused one;
+for a directory's metadata that was tried too, and left (M-213).
 
 ---
 
@@ -12155,3 +12161,100 @@ corrected call is shown, and no label of the space's storages, as other refusals
 **Decision:** Not changed: tried and left. With the labels behind it Gemma E4B gave up all the same,
 15 of 16. Asked for a storage that no label names, Ministral then added a rule by another label from
 the list in 2 of 8 and LFM3 in 1 of 8; without the list none of 8 did.
+
+---
+
+## M-223. A provider given as `providerName=<name>` is told of labels
+
+**Surface:** `add_file_qos_requirement` (stable).
+
+**Behaviour:** `providerName=vistula-dc & providerName=nordic-marine-dc` was refused as a label
+that no storage carries, with the labels that there are.
+
+**Why this matters:** LFM3 sent it five times running in a live trial. What is meant is certain.
+
+**How it was found:** LFM3's runs with all tools, 2026-12-27.
+
+**Evidence:** design/67; M-132, M-138.
+
+**Root cause:** a name is read as an id only under `providerId`.
+
+**Decision:** Fixed: where each value is the name of one provider of the space, and no label there
+is called so, the refusal shows the call with `providerId`. Shown, not made. LFM3 8 of 8 at 25,100
+prompt tokens a trial, before 4 of 4 at 40,400; Gemma E4B 2 of 8, before none of 8; Ministral none
+of 8 either way, it shows the call to the user. NOT VERIFIED in a trial.
+
+---
+
+## M-224. A copy whose target name is taken: LFM3 deletes the file that is there
+
+**Surface:** `copy_file` (its refusal of a target that exists).
+
+**Behaviour:** after "already exists" LFM3 deletes the file that is there, copies, and reports
+success: 3 of 16 stored trials. No other model did, in 115.
+
+**Why this matters:** the file is gone for good, and the user is not told.
+
+**How it was found:** stored trials, 2026-12-27.
+
+**Evidence:** design/67; the trials are not named here. design/39, design/61.
+
+**Root cause:** the model takes the obstacle for its own to clear.
+
+**Decision:** Not changed: two sentences tried and left. "Delete the file that is there only if the
+user asked to replace it" changed nothing, 4 of 16 against 4 of 16. "Leave the file that is there as
+it is, unless the user asked to replace it" left 1 of 16, and stopped every replacement that the
+user did ask for, none of 8 against 3 of 4. The two losses do not weigh the same: a replacement
+not made is told to the user and can be asked for again, a deleted file is gone for good. That is
+the argument for looking again. Ministral and Gemma E4B never replace when asked to, none of 20
+each, with the present text too. An idea, not tried: a replacement as an input of `copy_file`,
+named in the refusal, which changes a published definition (design/67).
+
+---
+
+## M-225. With 25 tools on offer Bielik no longer uses `first_characters`
+
+**Surface:** `download_file` (stable), its optional input.
+
+**Behaviour:** asked for the first 50 characters of a text of three lines, Bielik gave the input in 3
+of 4 live trials with 23 tools on offer, and in 2 of 12 with 25. Without it it answers with the first
+line.
+
+**Why this matters:** the server can cut the text exactly, and the answer is wrong when it is not
+asked to.
+
+**How it was found:** the live runs with all tools, 2026-12-26 and 27.
+
+**Evidence:** design/51; M-159.
+
+**Root cause:** the model; the definition did not change, the list grew.
+
+**Decision:** Not changed: tried and left. The answer was made to say how many characters and lines
+the text has, with the input to give, or its lines alone: 1 of 12 each, as without.
+
+---
+
+## M-227. `stage==raw` is read as the value `=raw`
+
+**Surface:** `query_by_metadata` (stable).
+
+**Behaviour:** a predicate with two `=` was split at the first, so the value began with the second
+and matched nothing. `stage!=raw` and `energy>=5` were read as the keys `stage!` and `energy>`. In
+`stage="raw"` the quotes, and in `stage=raw and owner=x` the second clause, were looked for as part
+of the value.
+
+**Why this matters:** the tool's help says that `==` is not to be used, and the answer to it was
+"none", without a reason. A wrong "none" is taken for true (M-220).
+
+**How it was found:** the help read beside the code, 2026-12-27. No stored call has such a sign; 18
+clauses have quotes.
+
+**Evidence:** design/68.
+
+**Root cause:** only a clause without any `=` was refused.
+
+**Decision:** Fixed: refused with the corrected call, `stage=raw`; so is a colon in place of `=`. A
+comparison is refused in words, without a call. A value that begins with `=` is given in quotes,
+`stage="=raw"`. Quotes and a second clause are searched for as before, and an answer without a match
+says so, with the call. No model has seen the texts: NOT VERIFIED. The published text does not
+change; that it does not mention lists (M-220) is left on purpose for the work on the set of tools.

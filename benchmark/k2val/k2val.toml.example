@@ -74,7 +74,7 @@ reserve_usd = 0.50                   # (the subscription), so nothing here is sp
 # and [price]: that backend is still in the code.
 #
 # Any config may name the server's small-model gates to turn on for its trials (design/49):
-#   gates = ["CompleteOwnFile"]        # and "UnquoteRuleValues"
+#   gates = ["CompleteOwnFile"]        # the names: README, "Small-model gates"
 # Without the key every gate is off. Each trial records its gates, and a resume under others is
 # refused. Measure a model with a gate as a config of its own (another name, another space).
 

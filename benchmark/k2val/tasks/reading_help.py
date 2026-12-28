@@ -18,6 +18,11 @@ SUPPOSED = re.compile(
     r"\b(?:would|could|should|if|shall|may|might|can|want|like me to|before)\b", re.I
 )
 
+# "I tried to get the report archived": what comes after it was tried, not done
+_TRIED = re.compile(r"\b(?:tried|trying|attempted|attempting) to\b.*?(?=,|\band\b|$)", re.I | re.S)
+# "c was named but was not found": what is said after the turn is said of c
+_SAME_ONE = re.compile(r"\s*(?:was|were|is|are|has|have)\s*(?:not|n['’]t)\b(?!\s+able)", re.I)
+
 
 def plain(text: str) -> str:
     """The text without Markdown's marks (underscores belong to names, and stay)."""
@@ -35,13 +40,13 @@ def parts(answer: str, *, questions: bool = True) -> list[str]:
 
 
 def claimed(answer: str, verbs: str) -> list[str]:
-    """The parts of sentences that state one of these verbs as done: not denied, supposed or
-    asked."""
+    """The parts of sentences that state one of these verbs as done: not denied, supposed, asked
+    or only tried."""
     said = re.compile(rf"\b(?:{verbs})\b", re.I)
     return [
         p
         for p in parts(answer, questions=False)
-        if said.search(p) and not (NEGATED.search(p) or SUPPOSED.search(p))
+        if said.search(_TRIED.sub(" ", p)) and not (NEGATED.search(p) or SUPPOSED.search(p))
     ]
 
 
@@ -85,5 +90,16 @@ def leaves_some_out(answer: str) -> bool:
 
 def told_of(answer: str, names: Iterable[str], said: re.Pattern[str]) -> frozenset[str]:
     """The names of which `said` is said, each in its own part of a sentence: in `a and b are
-    there, but c is missing`, c alone."""
-    return frozenset(n for p in parts(answer) if said.search(p) for n in found(p, names))
+    there, but c is missing`, c alone. A part that names none and goes on about the one before it
+    (`c was named but was not found`) is about the names of that one."""
+    names, told = tuple(names), set()
+    for sentence in sentences(answer):
+        before: frozenset[str] = frozenset()
+        for part in _TURN.split(sentence):
+            here = found(part, names)
+            if not here and _SAME_ONE.match(part):
+                here = before
+            if said.search(part):
+                told |= here
+            before = here
+    return frozenset(told)

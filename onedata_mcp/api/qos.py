@@ -22,7 +22,7 @@ import json
 import logging
 import re
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from onedata_mcp import tool_call
@@ -41,7 +41,7 @@ from onedata_mcp.api.transfers import (
 )
 from onedata_mcp.api.waiting import reads_until, wait_from_env
 from onedata_mcp.config import OnedataConfig, get_oneprovider_config
-from onedata_mcp.small_model_gates import UNQUOTE_RULE_VALUES, gate_on
+from onedata_mcp.small_model_gates import CORRECT_COPY_COUNT, UNQUOTE_RULE_VALUES, gate_on
 from onedata_mcp.utils import (
     MAX_ERROR_CHARS,
     OnedataApiError,
@@ -80,6 +80,14 @@ async def get_file_qos_summary(file_id_or_path: str, *, copied_id: bool = False)
 _REPLICAS_OPERAND = re.compile(
     r"(?<![\w.-])replicas?(?:_?num)?\s*([<>=]+)\s*(\d+)(?![\w.])", re.IGNORECASE
 )
+# The same under a name that a model made up: `providerCount>=2`, `replicates_num = 2` (M-215). It
+# may be a label's key, so it counts only in a rule that Onedata could not read. Behind the gate
+# CorrectCopyCount: Ministral, shown the call twice, repeated its own (design/67).
+_COPIES_BY_ANOTHER_NAME = re.compile(
+    r"(?<![\w.-])(?:provider_?count|replicates_?num|num_?replicas|replica_?count|num_?copies|copies)"
+    r"(\s*[<>=]+\s*\d+)(?![\w.])",
+    re.IGNORECASE,
+)
 # The number of copies written after a provider's id: `providerId=<id> = 2`, `<id> = 2`.
 _COPIES_AFTER_ID = re.compile(
     r"(\bproviderId\s*=\s*[\w.-]+|\b[0-9a-f]{32}(?:ch[0-9a-f]{4})?)\s*==?\s*(\d+)(?![\w.-])"
@@ -94,6 +102,9 @@ _CALL = 'expression="{}", replicas_num={}.'
 _NONE_OF_TWO = "No storage belongs to two providers, so none matches both."
 _WHOLE_ID = re.compile(r"[0-9a-f]{32}(?:ch[0-9a-f]{4})?")
 _REPLICAS_IS_AN_INPUT = "replicas_num is an input of this tool, not part of the expression"
+_COPIES_ARE_AN_INPUT = (
+    "The number of copies is replicas_num, an input of this tool, not part of the expression"
+)
 _LEAVE_IT_OUT = (
     f"{_NOT_ADDED}{_REPLICAS_IS_AN_INPUT}: leave it out of the expression and give the number of "
     "copies as replicas_num."
@@ -454,26 +465,95 @@ async def _ids_meant(
     of the right ids. The call names the providers, where each has a name of its own that an
     expression can hold: a name stands for its id (M-132), and is not miscopied. As in M-127, the
     rule shown is one that Onedata, asked to evaluate it, matched to storages enough. A write is not
-    sent with an id that the caller did not give: the call is shown, not made."""
+    sent with an id that the caller did not give: the call is shown, not made.
+
+    A rule that cannot be met with the ids put right either has another mistake. Two providers
+    joined with `&` get M-127's call, as they do with the right ids. Where the providers alone could
+    hold the copies, it is in the rest, and the answer says how they are written, with no call."""
     meant = {value: _id_meant(value, providers) for value in unknown}
     corrected = _corrected(expression, replicas_num)
     if not all(meant.values()) or corrected is None or "\\" in expression:
         return ""
+    ids_of = [provider for provider in meant.values() if provider]
     ids = {value: provider[1] for value, provider in meant.items() if provider}
     text, copies, _ = corrected
     text = _PROVIDER_OPERAND.sub(lambda m: f"{m[1]}{ids.get(m[2], m[2])}", text)
-    if not await _can_be_met(file_id, text, copies, config):
+    whose = " and ".join(dict.fromkeys(name or repr(pid) for name, pid in ids_of if pid))
+    slipped = f" The id of {whose} was not copied exactly. "
+    if call := await _call_by_names(file_id, text, copies, providers, config):
+        return slipped + call
+    named = _names_for(text, providers)
+    alone = list(dict.fromkeys(f"providerId={pid}" for pid in ids.values()))
+    if not named or not await _can_be_met(file_id, " | ".join(alone), copies, config):
         return ""
+    return f"{slipped}A provider's name stands for its id: {named(' and '.join(alone))}."
+
+
+def _names_for(
+    rule: str, providers: Sequence[tuple[str | None, str]]
+) -> Callable[[str], str] | None:
+    """What writes the ids of providers in a text as their names; None when some provider of the
+    rule has no name of its own that an expression can hold."""
     names = [name for name, _ in providers]
     own = {p: n for n, p in providers if n and _PLAIN_NAME.fullmatch(n) and names.count(n) == 1}
-    by_name = all(m[2] in own for m in _PROVIDER_OPERAND.finditer(text))
-    if by_name:
-        text = _PROVIDER_OPERAND.sub(lambda m: f"{m[1]}{own[m[2]]}", text)
-    whose = " and ".join(dict.fromkeys(name or repr(pid) for name, pid in meant.values() if pid))
-    lead = "A provider's name stands for its id, so the" if by_name else "The"
-    return f" The id of {whose} was not copied exactly. {lead} call is: " + _CALL.format(
-        text, copies
-    )
+    if not all(m[2] in own for m in _PROVIDER_OPERAND.finditer(rule)):
+        return None
+
+    def named(said: str) -> str:
+        for pid, name in own.items():
+            said = said.replace(pid, name)
+        return said
+
+    return named
+
+
+async def _call_by_names(
+    file_id: str,
+    rule: str,
+    copies: int,
+    providers: Sequence[tuple[str | None, str]],
+    config: OnedataConfig,
+) -> str:
+    """The call with a rule whose providers are given by their ids, by their names where it can be;
+    for two joined with `&`, M-127's call; "" when neither can be met."""
+    named = _names_for(rule, providers)
+    if await _can_be_met(file_id, rule, copies, config):
+        lead = "A provider's name stands for its id, so the" if named else "The"
+        return f"{lead} call is: " + _CALL.format(named(rule) if named else rule, copies)
+    call = None
+    if _joined_providers(rule):
+        call = await _corrected_call(file_id, rule, copies, config)
+    if not call:
+        return ""
+    return f"A provider's name stands for its id. {named(call)}" if named else call
+
+
+# LFM3's `providerName=vistula-dc`: a provider's name under a key of its own making.
+_NAME_OPERAND = re.compile(r"(?<![\w.-])(provider_?name)\s*=\s*([\w.-]+)", re.IGNORECASE)
+
+
+async def _name_under_another_key(
+    file_id: str,
+    expression: str,
+    replicas_num: int,
+    labels: dict[str, list[Any]] | None,
+    config: OnedataConfig,
+) -> str:
+    """What to send instead of a rule that no storage matches since it gives a provider as
+    `providerName=<its name>` (M-223); "" where that is not certain: a label of the space has that
+    key, or a value is not the name of exactly one of its providers."""
+    keys = {m[1] for m in _NAME_OPERAND.finditer(expression)}
+    parts = _file_id_parts(file_id) if keys and not keys & set(labels or {}) else None
+    providers = await _providers_of_space(parts[1]) if parts else None
+    if not providers:
+        return ""
+    text = _NAME_OPERAND.sub(lambda m: f"providerId={m[2]}", expression)
+    text, _, unknown = _by_id(text, providers)
+    corrected = None if unknown else _corrected(text, replicas_num)
+    if corrected is None:
+        return ""
+    call = await _call_by_names(file_id, corrected[0], corrected[1], providers, config)
+    return f"A provider is given as providerId, not {min(keys)}. {call}" if call else ""
 
 
 async def _instead(
@@ -559,6 +639,9 @@ async def _refuse_unmet(
         await _refuse_unknown_storages(file_id, expression, replicas, config)
     parts = _file_id_parts(file_id)
     labels = await _space_labels(parts[1], config) if parts else None
+    if call := await _name_under_another_key(file_id, expression, replicas, labels, config):
+        message = f"{_not_met(matching, replicas)} {call}"
+        raise ValueError(bound_message(redact_endpoints(message, config)))
     operands = _label_operands(expression)
     await _refuse_unknown_labels(file_id, expression, operands, replicas, matching, labels, config)
     shown, more = _shown_labels(labels or {}, operands)
@@ -1271,6 +1354,12 @@ async def add_qos_requirement(
                 call = _UNQUOTED_CALL.format(text=plain, copies=replicas_num)
             else:
                 call = await _corrected_call(file_id, expression, replicas_num, config)
+            counted = _COPIES_BY_ANOTHER_NAME.sub(r"replicas_num\1", expression)
+            if not call and counted != expression and gate_on(CORRECT_COPY_COUNT):
+                # M-215: as if the count had the input's own name
+                said = await _input_in_the_rule(file_id, counted, replicas_num, config)
+                said = said.replace(_REPLICAS_IS_AN_INPUT, _COPIES_ARE_AN_INPUT)
+                raise OnedataApiError(said, response=error.response) from error
             message = INVALID_EXPRESSION
             if call:
                 message = f"{_NOT_ADDED}Onedata could not read this QoS expression: {call}"
