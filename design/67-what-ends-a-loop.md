@@ -99,7 +99,7 @@ A second round, for what the first had not shown: M-213 stood in front of M-195'
 
 One of the four was cut off by the limit of the whole run, after its files were set. So the way from 0 of 3 in A2 is M-191's and M-192's; M-195 saves tokens.
 
-- **The way to the files is what helps the one and harms the other.** The server cannot see which of the two the user asked for. So it is the gate `NameDirectoryFiles` (design/49), for whoever knows the model.
+- **The way to the files is what helps the one and harms the other.** The server cannot see which of the two the user asked for. So it is the gate `NameDirectoryFiles` (design/49), for whoever knows the model. Live on Bielik it showed no gain: all files right in 11 of 16 trials with it, in 10 of 16 without.
 
 ## M-213. A directory tagged where its files were meant: a refusal, built and taken out
 
@@ -181,6 +181,7 @@ With the change the first refusal names both faults and shows the corrected call
 
 - **What the others showed:** Gemma E4B 5 of 8, without it 0 of 4; but in two of the three others it said that the rule was added, and it was not. LFM3 8 of 8, without it 2 of 4.
 - **Not narrowed** to a count without quotes: Bielik's gain was with quotes too. The quotes have a gate of their own, `UnquoteRuleValues`.
+- **Live, no gain shown:** 8 of 8 trials of Gemma E4B and LFM3 that met such a rule were right with the gate, 4 of 5 without (design/49).
 
 - **Bielik gained: 4 of 4, 21,092 tokens; before 0 of 4, all circled.**
 - **The labels alone end no loop:** with them in the refusal and no call, Bielik circled too (1 of 1), and LFM3 got no further in 8 of 8, as without the change (4 of 4).

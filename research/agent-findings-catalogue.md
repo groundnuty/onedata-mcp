@@ -768,7 +768,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** `set_file_metadata`'s note says to tag each file by its own path, not which files there are. Bielik looked for them with the metadata search in 6 of 8 trials.
 - **Reported by:** Validation (the runs with all tools, 2026-12-26).
 - **Root cause class:** *Result shape*.
-- **Decision:** Not changed by default: behind the small-model gate `NameDirectoryFiles`, off (design/49, design/67). With it the note counts the files and names up to ten. Built for every model first: LFM3, told to leave the files alone, then tagged them too in 2 of 20 simulated trials, without it in none of 10.
+- **Decision:** Not changed by default: behind the small-model gate `NameDirectoryFiles`, off (design/49, design/67). With it the note counts the files and names up to ten. Built for every model first: LFM3, told to leave the files alone, then tagged them too in 2 of 20 simulated trials, without it in none of 10. Live on Bielik no gain: 11 of 16 with it, 10 of 16 without.
 - **Evidence:** M-195; M-92, M-122, C-128; design/62, design/67.
 - **Effect for agents:** none by default.
 
@@ -1291,7 +1291,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** `providerCount>=2 & geo='EU'` was answered with the operators a rule may hold, which is not what is wrong. Bielik circled in 4 of 4.
 - **Reported by:** Validation (runs with all tools and probes on Bielik, 2026-12-26 and 27).
 - **Root cause class:** *Error hint*.
-- **Decision:** Not changed by default: behind the small-model gate `CorrectCopyCount`, off (design/49, design/67). With it such a count is taken as `replicas_num` is, with the corrected call where it is certain. Built for every model first: Bielik 4 of 4; but Ministral, where a value stood in quotes beside the count, then circled in 4 of 4, and was right in 2 of 2 without it.
+- **Decision:** Not changed by default: behind the small-model gate `CorrectCopyCount`, off (design/49, design/67). With it such a count is taken as `replicas_num` is, with the corrected call where it is certain. Built for every model first: Bielik 4 of 4; but Ministral, where a value stood in quotes beside the count, then circled in 4 of 4, and was right in 2 of 2 without it. Live no gain shown: 8 of 8 right with it, 4 of 5 without.
 - **Evidence:** M-215; M-124, M-156.
 - **Effect for agents:** none by default.
 

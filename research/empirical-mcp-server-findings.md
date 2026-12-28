@@ -11468,7 +11468,9 @@ tasks, and nothing undoes that.
 was built for every model first: LFM3, told to tag the directory and leave its files alone, then
 tagged the files too in 2 of 20; without it in none of 10. Bielik had the files right in 7 of 10
 without it and in 8 of 10 with it. A refusal in front of it, where the files were probably meant,
-did worse (M-213).
+did worse (M-213). Live on Bielik, 2026-12-28: all files right in 11 of 16 trials with the gate, 10
+of 16 without (PP-A1 6 of 8 and 8 of 8, PP-A2 5 of 8 and 2 of 8). No gain shown, no harm; it stays
+off.
 
 ---
 
@@ -12005,7 +12007,9 @@ hold. Bielik made the call again until its tokens were used up, 4 of 4.
 (design/49, design/67). With it such a count, in a rule that Onedata cannot read, is taken as
 `replicas_num` is, and the call is shown where it is certain: Bielik 4 of 4. It was built for every
 model first: Ministral, with a value in quotes beside the count, then repeated its rule until its
-rounds were used up, 4 of 4, and without it added the right one, 2 of 2.
+rounds were used up, 4 of 4, and without it added the right one, 2 of 2. Live, 2026-12-28: Gemma E4B
+and LFM3 met such a rule in 8 trials with the gate, 8 right, and in 5 without, 4 right. No gain
+shown, no harm; it stays off.
 
 ---
 
