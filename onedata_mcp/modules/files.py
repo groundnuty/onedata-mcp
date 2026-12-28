@@ -995,8 +995,9 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         the source. `not_copied` is there only when something is missing."""
         src_path = await _resolve_with_mcp_root(src_path, ctx)
         dst_path = await _resolve_with_mcp_root(dst_path, ctx)
-        with aims_at(session_memory(ctx), dst_path) as remember:
-            copied = await copy_file(src_path, dst_path)
+        memory = session_memory(ctx)
+        with aims_at(memory, dst_path) as remember:
+            copied = await copy_file(src_path, dst_path, memory=memory)
             remember(copied["fileId"])
         return copied
 

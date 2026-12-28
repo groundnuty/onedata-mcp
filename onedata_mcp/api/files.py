@@ -2810,13 +2810,16 @@ def copy_max_mb() -> float:
     return value if value > 0 else COPY_MAX_MB
 
 
-async def copy_file(src_path: str, dst_path: str) -> dict[str, Any]:
+async def copy_file(
+    src_path: str, dst_path: str, *, memory: SessionMemory | None = None
+) -> dict[str, Any]:
     """Copy one regular file within its space, by Onedata's own copy (CDMI `PUT` with `copy`).
 
     Everything that can be refused is refused before that request: another space, a directory or a
     symbolic link, a file over the limit, a target that exists. Missing parents are created, as
     create_file does. Afterwards the copy is read by the id Onedata gave it, and only what compares
-    equal with the source is called copied."""
+    equal with the source is called copied. The session's `memory` tells whether an earlier call of
+    it can have made the file that is in the way (`_as_large_as_the_source`)."""
     src_space, _ = _parse_space_path(src_path, "src_path")
     dst_space, dst_inner = _parse_space_path(dst_path, "dst_path")
     src, dst = _shown(src_path), _shown(dst_path)
@@ -2846,7 +2849,11 @@ async def copy_file(src_path: str, dst_path: str) -> dict[str, Any]:
         )
     if there := await _entry_at(dst_path):
         if there["type"] == "REG" and there["size"] == size:
-            raise FileExistsError(_perhaps_copied(dst, src, size))
+            raise FileExistsError(
+                await _as_large_as_the_source(
+                    memory, src_path, dst_path, {**source, "id": src_id}, there
+                )
+            )
         raise FileExistsError(_not_overwritten(dst, there["type"]))
     parent, made = dst_path.rsplit("/", 1)[0], ""
     try:
@@ -2904,13 +2911,16 @@ async def copy_file(src_path: str, dst_path: str) -> dict[str, Any]:
     return {**result, "not_copied": ", ".join(not_copied)} if not_copied else result
 
 
+_ENTRY_READS = ("fileId", "type", "size", "hasCustomMetadata", "effQosInheritancePath")
+
+
 async def _entry_at(path: str) -> dict[str, Any] | None:
-    """The type and size of what is at `path`; None when nothing is."""
+    """What is at `path` (`_ENTRY_READS`); None when nothing is."""
     try:
         file_id = await get_file_id(path, "read")
     except FileNotFoundError:
         return None
-    return await get_file_attributes(file_id, attributes=["type", "size"])
+    return await get_file_attributes(file_id, attributes=_ENTRY_READS)
 
 
 def _not_overwritten(dst: str, kind: str | None = None) -> str:
@@ -2919,15 +2929,56 @@ def _not_overwritten(dst: str, kind: str | None = None) -> str:
     return f"{dst} already exists{what}, so nothing was copied. {why}"
 
 
-def _perhaps_copied(dst: str, src: str, size: int) -> str:
-    """A target that is as large as the source: a second call after one that was cut off finds its
-    own copy, and was told that no copy was made (M-175)."""
+async def _as_large_as_the_source(
+    memory: SessionMemory | None,
+    src_path: str,
+    dst_path: str,
+    source: dict[str, Any],
+    there: dict[str, Any],
+) -> str:
+    """The refusal of a target that is as large as the source. A second call after one that was cut
+    off finds its own copy, and was told that no copy was made (M-175); any other target is not a
+    copy, and models that were told of that case took it for one (M-228). So the first is told only
+    where an earlier call of the session was to put something there, or where that is not known."""
+    src, dst, now, dst_id = _shown(src_path), _shown(dst_path), _monotonic(), there.get("fileId")
+    exists = f"{dst} already exists as a regular file of {byte_count(there['size'])}"
+    known = memory is not None and memory.whole(now) and isinstance(dst_id, str)
+    if known and not (_aimed_above(memory, dst_path, now) or memory.get(_AIMED, dst_id, now)):
+        return (
+            f"{exists}, so nothing was done: this tool never overwrites. No call of yours made "
+            f"that file.{await _set_on_the_source_alone(src, source, there)}"
+        )
     return (
-        f"{dst} already exists as a regular file of {byte_count(size)}, as many as {src} has, so "
-        "nothing was copied now. This tool never overwrites. If an earlier copy_file call of yours "
-        "for these paths failed or got no answer, it made this file: tell the user that the copy "
-        "is there. If not, tell the user that a file was there already."
+        f"{exists}, as many as {src} has, so nothing was copied now. This tool never overwrites. "
+        "If an earlier copy_file call of yours for these paths failed or got no answer, it made "
+        "this file: tell the user that the copy is there. If not, tell the user that a file was "
+        "there already."
     )
+
+
+async def _set_on_the_source_alone(src: str, source: dict[str, Any], there: dict[str, Any]) -> str:
+    """The sentence on the metadata and the QoS rule that the source has and the file at the target
+    has not, with the tool that reads each, or "" for none: a file of the same size was taken for a
+    copy that has them too (M-228). It costs one request; nothing is said of the rule when that
+    fails."""
+    has: list[str] = []
+    if source.get("hasCustomMetadata") and there.get("hasCustomMetadata") is False:
+        has.append(await _read_by("custom metadata", "get_file_metadata"))
+    ruled = ["effQosInheritancePath"]  # "direct", and "direct_and_ancestor": of its own
+    with contextlib.suppress(Exception):
+        rules = await asyncio.wait_for(
+            get_file_attributes(source["id"], attributes=ruled), RULE_READ_S
+        )
+        if rules[ruled[0]].startswith("direct") and not there[ruled[0]].startswith("direct"):
+            has.append(await _read_by("a placement rule of its own", "get_file_qos_summary"))
+    return f" {src} has {' and '.join(has)}, not yet on that file." if has else ""
+
+
+async def _read_by(what: str, tool: str) -> str:
+    return f"{what} ({tool} reads it)" if await tool_call.offers(tool) else what
+
+
+RULE_READ_S = 5.0  # for a read that only adds to a refusal
 
 
 async def _copy_error(error: OnedataApiError, dst_path: str, size: int, made: str) -> Exception:

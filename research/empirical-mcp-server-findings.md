@@ -11015,9 +11015,12 @@ never overwrites. The copy was not made: tell the user so, and why." It was made
 **Fix (design/60):** of a target as large as the source: "If an earlier copy_file
 call of yours for these paths failed or got no answer, it made this file: tell the
 user that the copy is there. If not, tell the user that a file was there already."
-A smaller or larger one is told as before.
+A smaller or larger one is told as before. Since M-228 only where an earlier call of
+the session was to put something there, or where that is not known: any other file is
+no copy, and models took it for one.
 
-**Decision:** Fixed. NOT VERIFIED: not probed.
+**Decision:** Fixed. NOT VERIFIED in a trial; simulated with M-228: a model that made the
+call again told the user that the copy is there, 8 of 8 on LFM3 and on Ministral.
 
 ---
 
@@ -12293,3 +12296,31 @@ comparison is refused in words, without a call. A value that begins with `=` is 
 `stage="=raw"`. Quotes and a second clause are searched for as before, and an answer without a match
 says so, with the call. No model has seen the texts: NOT VERIFIED. The published text does not
 change; that it does not mention lists (M-220) is left on purpose for the work on the set of tools.
+
+---
+
+## M-228. A file as large as the source is taken for its copy
+
+**Surface:** `copy_file` (its refusal of a target that is as large as the source).
+
+**Behaviour:** the hint of M-175, "If an earlier copy_file call of yours for these paths failed or
+got no answer, it made this file: tell the user that the copy is there", went to everybody who met
+such a file. In 34 stored trials the "if" was false each time: no call had gone before. Bielik read
+"already copied" in 8 of 8. In 17 of the 34 what the source has beside its content was lost.
+
+**Why this matters:** what is lost is gone for good, and the user is told that all is done. Of the
+trials that had read first what the source has, 2 of 10 lost it, of the others 11 of 11.
+
+**How it was found:** stored trials, 2026-12-27; they are not named here.
+
+**Evidence:** design/67; M-175, M-177, M-185.
+
+**Root cause:** the hint left to the model a condition that the server can check.
+
+**Decision:** Fixed. Where no call of the session can have made the file, the refusal says so, and
+what the source has beside its content that the file has not, with the tool that reads it: "No call
+of yours made that file. '…' has custom metadata (get_file_metadata reads it) and a placement rule
+of its own (get_file_qos_summary reads it), not yet on that file." Otherwise M-175's text stays.
+Simulated, from the refused call on, harm on LFM3 39 of 96 before, 29 of 96 after, on Gemma E4B 10
+of 48 before, 3 of 48 after, on Ministral 1 of 24 before, 0 of 24 after, on Bielik 7 of 9 before, 5
+of 9 after. LFM3's difference can be chance. NOT VERIFIED in a trial.

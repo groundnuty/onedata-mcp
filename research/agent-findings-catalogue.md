@@ -57,7 +57,7 @@ Notes on the studies:
 
 ## The catalogue
 
-Entries are grouped by theme; within a theme, by the order the problems were met (entries added after the first compilation take the next free number, C-95 on, under their theme). Every findings-log entry M-1 to M-162, M-170 to M-185 and M-190 to M-227 is cited in at least one entry except M-9, which concerns a model-hosting service's API, not this server. Six Onedata entries (3, 8, 9, 10, 12, 13) are deployment notes and are not catalogued.
+Entries are grouped by theme; within a theme, by the order the problems were met (entries added after the first compilation take the next free number, C-95 on, under their theme). Every findings-log entry M-1 to M-162, M-170 to M-185 and M-190 to M-228 is cited in at least one entry except M-9, which concerns a model-hosting service's API, not this server. Six Onedata entries (3, 8, 9, 10, 12, 13) are deployment notes and are not catalogued.
 
 Counted here, from the Decision fields:
 
@@ -67,7 +67,7 @@ Counted here, from the Decision fields:
 | 2. Ids (C-8 to C-13, C-104, C-105, C-144, C-179, C-181) | 11 | 8 | 0 | 2 | 1 |
 | 3. Error hints (C-14 to C-19, C-114, C-118, C-137, C-148, C-169, C-212 to C-215, C-221, C-245, C-246, C-253) | 19 | 19 | 0 | 0 | 0 |
 | 4. Results a model can act on (C-20 to C-28, C-113, C-128, C-130, C-134, C-139, C-157, C-158, C-165, C-175, C-182, C-185, C-195, C-219, C-228, C-230, C-244, C-248, C-249, C-256, C-257, C-263) | 30 | 22 | 3 | 3 | 2 |
-| 5. Replication and copy completion (C-29 to C-34, C-122, C-166, C-167, C-184, C-196, C-211, C-237, C-260) | 14 | 12 | 0 | 2 | 0 |
+| 5. Replication and copy completion (C-29 to C-34, C-122, C-166, C-167, C-184, C-196, C-211, C-237, C-260, C-264) | 15 | 13 | 0 | 2 | 0 |
 | 6. QoS (C-35 to C-39, C-123, C-124, C-129, C-135, C-140, C-141, C-147, C-154, C-155, C-159, C-160, C-163, C-164, C-168, C-172 to C-174, C-186 to C-188, C-190 to C-193, C-206, C-207, C-218, C-233, C-250, C-251, C-254, C-258, C-259) | 38 | 28 | 1 | 8 | 1 |
 | 7. Readiness (C-40 to C-47, C-95 to C-99, C-101, C-102, C-107, C-108, C-110, C-115, C-133, C-176, C-183) | 22 | 19 | 0 | 2 | 1 |
 | 8. Listing and paging (C-48 to C-53, C-106, C-131, C-146, C-156, C-162, C-170, C-189, C-194, C-235, C-242, C-243, C-252, C-262) | 19 | 18 | 0 | 1 | 0 |
@@ -75,7 +75,7 @@ Counted here, from the Decision fields:
 | 10. Observability, security and operation (C-65 to C-70, C-177, C-197, C-208 to C-210, C-231) | 12 | 10 | 1 | 1 | 0 |
 | 11. Harness and scoring (C-71 to C-81, C-100, C-103, C-109, C-111, C-116, C-119 to C-121, C-126, C-127, C-132, C-136, C-138, C-142, C-149, C-152) | 27 | 22 | 1 | 3 | 1 |
 | 12. Onedata 25.0 behaviours that clients must handle (C-82 to C-94, C-143) | 14 | 4 | 6 | 4 | 0 |
-| **All** | **252** | **192** | **15** | **36** | **9** |
+| **All** | **253** | **193** | **15** | **36** | **9** |
 
 An entry is counted by the first word of its Decision; "Fixed in the PPAM snapshot" counts the Decisions marked "(PPAM snapshot)", and "Reverted" (C-33, batch 7) counts as not changed, the server's text being as it was before the change. C-32 is counted as not changed, by the first words of its Decision ("M-33 Not changed", as since 2026-12-19): it splits into M-33 (not changed) and M-49, fixed by M-63 and verified in `sfr3-k8`. Eight Fixed entries carry a remainder or an accepted residual: C-2, C-8, C-10, C-14, C-46 and C-133 have remainders, listed again under "Not yet done"; C-17 and C-45 have accepted residuals. Fixes that no model has yet been shown are marked NOT VERIFIED in their entries.
 
@@ -954,6 +954,15 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Decision:** Not changed: two sentences tried and left (design/67). The one that names deleting helped nobody, 4 of 16 either way. "Leave the file that is there as it is, unless the user asked to replace it" left 1 of 16, and stopped all 8 replacements that were asked for.
 - **Evidence:** M-224; M-198.
 - **Effect for agents:** none.
+
+#### C-264. A file as large as the source is taken for its copy
+- **Problem:** the hint for a copy whose answer was lost (C-211) went to everybody who met a file of that size under the target's name. In 34 stored trials it was never such a copy, and in 17 what the source has beside its content was lost.
+- **Reported by:** Validation (stored trials, 2026-12-27).
+- **Root cause class:** *Error hint* (a condition left to the model that the server can check).
+- **Decision:** Fixed (design/67); NOT VERIFIED.
+- **Change:** where no call of the session can have made that file, the refusal says so, and what the source has beside its content that the file has not, with the tools that read it. Otherwise C-211's text stays.
+- **Evidence:** M-228; M-175, M-177, M-185.
+- **Effect for agents:** simulated, harm on LFM3 39 of 96 before, 29 of 96 after, on Gemma E4B 10 of 48 before, 3 of 48 after, on Ministral 1 of 24 before, 0 of 24 after, on Bielik 7 of 9 before, 5 of 9 after. LFM3's difference can be chance.
 
 ### 6. QoS
 
@@ -2547,7 +2556,7 @@ These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rul
 - **M-159:** `download_file`'s `first_characters` (design/51, 2026-12-26): built. Owed by design/10, as for any added optional input: PP-D3 and PP-A4 at K=8 on every config served in the next round; and the live test of a file read in part (C-195).
 - **M-160:** `create_file`'s `ends_with_newline` (design/51, 2026-12-26): built. Owed: CDo, PP-A4 and PP-A5 at K=8 on every config served in the next round, and a trial that draws the gate's new texts (C-196).
 - **M-204, M-205:** which site LFM3 frees, and its deletions in place of that (design/64): tried and not changed (C-240, C-241). Open: whether a look at the sites first is the cause of the right answers that go with it.
-- **M-213 to M-219:** what ends a loop (design/67, 2026-12-27). Built: M-214, M-216, M-217, M-223, M-226 (C-250, C-252, C-253, C-259, C-262), with M-191 and M-192 of design/62 (C-228). Small-model gates, off by default: M-195, M-215 (C-230, C-251; design/49). Tried or built, and left: M-196, M-213, M-218, M-219, M-222, M-224 (C-231, C-249, C-254, C-255, C-258, C-260). Live on Bielik on 2026-12-27: PP-A1, A2, P2 and P6 (design/67). Owed: the smoke pair at K=3 for the changed results and hints.
+- **M-213 to M-219:** what ends a loop (design/67, 2026-12-27). Built: M-214, M-216, M-217, M-223, M-226, M-228 (C-250, C-252, C-253, C-259, C-262, C-264), with M-191 and M-192 of design/62 (C-228). Small-model gates, off by default: M-195, M-215 (C-230, C-251; design/49). Tried or built, and left: M-196, M-213, M-218, M-219, M-222, M-224 (C-231, C-249, C-254, C-255, C-258, C-260). Live on Bielik on 2026-12-27: PP-A1, A2, P2 and P6 (design/67). Owed: the smoke pair at K=3 for the changed results and hints.
 - **M-220, M-221 and M-227:** what a metadata search matches (design/68, 2026-12-27). Built (C-256, C-257, C-263). Owed: the smoke pair and the scenarios of `query_by_metadata` at K=3.
 - **M-206 to M-211:** where weak models stop (design/66, 2026-12-27). Built: M-206, M-208 to M-211 (C-242 to C-246). Tried and left: M-207 (C-247). Owed: K=8 on the scenarios of both listings for the new default; the smoke pair at K=3 for the changed results and hints. Open: a page beyond the first hundred, which Gemma 4 E4B does not ask for; Bielik, which was not served.
 - **M-200 to M-203:** `copy_file` and `free_storage_at_site` on the default list by the operator's decision, their K=8 runs with the whole list owed (design/10, design/64); an input for what the user said, tried and left (design/61) (C-236 to C-239).
@@ -2589,7 +2598,7 @@ Study C's findings from its own runs with the readiness tools frozen at `4791e83
 
 ## Sources index
 
-- **Findings logs:** `research/empirical-mcp-server-findings.md` (M-1 to M-162, M-170 to M-185, M-190 to M-227, and its "Aim" section); `research/empirical-onedata-25.0-findings.md` (entries 1 to 33).
+- **Findings logs:** `research/empirical-mcp-server-findings.md` (M-1 to M-162, M-170 to M-185, M-190 to M-228, and its "Aim" section); `research/empirical-onedata-25.0-findings.md` (entries 1 to 33).
 - **PPAM records:** `research/k8-headline-2026-05-03.md`; `research/k8-model-failures-detail-2026-05-03.md`; `benchmark/tool_allowlist.py` at `08e201b` and on `master`.
 - **Design records:** design/07 (readiness tools), 08 (validation panel), 09 (freeze record), 10 (tool maturity), 11 to 15 (promotion records of `remove_qos_requirement`, `schedule_file_replication`, `get_file_attributes`, `list_children`, `create_directory`), 16 (stable-tool smoke scenarios and runs), 17 and 18 (promotion records of the readiness tools), 19 (the Gemma backfill), 20 (the new models' backfills, the HPC four among them), 21 (PPAM's scenarios on the validation federation, with its hand classifications `design/21-ppam-scenarios-on-valfed/*.json`), 22 and 24 to 28 (the accommodation batches 2 to 8), 29 to 45 (batches 9 to 17, 42 to 45 being 14 to 17), 46 (the triage of 2026-12-25 and the readers after it), 47 (batch 18), 23 (the evaluation design and phase B's rounds, with its hand classifications `design/23-evaluation-design/*.json`).
 - **Code and docs on `master`:** `onedata_mcp/tool_maturity.py`, `onedata_mcp/token_policy.py`, `onedata_mcp/modules/files.py`, `onedata_mcp/api/spaces.py`, `README.md`, `IMPLEMENTATION_NOTES.md`.

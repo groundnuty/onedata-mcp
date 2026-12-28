@@ -37,7 +37,7 @@ After a 5xx the reason reads "the provider failed (status 503)". Onedata's own m
 | `remove_qos_requirement` | the rule by its id | the same call: "No QoS requirement with id … exists now" means that it is gone |
 | `set_file_metadata`, `set_file_xattrs` | the metadata of that type | the same call: it sets the same values |
 
-- **`copy_file`** already told what is at the target after a failure. Its second answer now says of a target as large as the source that an earlier call without an answer made it.
+- **`copy_file`** already told what is at the target after a failure. Its second answer now says of a target as large as the source that an earlier call without an answer made it; since M-228 only where an earlier call of the session was to put something there, or where that is not known (design/67).
 - **A second `move_file`** says in words what is missing: "Nothing was moved: nothing is at '/…'. Something is at '/…': if an earlier call of yours to move it there got no answer, that call moved it." It was Onedata's JSON.
 - **`ensure_readiness`** looks for its holds itself, as before. After a 5xx it no longer says that the provider rejected the request: the hold may have been placed.
 
