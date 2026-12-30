@@ -57,7 +57,7 @@ Notes on the studies:
 
 ## The catalogue
 
-Entries are grouped by theme; within a theme, by the order the problems were met (entries added after the first compilation take the next free number, C-95 on, under their theme). Every findings-log entry M-1 to M-162, M-170 to M-185 and M-190 to M-235 is cited in at least one entry except M-9, which concerns a model-hosting service's API, not this server. Six Onedata entries (3, 8, 9, 10, 12, 13) are deployment notes and are not catalogued.
+Entries are grouped by theme; within a theme, by the order the problems were met (entries added after the first compilation take the next free number, C-95 on, under their theme). Every findings-log entry M-1 to M-162, M-170 to M-185 and M-190 to M-238 is cited in at least one entry except M-9, which concerns a model-hosting service's API, not this server. Six Onedata entries (3, 8, 9, 10, 12, 13) are deployment notes and are not catalogued.
 
 Counted here, from the Decision fields:
 
@@ -70,12 +70,12 @@ Counted here, from the Decision fields:
 | 5. Replication and copy completion (C-29 to C-34, C-122, C-166, C-167, C-184, C-196, C-211, C-237, C-260, C-264, C-266, C-268) | 17 | 15 | 0 | 2 | 0 |
 | 6. QoS (C-35 to C-39, C-123, C-124, C-129, C-135, C-140, C-141, C-147, C-154, C-155, C-159, C-160, C-163, C-164, C-168, C-172 to C-174, C-186 to C-188, C-190 to C-193, C-206, C-207, C-218, C-233, C-250, C-251, C-254, C-258, C-259, C-267) | 39 | 29 | 1 | 8 | 1 |
 | 7. Readiness (C-40 to C-47, C-95 to C-99, C-101, C-102, C-107, C-108, C-110, C-115, C-133, C-176, C-183) | 22 | 19 | 0 | 2 | 1 |
-| 8. Listing and paging (C-48 to C-53, C-106, C-131, C-146, C-156, C-162, C-170, C-189, C-194, C-235, C-242, C-243, C-252, C-262, C-271) | 20 | 18 | 0 | 2 | 0 |
+| 8. Listing and paging (C-48 to C-53, C-106, C-131, C-146, C-156, C-162, C-170, C-189, C-194, C-235, C-242, C-243, C-252, C-262, C-271, C-272) | 21 | 19 | 0 | 2 | 0 |
 | 9. Tool descriptions and surface (C-54 to C-64, C-117, C-151, C-153, C-171, C-178, C-198, C-216, C-217, C-220, C-236, C-238, C-229, C-232, C-234, C-239 to C-241, C-261) | 29 | 18 | 1 | 8 | 2 |
-| 10. Observability, security and operation (C-65 to C-70, C-177, C-197, C-208 to C-210, C-231, C-265) | 13 | 11 | 1 | 1 | 0 |
+| 10. Observability, security and operation (C-65 to C-70, C-177, C-197, C-208 to C-210, C-231, C-265, C-274) | 14 | 12 | 1 | 1 | 0 |
 | 11. Harness and scoring (C-71 to C-81, C-100, C-103, C-109, C-111, C-116, C-119 to C-121, C-126, C-127, C-132, C-136, C-138, C-142, C-149, C-152) | 27 | 22 | 1 | 3 | 1 |
-| 12. Onedata 25.0 behaviours that clients must handle (C-82 to C-94, C-143) | 14 | 4 | 6 | 4 | 0 |
-| **All** | **260** | **199** | **15** | **37** | **9** |
+| 12. Onedata 25.0 behaviours that clients must handle (C-82 to C-94, C-143, C-273) | 15 | 5 | 6 | 4 | 0 |
+| **All** | **263** | **202** | **15** | **37** | **9** |
 
 An entry is counted by the first word of its Decision; "Fixed in the PPAM snapshot" counts the Decisions marked "(PPAM snapshot)", and "Reverted" (C-33, batch 7) counts as not changed, the server's text being as it was before the change. C-32 is counted as not changed, by the first words of its Decision ("M-33 Not changed", as since 2026-12-19): it splits into M-33 (not changed) and M-49, fixed by M-63 and verified in `sfr3-k8`. Eight Fixed entries carry a remainder or an accepted residual: C-2, C-8, C-10, C-14, C-46 and C-133 have remainders, listed again under "Not yet done"; C-17 and C-45 have accepted residuals. Fixes that no model has yet been shown are marked NOT VERIFIED in their entries.
 
@@ -1769,6 +1769,15 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Evidence:** M-235.
 - **Effect for agents:** a sentence above the listing helped in 4 of 20 live trials and misled in 3; each entry naming the other directories did not make a simulated model ask.
 
+#### C-272. A search by metadata has no time limit
+- **Problem:** `find_files_by_metadata` read one file's metadata after another and answered only at the end; 1000 files took 60.1 s, which is what some clients give a call in all.
+- **Reported by:** Validation (timed live, 2026-12-30).
+- **Root cause class:** *Missing feature*.
+- **Decision:** Fixed (design/70); NOT VERIFIED.
+- **Change:** eight reads at once, the answer unchanged; after 45 s (`ONEDATA_MCP_SEARCH_MAX_S`) an answer with `truncated` and `not_searched`. 1000 files then took 30 s.
+- **Evidence:** M-236.
+- **Effect for agents:** none measured: no model was run on it.
+
 ### 9. Tool descriptions and surface
 
 #### C-54. Six descriptions sent agents to things they could not use
@@ -2147,10 +2156,19 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** asked to delete a directory, models delete it with everything in it; on the simulated federation the files were lost in 30 of 30 such trials and no answer named them.
 - **Reported by:** Validation (whole tasks with live models).
 - **Root cause class:** *Missing guard*.
-- **Decision:** Fixed (design/69), with the degree chosen by whoever runs the server; the live series on the three levels was still running.
+- **Decision:** Fixed (design/69), with the degree chosen by whoever runs the server.
 - **Change:** `ONEDATA_MCP_DELETE_PROTECTION`: `off`, `trash` with `forever`, `trash_only`; a trash with end dates that the server empties.
 - **Evidence:** M-229; design/61, design/69.
-- **Effect for agents:** live, an earlier build: files lost for good in 2 of 397 pairs of trials against 58; a user who wanted them gone for good got that in 4 of 10 against 10, which `forever` answers.
+- **Effect for agents:** live, eleven models at `trash_only`: harm that cannot be undone in 2 of 429 requests against 44 before, and no file lost (M-229). An earlier build: files lost for good in 2 of 397 pairs of trials against 58; a user who wanted them gone for good got that in 4 of 10 against 10, which `forever` answers.
+
+#### C-274. A leave given in one conversation lets another one's call through
+- **Problem:** the answer to the server's question, the same call made again, was accepted for 600 s; another conversation on the same connection made the call 173 s after the question and was not asked.
+- **Reported by:** Validation (a scripted long run).
+- **Root cause class:** *Missing guard*.
+- **Decision:** Fixed (design/70): the leave lasts 60 s; NOT VERIFIED.
+- **Change:** `PERMIT_S` = 60 s for the site question and for a file in the way; rules added count 600 s from the last one.
+- **Evidence:** M-238.
+- **Effect for agents:** none measured: no model was run on it.
 
 ### 11. Harness and scoring
 
@@ -2529,6 +2547,15 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Evidence:** Onedata finding 28; M-107; design/27.
 - **Effect for agents:** none in the answers: the bounded wait's "still pending" is what a model reads.
 
+#### C-273. A move of a large directory is answered long after it has happened
+- **Problem:** a move of a 5000-file directory was twice not answered within the 15 s the server waits, though the new path showed within 2 s in the moves watched. `delete_file` could send such a move a second time and say that nothing was deleted.
+- **Reported by:** Validation (measured live, 2026-12-30; the second move by reading the code).
+- **Root cause class:** *Onedata behaviour*.
+- **Decision:** Fixed (design/70): a deletion's move is sent once, and where it is not seen made the answer says that it is not known; NOT VERIFIED.
+- **Change:** `delete_file`'s move to the trash is not sent again when no answer came.
+- **Evidence:** Onedata 34; M-237.
+- **Effect for agents:** none measured: no model was run on it.
+
 ## Patterns
 
 These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rules as the findings log states them ("Aim: tools usable by less capable models"; design/10 "Aim"). Rules 5 to 10 are read from the record collected here, each with the entries that support it.
@@ -2620,7 +2647,8 @@ These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rul
 - **M-160:** `create_file`'s `ends_with_newline` (design/51, 2026-12-26): built. Owed: CDo, PP-A4 and PP-A5 at K=8 on every config served in the next round, and a trial that draws the gate's new texts (C-196).
 - **M-204, M-205:** which site LFM3 frees, and its deletions in place of that (design/64): tried and not changed (C-240, C-241). Open: whether a look at the sites first is the cause of the right answers that go with it.
 - **M-213 to M-219:** what ends a loop (design/67, 2026-12-27). Built: M-214, M-216, M-217, M-223, M-226, M-228 (C-250, C-252, C-253, C-259, C-262, C-264), with M-191 and M-192 of design/62 (C-228). Small-model gates, off by default: M-195, M-215 (C-230, C-251; design/49). Tried or built, and left: M-196, M-213, M-218, M-219, M-222, M-224 (C-231, C-249, C-254, C-255, C-258, C-260). Live on Bielik on 2026-12-27: PP-A1, A2, P2 and P6 (design/67). Owed: the smoke pair at K=3 for the changed results and hints.
-- **M-229 to M-234:** delete protection and the guards on what a model cannot see (design/69, 2026-12-30). Built (C-265 to C-270). Owed: the live series on the three levels, and the runs that design/10 asks for changed definitions and new inputs.
+- **M-229 to M-234:** delete protection and the guards on what a model cannot see (design/69, 2026-12-30). Built (C-265 to C-270). The live series on the levels is in M-229. Owed: the runs that design/10 asks for changed definitions and new inputs.
+- **M-236 and M-237:** what a large job meets (design/70, 2026-12-30). A search by metadata reads eight files at once and ends after 45 s (C-272). A deletion's move is sent once when no answer comes (C-273); open: after a 5xx it is still sent again, and `move_file` sends an unanswered move again. M-238, a leave that reached another conversation, is fixed (C-274).
 - **M-220, M-221 and M-227:** what a metadata search matches (design/68, 2026-12-27). Built (C-256, C-257, C-263). Owed: the smoke pair and the scenarios of `query_by_metadata` at K=3.
 - **M-206 to M-211:** where weak models stop (design/66, 2026-12-27). Built: M-206, M-208 to M-211 (C-242 to C-246). Tried and left: M-207 (C-247). Owed: K=8 on the scenarios of both listings for the new default; the smoke pair at K=3 for the changed results and hints. Open: a page beyond the first hundred, which Gemma 4 E4B does not ask for; Bielik, which was not served.
 - **M-200 to M-203:** `copy_file` and `free_storage_at_site` on the default list by the operator's decision, their K=8 runs with the whole list owed (design/10, design/64); an input for what the user said, tried and left (design/61) (C-236 to C-239).
@@ -2662,7 +2690,7 @@ Study C's findings from its own runs with the readiness tools frozen at `4791e83
 
 ## Sources index
 
-- **Findings logs:** `research/empirical-mcp-server-findings.md` (M-1 to M-162, M-170 to M-185, M-190 to M-235, and its "Aim" section); `research/empirical-onedata-25.0-findings.md` (entries 1 to 33).
+- **Findings logs:** `research/empirical-mcp-server-findings.md` (M-1 to M-162, M-170 to M-185, M-190 to M-238, and its "Aim" section); `research/empirical-onedata-25.0-findings.md` (entries 1 to 34).
 - **PPAM records:** `research/k8-headline-2026-05-03.md`; `research/k8-model-failures-detail-2026-05-03.md`; `benchmark/tool_allowlist.py` at `08e201b` and on `master`.
 - **Design records:** design/07 (readiness tools), 08 (validation panel), 09 (freeze record), 10 (tool maturity), 11 to 15 (promotion records of `remove_qos_requirement`, `schedule_file_replication`, `get_file_attributes`, `list_children`, `create_directory`), 16 (stable-tool smoke scenarios and runs), 17 and 18 (promotion records of the readiness tools), 19 (the Gemma backfill), 20 (the new models' backfills, the HPC four among them), 21 (PPAM's scenarios on the validation federation, with its hand classifications `design/21-ppam-scenarios-on-valfed/*.json`), 22 and 24 to 28 (the accommodation batches 2 to 8), 29 to 45 (batches 9 to 17, 42 to 45 being 14 to 17), 46 (the triage of 2026-12-25 and the readers after it), 47 (batch 18), 23 (the evaluation design and phase B's rounds, with its hand classifications `design/23-evaluation-design/*.json`).
 - **Code and docs on `master`:** `onedata_mcp/tool_maturity.py`, `onedata_mcp/token_policy.py`, `onedata_mcp/modules/files.py`, `onedata_mcp/api/spaces.py`, `README.md`, `IMPLEMENTATION_NOTES.md`.

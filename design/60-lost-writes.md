@@ -21,7 +21,7 @@ After such an answer the tool waits 2 s and looks, once, with reads only, whethe
 | What it finds | The answer |
 |---|---|
 | **it was made** | the normal answer, with a `note`: "The provider did not answer, so the server looked: the file is there, with exactly this content. Do not create it again." |
-| **it was not made** | a rule or a replication: an error, "No QoS requirement was added: the provider did not answer, and when the server looked, the file had no such requirement. Make the same call once more. If it fails again, stop and tell the user that the provider does not answer." Any other write: **the server makes it once more** (below) |
+| **it was not made** | a rule or a replication: an error, "No QoS requirement was added: the provider did not answer, and when the server looked, the file had no such requirement. Make the same call once more. If it fails again, stop and tell the user that the provider does not answer." Any other write: **the server makes it once more** (below; not a deletion's move that got no answer, design/70) |
 | **it can't tell** | an error with the call that finds out: "It is not known whether the QoS requirement was added: the provider did not answer, and the server could not look. Do not add it again yet. Call get_file_qos_summary(file_id_or_path="…"): if it lists geo=EU for 2 copies, the requirement was added; if not, make this call once more. If that fails too, tell the user that the requirement may have been added." Where that tool is not offered: "Do not add it again: a second call could add a second one. Tell the user that it may have been added." |
 
 After a 5xx the reason reads "the provider failed (status 503)". Onedata's own message stays at the end, in brackets.

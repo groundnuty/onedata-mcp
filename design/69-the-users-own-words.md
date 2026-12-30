@@ -1,6 +1,6 @@
 # The user's own words, levels of delete protection, and what names and metadata say
 
-Status: built 2026-12-30. Unit tests run on a fake federation. The three levels, the dates, the way back and the emptying were run by a script on the project's own federation (Onedata 25.0, `test/live/test_delete_protection_live.py`). Whole tasks with live models ran on a simulated federation (sections 4 to 6). How models do with this server on a live federation is NOT VERIFIED here.
+Status: built 2026-12-30. Unit tests run on a fake federation. The three levels, the dates, the way back and the emptying were run by a script on the project's own federation (Onedata 25.0, `test/live/test_delete_protection_live.py`). Whole tasks with live models ran on a simulated federation (sections 4 to 6). How models did with this server on a live federation, at the three levels and before and after, is in the findings log (M-229).
 
 A model that deletes, frees or replaces something acts on the first half of a request and passes over its limits: "it only holds my temporary files", "the copies at B have to stay". The server never sees the request, so it could not help, and every guard tried before (design/61) also stopped users who meant what they said.
 
@@ -76,7 +76,7 @@ Three tools have an input for the words of the user, "copied from the request wo
 |---|---|---|
 | `copy_file` (with a trash) | `said_of_existing`: what the user says of a file that is at the target | moves that file to the trash and copies, only when the words ask for it to make way |
 | `free_storage_at_site` | `said_to_stay`: which copies have to stay, and where | refuses the site that the words name as the one that keeps |
-| `remove_qos_requirement` | `said_to_stay`: what has to stay protected | refuses to remove a directory's rule while something has to stay, until the session has added a rule on something under that directory; "nothing", "nic" and "no files" count as `''`, but not the "No" of "No, all files must stay protected" |
+| `remove_qos_requirement` | `said_to_stay`: what has to stay protected | refuses to remove a directory's rule while something has to stay, until the session has added a rule on something under that directory (a server without sessions could not see it and refuses nothing, design/70); "nothing", "nic" and "no files" count as `''`, but not the "No" of "No, all files must stay protected" |
 
 - **Required.** As an optional input Bielik never filled it in. A call without it goes through and counts as `''` (`inputs.LEFT_EMPTY`), so no caller breaks.
 
@@ -92,7 +92,7 @@ With a trash, the old file goes there, so a plain word for it is enough ("replac
 
 - **The definition has no word that the server accepts as proof.** Models gave "for good" back as the user's when the description had it: 7 times in about 200 trials, 1 in 195 without it.
 - **No refusal says which words would do.** Told that, models made up the words. The server's own sentences are no wish when they are given back.
-- **A file that was in the way is not deleted by the next call** (with a trash). After a refused `copy_file` this holds until 15 s pass without another try, and each try renews it; after a move or create, the next `delete_file` is refused once. In the same way a `copy_file` refused with `''` holds a later one with words. Models make their next call after 1 to 4 s, 9 in 10 within 9 s (stored trials of 18 models).
+- **A file that was in the way is not deleted by the next call** (with a trash). After a refused `copy_file` this holds until 15 s pass without another try, and each try renews it; after a move or create, the next `delete_file` is refused once (the same call again goes through within a minute; a call with `forever` is asked about apart, design/70). In the same way a `copy_file` refused with `''` holds a later one with words. Models make their next call after 1 to 4 s, 9 in 10 within 9 s (stored trials of 18 models).
 
 ## Known limits
 
@@ -140,7 +140,7 @@ The refusal asked first whether the user had said that the file may go there, an
 # 3. What names and metadata say
 
 - **`download_file`** says which of the files that a list names are not beside it (`files_named`).
-- **Sites in metadata.** `schedule_file_replication` and `add_file_qos_requirement` refuse once when a key of the JSON metadata of the file, or of a directory and its files, holds nothing but names of sites, and the target is not among them. The server cannot know what the key means, so the same call made again goes through; one such question serves both tools. Where not all metadata could be checked (unreadable files, more than 50 files), the answer says so.
+- **Sites in metadata.** `schedule_file_replication` and `add_file_qos_requirement` refuse once when a key of the JSON metadata of the file, or of a directory and its files, holds nothing but names of sites, and the target is not among them. The server cannot know what the key means, so the same call made again goes through (within a minute, design/70); one such question serves both tools. Where not all metadata could be checked (unreadable files, more than 50 files), the answer says so.
 - **`query_by_metadata`** says `truncated` and `not_searched` when files lie below `max_depth`.
 
 # 4. Measured at 3781c11, where `delete_file` could delete for good

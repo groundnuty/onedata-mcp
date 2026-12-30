@@ -12,10 +12,12 @@ from collections.abc import Collection
 from typing import Any
 
 from onedata_mcp.api import files, transfers
-from onedata_mcp.session_memory import SessionMemory
+from onedata_mcp.limits import SITE_CHECK_ENV, limit_of
+from onedata_mcp.session_memory import Permit, SessionMemory
 
-_ASKED = "told of the sites that metadata name"  # the session memory's kind
-MOST_FILES = 50  # of a directory
+_ASKED = Permit("told of the sites that metadata name")  # the session memory's kind
+MOST_FILES = 50  # of a directory; SITE_CHECK_ENV sets it
+LIST_PAGE = 200  # of one request: a longer listing may not be answered in time
 AT_ONCE = 8
 
 
@@ -31,26 +33,40 @@ async def _named(file_id: str, sites: dict[str, str]) -> dict[str, tuple[Any, se
     return found
 
 
-async def _files_at(file_id: str) -> tuple[list[tuple[str, str]], bool]:
-    """(name, id) of the file; of a directory, of itself and of its files with metadata. And
-    whether that is all of them."""
+async def _files_at(file_id: str) -> tuple[list[tuple[str, str]], bool, int]:
+    """(name, id) of the file; of a directory, of itself and of its files with metadata. Whether
+    that is all of them, and how many entries of the directory were looked at."""
     entry = await files.get_file_attributes(
         file_id, attributes=("type", "name", "hasCustomMetadata")
     )
     if entry.get("type") != "DIR":
-        return [(str(entry.get("name")), file_id)], True
+        return [(str(entry.get("name")), file_id)], True, 1
     itself = [(str(entry.get("name")), file_id)] if entry.get("hasCustomMetadata") else []
-    page = await files.list_files_recursively(
-        file_id,
-        attributes=("fileId", "path", "type", "hasCustomMetadata"),
-        limit=MOST_FILES,
-        parent_id=file_id,
-    )
-    return itself + [
+    most = limit_of(SITE_CHECK_ENV, MOST_FILES)
+    listed: list[dict[str, Any]] = []
+    token: str | None = None
+    while len(listed) < most:
+        try:
+            page = await files.list_files_recursively(
+                file_id,
+                attributes=("fileId", "path", "type", "hasCustomMetadata"),
+                limit=min(LIST_PAGE, most - len(listed)),
+                token=token,
+                parent_id=file_id,
+            )
+        except Exception:
+            if not listed:
+                raise
+            break  # what was listed is looked at, and said to be a part
+        listed += page.get("files") or []
+        if not (token := page.get("nextPageToken")):
+            break
+    named = [
         (str(f["path"]), f["fileId"])
-        for f in page.get("files") or []
+        for f in listed
         if f.get("type") == "REG" and f.get("hasCustomMetadata") is not False
-    ], not page.get("nextPageToken")
+    ]
+    return itself + named, not token, len(listed)
 
 
 async def refuse_once(
@@ -81,7 +97,7 @@ async def refuse_once(
             async with gate:
                 return name, await _named(fid, sites)
 
-        found, whole = await _files_at(file_id)
+        found, whole, looked = await _files_at(file_id)
         answers = await asyncio.gather(*(read(n, f) for n, f in found), return_exceptions=True)
     except Exception:  # noqa: BLE001 - a check that cannot be made refuses nothing
         return "The metadata of the files could not be checked for names of sites."
@@ -96,11 +112,11 @@ async def refuse_once(
     if not against:
         unread = len(answers) - len(read_now)
         missed = [f"{unread} could not be read"] if unread else []
-        missed += [] if whole else [f"only the first {MOST_FILES} files were looked at"]
+        missed += [] if whole else [f"only the first {looked} files were looked at"]
         if not missed:
             return None
         return f"Not all metadata were checked for names of sites: {', and '.join(missed)}."
-    memory.put(_ASKED, about, True, now)
+    memory.put(_ASKED, about, True, files._monotonic())  # from the question, not the check
     name, key, value, named = against[0]
     shown = " and ".join(n or pid for n, pid in providers if pid in set(targets) - named)
     whose = f"the metadata of {name}"

@@ -21,7 +21,7 @@ from onedata_mcp.api.names import miscopied_name
 from onedata_mcp.api.spaces import _space_ids_of_provider_listing, list_user_spaces
 from onedata_mcp.config import get_oneprovider_config
 from onedata_mcp.inputs import call_shown
-from onedata_mcp.session_memory import SessionMemory
+from onedata_mcp.session_memory import KEPT_S, Guard, Permit, SessionMemory
 from onedata_mcp.small_model_gates import COMPLETE_OWN_FILE, gate_on
 from onedata_mcp.utils import (
     OnedataApiError,
@@ -1739,7 +1739,7 @@ OWN_FILE_MAX_BYTES = 1_000_000  # read back and compared; the longest second wri
 COMPLETE_TIMEOUT_S = 30.0
 _MADE, _READ, _READ_BUT_NEWLINE = "made", "read", "read, but its last newline"  # memory's kinds
 _WRITTEN = "written"  # by a made file's id, the hash of the content written
-_AIMED = "aimed at"  # a path, or the id of what is there, that a call was to make, copy or move to
+_AIMED = Guard("aimed at")  # a path, or the id there, that a call was to make, copy or move to
 _being_completed: set[str] = set()  # ids of the files that a call is adding to now
 
 
@@ -1849,7 +1849,8 @@ async def complete_own_file(
     content. So the file is read again afterwards, and only the whole content is a success."""
     if memory is None or len(data) > OWN_FILE_MAX_BYTES or not gate_on(COMPLETE_OWN_FILE):
         return None
-    file_id = memory.get(_MADE, path.strip("/"), _monotonic())
+    # a write made from memory: of a file made no longer ago than the default keeps, whatever is set
+    file_id = memory.get(_MADE, path.strip("/"), _monotonic(), within=KEPT_S)
     if file_id is None or file_id in _being_completed:
         return None
     _being_completed.add(file_id)
@@ -2664,7 +2665,7 @@ async def _refuse_to_replace(src_path: str, dst_path: str, memory: SessionMemory
 
 
 async def _move_after_lost_answer(
-    error: OnedataApiError, src_path: str, dst_path: str, send: lost_writes.Step
+    error: OnedataApiError, src_path: str, dst_path: str, send: lost_writes.Step | None
 ) -> str | None:
     """The moved entity's id, when something is at `dst_path` and nothing at `src_path` any more;
     None when it was moved now, and its id is still to be read; else the error that says what was
@@ -2724,6 +2725,9 @@ async def move_file(
     *,
     look: bool = False,
     memory: SessionMemory | None = None,
+    resend: bool = True,
+    answer_id: bool = True,
+    on_send: Callable[[], None] | None = None,
 ) -> str:
     """Atomically move/rename a file or directory within a single space.
 
@@ -2747,6 +2751,12 @@ async def move_file(
               after a lost answer, look whether it was moved, and after Onedata's "not found",
               what is missing (the MCP tool's). Without it a file at dst_path is replaced.
         memory: the session's, for who made the file that is in the way.
+        resend: with `look`, a move whose answer is lost and that is not seen made is sent once
+            more. False: not where no answer came, since the provider may still be at work on the
+            first. A 5xx is an answer, and after one the move is sent again all the same.
+        answer_id: False where the caller has no use for the id, which is then not looked up, and
+            the answer is "".
+        on_send: called before the move is sent, so the caller knows whether a failure came before.
 
     Returns: fileId of the moved entity at the destination.
 
@@ -2795,6 +2805,8 @@ async def move_file(
             ) as client:
                 return await client.put(cdmi_url, headers=headers, json=body)
 
+        if on_send:
+            on_send()
         try:
             response = await read_twice_if_unanswered("PUT", cdmi_path, put)
         except Exception as exc:
@@ -2818,11 +2830,14 @@ async def move_file(
             raise
         if not lost_writes.answer_lost(e):
             raise (await _move_error(e, src_path, dst_path)) from None
-        if moved := await _move_after_lost_answer(e, src_path, dst_path, send):
+        again = send if resend or e.kind is None else None  # no answer: it may still be at work
+        if moved := await _move_after_lost_answer(e, src_path, dst_path, again):
             return moved
 
     # CDMI move returns no fileId; fetch it via the standard lookup. The move was accepted
     # (2xx), so a failed lookup gets its own message (`_moved_but`), never the lookup's hint.
+    if not answer_id:
+        return ""
     try:
         return await get_file_id(dst_path)
     except FileNotFoundError as e:
@@ -3006,7 +3021,15 @@ async def _entry_at(path: str) -> dict[str, Any] | None:
     return await get_file_attributes(file_id, attributes=_ENTRY_READS)
 
 
-IN_THE_WAY = "was in the way of a call, and the session did not make it"  # the memory's kind
+IN_THE_WAY = Guard("was in the way of a call, and the session did not make it")  # memory's kind
+# A refusal holds until so long has passed without another try. Models make their next call after 1
+# to 4 s, 9 in 10 of them within 9 s (stored trials of 18 models); a user who is asked needs longer.
+HOLD_S = 15.0
+
+
+# delete_file said once that such a file was in the way: the same call again then goes through, for
+# as long as a permit lasts
+DELETE_ASKED = Permit("delete_file was refused for a file in the way")
 
 
 def _in_the_way(memory: SessionMemory | None, file_id: Any, call: str) -> None:
@@ -3014,8 +3037,14 @@ def _in_the_way(memory: SessionMemory | None, file_id: Any, call: str) -> None:
     does not take the file away at once (design/69). The first such call is the one remembered."""
     if memory is not None and isinstance(file_id, str):
         now = _monotonic()
-        first = memory.get(IN_THE_WAY, file_id, now)
+        keys = [(file_id, False), (file_id, True)]  # without `forever` and with it
+        asked = [k for k in keys if memory.get(DELETE_ASKED, k, now)]  # then this is a new matter
+        first = None if asked else memory.get(IN_THE_WAY, file_id, now)
+        if first and first[0] == "copy" and call != "copy" and now - first[1] >= HOLD_S:
+            first = None  # the copy's hold is over: this is another call's matter
         memory.put(IN_THE_WAY, file_id, (first[0] if first else call, now), now)
+        for key in asked:
+            memory.put(DELETE_ASKED, key, None, now)
 
 
 def _of_another(memory: SessionMemory | None, path: str, there: dict[str, Any]) -> bool:

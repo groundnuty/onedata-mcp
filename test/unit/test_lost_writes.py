@@ -912,7 +912,7 @@ async def test_a_write_of_the_trash_that_was_made_is_not_made_twice(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("before", [0, 1, 3], ids=["the folder", "its name", "the move"])
+@pytest.mark.parametrize("before", [0, 1], ids=["the folder", "its name"])
 async def test_a_write_of_the_trash_that_was_not_made_is_made_once_more(
     trashed: Fed, trash_app: FastMCP, before: int
 ) -> None:
@@ -920,6 +920,19 @@ async def test_a_write_of_the_trash_that_was_not_made_is_made_once_more(
     is_error, text = await _delete(trash_app)
     assert not is_error, text
     assert _in_the_trash(trashed) and len(trashed.sent) == 5 and not _removed_for_good(trashed)
+
+
+@pytest.mark.asyncio
+async def test_the_move_of_a_deletion_is_not_sent_a_second_time(
+    trashed: Fed, trash_app: FastMCP
+) -> None:
+    """Without an answer the provider may still be at work on it, as on a large directory
+    (design/70): one deletion, one move."""
+    trashed.faults = [(MADE, None)] * 3 + [(NOT, LOST["timeout"]())]
+    is_error, text = await _delete(trash_app)
+    assert is_error and text.startswith("It is not known whether"), text
+    assert len(trashed.sent) == 4 and not _removed_for_good(trashed)
+    assert trashed.find(FILE) is not None
 
 
 @pytest.mark.asyncio

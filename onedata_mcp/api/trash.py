@@ -33,7 +33,7 @@ from typing import Any
 
 from onedata_mcp import tool_call
 from onedata_mcp.api import files, lost_writes
-from onedata_mcp.session_memory import SessionMemory
+from onedata_mcp.session_memory import Guard, SessionMemory
 from onedata_mcp.utils import OnedataApiError, OnedataError
 
 logger = logging.getLogger(__name__)
@@ -54,10 +54,8 @@ PAGE, MOST_LISTED = 200, 1000  # what is read to say what a directory holds
 LISTING_S, LISTING_OFF_S = 10.0, 5.0  # and for how long; with no trash the deletion waits less
 MOST_NAMED = 8  # kinds of files that an answer names
 METADATA_SHOWN = 200  # characters
-# A refusal holds until so long has passed without another try. Models make their next call after 1
-# to 4 s, 9 in 10 of them within 9 s (stored trials of 18 models); a user who is asked needs longer.
-HOLD_S = 15.0
-SAID_NOTHING = "copy_file gave '' for the file at the target"  # the session memory's kind
+HOLD_S = files.HOLD_S
+SAID_NOTHING = Guard("copy_file gave '' for the file at the target")  # the memory's kind
 _READS = ("fileId", "type", "path", "size", "hasCustomMetadata", "effQosInheritancePath")
 
 
@@ -350,16 +348,19 @@ def held_from_before(memory: SessionMemory | None, kind: str, key: str) -> str |
     return kept[0]
 
 
-def _refuse_what_was_in_the_way(file_id: str, memory: SessionMemory | None) -> None:
+def _refuse_what_was_in_the_way(file_id: str, memory: SessionMemory | None, for_good: bool) -> None:
     """Refuse to delete a file that a call of the session was refused for, and that the session
-    did not make: after a copy while the calls go on, after another call once."""
+    did not make: after a copy while the calls go on, after another call once. The leave is for the
+    call that was refused: one with `forever` is asked about apart."""
     now = files._monotonic()
     refused = memory.get(files.IN_THE_WAY, file_id, now) if memory is not None else None
     if memory is None or not refused:
         return
     call = refused[0]
     if call != "copy":
-        memory.put(files.IN_THE_WAY, file_id, None, now)
+        if memory.get(files.DELETE_ASKED, (file_id, for_good), now):
+            return
+        memory.put(files.DELETE_ASKED, (file_id, for_good), True, now)
         raise ValueError(
             f"Nothing was deleted: this file was in the way of your {call}, and you did not make "
             "it. If the user did not speak of this file, the task ends here: tell the user that "
@@ -659,17 +660,42 @@ async def _move_to_the_trash(
 ) -> None:
     """`move_file` speaks of its own inputs, and cuts paths short: where its write got no answer,
     what became of the thing is looked for by its id and said as delete_file's."""
+    sent: list[bool] = []
     try:
         with tool_call.unsaid():
-            await files.move_file(path, lies_at, look=True, memory=memory)
+            # one deletion, one move: a large directory's may outlast the wait for its answer
+            await files.move_file(
+                path,
+                lies_at,
+                look=True,
+                memory=memory,
+                resend=False,
+                answer_id=False,
+                on_send=lambda: sent.append(True),
+            )
     except OnedataApiError as error:
         if not lost_writes.answer_lost(error):
             raise
+        if not sent:  # what failed was a read before the move
+            said = (
+                f"Nothing was deleted: {lost_writes.why(error)}, and nothing was sent to move "
+                f"{_whole(path)}. {tool_call.next_step()}"
+            )
+            raise OnedataApiError(
+                said, response=error.response, kind=error.kind, service=error.service
+            ) from error
         now_at = await _path_of(file_id)
         if now_at == lies_at:
             return
         why = lost_writes.why(error)
-        if now_at == path:
+        if now_at == path and error.kind is not None:
+            said = (
+                f"It is not known whether {_whole(path)} was deleted: {why}, and it may still be "
+                "at work on it. When the server looked, it was still there. Do not delete it again "
+                "now. Look again in a minute: if it is gone from there, it is in the trash, at "
+                f"{_whole(lies_at)}. Tell the user."
+            )
+        elif now_at == path:
             said = (
                 f"Nothing was deleted: {why}, and it is still at {_whole(path)}. "
                 f"{tool_call.next_step()}"
@@ -718,7 +744,7 @@ async def delete(
     if in_trash(path) and not for_good:
         raise ValueError(_lies_in_the_trash(path, settings))
     if trash:
-        _refuse_what_was_in_the_way(file_id, memory)
+        _refuse_what_was_in_the_way(file_id, memory, for_good)
     a_directory = entry.get("type") == "DIR"
     seconds = LISTING_S if trash else LISTING_OFF_S
     held = await _held_by(path, file_id, seconds) if a_directory else None

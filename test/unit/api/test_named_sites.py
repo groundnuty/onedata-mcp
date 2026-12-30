@@ -294,3 +294,23 @@ async def test_the_refusal_says_what_it_says(fed: Fed, app: FastMCP) -> None:
         "and tell the user. If the user has told you that it is allowed all the same, make the "
         "same call again, and leave the metadata as they are."
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("files_there", "asked"), [(230, True), (260, False)])
+async def test_a_long_directory_is_listed_in_pages(
+    fed: Fed, app: FastMCP, monkeypatch: pytest.MonkeyPatch, files_there: int, asked: bool
+) -> None:
+    """250 are to be looked at, 200 to a request: the file that names another site is the 230th."""
+    monkeypatch.setenv("ONEDATA_MCP_SITE_CHECK_FILES", "250")
+    for n in range(files_there):
+        named = [HERE] if n == (229 if asked else 255) else [HERE, THERE]
+        fed.file(f"/sp/d/run/{n:03}.dat", meta={"sites": named})
+    arguments = {"file_id_or_path": "/sp/d/run", "target_provider_id": THERE}
+    async with Client(app) as client:
+        if asked:
+            said = await refused(client, "schedule_file_replication", **arguments)
+            assert "the metadata of 229.dat say" in said
+        else:
+            answer = await done(client, "schedule_file_replication", **arguments)
+            assert "only the first 250 files were looked at" in str(answer)

@@ -4,6 +4,7 @@ import sys
 
 from fastmcp import FastMCP
 
+from onedata_mcp import limits, same_metadata, session_memory
 from onedata_mcp.api import trash
 from onedata_mcp.config import get_node_names
 from onedata_mcp.experimental import experimental_enabled
@@ -87,6 +88,16 @@ def _create_onedata_mcp_server() -> FastMCP:
     logger.info("Small-model gates on: %s", ", ".join(sorted(gates_on())) or "none")
     # And on what says how much is kept of what is deleted (design/69).
     logger.info("Delete protection: %s", trash.protection().level)
+    remembered = session_memory.settings()
+    logger.info(
+        "Session memory: %s, %s things of a kind",
+        os.environ.get(session_memory.MEMORY_ENV, "").strip() or "10m (default)",
+        remembered.items or session_memory.MAX_KEPT,
+    )
+    if not same_metadata.count_marked():
+        logger.info("Files marked alike are not counted")
+    if given := limits.check():
+        logger.info("Limits set: %s", ", ".join(f"{k}={v}" for k, v in given.items()))
 
     # Opt-in un-validated candidates (new tools + enriched instructions/docstrings)
     # gated behind ONEDATA_MCP_EXPERIMENTAL. Off by default → validated surface.
