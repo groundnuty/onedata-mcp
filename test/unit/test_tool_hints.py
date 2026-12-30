@@ -22,7 +22,7 @@ MOVES = {"destructiveHint": True, "idempotentHint": False, "openWorldHint": Fals
 WRITES: Mapping[str, dict[str, bool]] = {
     "create_file": ADDS_ONCE,
     "create_directory": ADDS_ONCE,
-    "copy_file": ADDS_ONCE,
+    "copy_file": REPLACES_OR_REMOVES,  # on the user's words (design/69)
     "ensure_readiness": ADDS_ONCE,
     "add_file_qos_requirement": ADDS_AGAIN,
     "schedule_file_replication": ADDS_AGAIN,
@@ -51,9 +51,13 @@ async def _published(monkeypatch: pytest.MonkeyPatch) -> dict[str, dict[str, boo
 
 
 @pytest.mark.asyncio
-async def test_every_tool_publishes_its_hints(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("level", ["off", "trash", "trash_only"])
+async def test_every_tool_publishes_its_hints(monkeypatch: pytest.MonkeyPatch, level: str) -> None:
     """A tool that is not among WRITES only reads, and says so: one without hints would be taken
     for one that writes and destroys (`list_user_spaces` was, M-162)."""
+    monkeypatch.setenv("ONEDATA_MCP_DELETE_PROTECTION", level)
+    # without a trash copy_file replaces nothing (design/69)
+    writes = {**WRITES, "copy_file": ADDS_ONCE} if level == "off" else WRITES
     published = await _published(monkeypatch)
     assert published.keys() == ALL_KNOWN | FLAG_GATED
-    assert published == {name: WRITES.get(name, READS) for name in published}
+    assert published == {name: writes.get(name, READS) for name in published}

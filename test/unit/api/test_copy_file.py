@@ -230,7 +230,7 @@ async def test_a_missing_source(provider: Provider) -> None:
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("kind", "said"),
-    [("REG", "never overwrites"), ("DIR", "the copy's full path, its name included")],
+    [("REG", "It was not overwritten"), ("DIR", "the copy's full path, its name included")],
 )
 async def test_an_existing_target_is_refused(provider: Provider, kind: str, said: str) -> None:
     provider.source()
@@ -252,7 +252,7 @@ async def test_an_existing_file_asks_to_tell_the_user(provider: Provider) -> Non
     provider.attrs(DST_ID, type="REG", size=3)
     with pytest.raises(FileExistsError) as refused:
         await files.copy_file(SRC, DST)
-    assert str(refused.value).endswith(f"This tool never overwrites. {TOLD}")
+    assert str(refused.value).endswith(f"It was not overwritten. {TOLD}")
 
 
 @pytest.mark.asyncio
@@ -371,20 +371,21 @@ async def test_a_copy_made_but_not_checked_says_so(provider: Provider) -> None:
 
 
 @pytest.mark.asyncio
-async def test_the_surface() -> None:
+async def test_the_surface(monkeypatch: pytest.MonkeyPatch) -> None:
     """On the default list, stable and ours; its text names no other tool, protocol or
-    document."""
+    document. As a server with a trash publishes it; without one it is as published."""
+    monkeypatch.setenv("ONEDATA_MCP_DELETE_PROTECTION", "trash_only")
     plain = FastMCP(name="plain")
     files_module.register_module(plain)
     async with Client(plain) as client:
         tool = next(t for t in await client.list_tools() if t.name == "copy_file")
     assert "copy_file" not in FLAG_GATED
     assert (maturity_of("copy_file"), origin_of("copy_file")) == ("stable", "ours")
-    assert tool.annotations.destructiveHint is False  # nothing is overwritten (M-162)
+    assert tool.annotations.destructiveHint is True  # on the user's words it replaces (design/69)
     text = f"{tool.description} " + " ".join(
         p["description"] for p in tool.inputSchema["properties"].values()
     )
     others = (ALL_KNOWN | FLAG_GATED) - {"copy_file"}
     assert [name for name in others if re.search(rf"\b{name}\b", text)] == []
     assert not re.search(r"\.md\b|design/|research/|https?://|\bM-\d|CDMI|PUT ", text)
-    assert set(tool.inputSchema["required"]) == {"src_path", "dst_path"}
+    assert set(tool.inputSchema["required"]) == {"src_path", "dst_path", "said_of_existing"}

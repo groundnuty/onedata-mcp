@@ -73,6 +73,8 @@ A model that deletes may delete what you did not mean. Whoever runs the server c
 | `trash` | moves to `/<space>/.mcp-trash`, from where one `move_file` call puts it back; with `forever` it removes for good |
 | `trash_only` | moves to the trash; no call removes anything for good on request |
 
+With a trash, `copy_file` can also replace a file at its target when the user's words ask for that: the old file goes to the trash.
+
 `ONEDATA_MCP_TRASH_KEEP` says how long the trash keeps something: `<n>h` or `<n>d` from `1h` on, or `never`; `30d` by default. The server has no daemon: after a later deletion in the same space it removes what is past its date, and only folders that it made itself and that hold nothing but what was deleted, unchanged since. With `never` it removes nothing. What lies in the trash takes up its storage until then, or until the user removes it in Onedata.
 
 Both settings are read as the server starts, and an unknown value stops it. **The protection is a setting of this server, not of the space:** another server on the same space, or one at `off`, removes whatever its token allows ([`design/69-the-users-own-words.md`](design/69-the-users-own-words.md)).

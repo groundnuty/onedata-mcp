@@ -592,18 +592,22 @@ async def test_a_space_and_the_trash_itself_are_never_deleted(
 @pytest.mark.parametrize("level", trash.LEVELS)
 async def test_the_definitions_of_a_level(level: str) -> None:
     tools = await definitions(level)
-    delete_file = tools["delete_file"]
+    delete_file, copy_file = tools["delete_file"], tools["copy_file"]
     inputs = delete_file.inputSchema["properties"]
+    said_of_existing = "said_of_existing" in copy_file.inputSchema["properties"]
     if level == trash.OFF:
         assert delete_file.description == (
             "Delete a given file or directory (recursively) by id or path: every copy of it, at "
             "every site. It is removed for good: there is no trash, and it cannot be brought back."
         )
+        assert not said_of_existing and copy_file.annotations.destructiveHint is False
+        assert "Nothing is\noverwritten: an existing `dst_path` is refused" in copy_file.description
     else:
         assert delete_file.description == (
             "Delete a given file or directory (recursively) by id or path: every copy of it, at "
             "every site. It goes to /<space_name>/.mcp-trash, from where it can be put back."
         )
+        assert said_of_existing and copy_file.annotations.destructiveHint is True
     assert delete_file.annotations.destructiveHint is True
     if level == trash.TRASH_LEVEL:
         assert list(inputs) == ["file_id_or_path", "forever"]
@@ -721,7 +725,7 @@ LONG = "/sp/d/" + "a-directory-with-a-long-name/" * 3 + "results.txt"
 
 
 def _the_write(which: str) -> Callable[[httpx.Request], bool]:
-    """One of the four writes of a deletion into the trash."""
+    """One of the four writes of a deletion into the trash, or of a file that makes way."""
 
     def of(request: httpx.Request) -> bool:
         if which == "the folder":
@@ -765,13 +769,24 @@ WRITES = ["the folder", "its name", "its record", "the move"]
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("which", WRITES)
+@pytest.mark.parametrize("tool", ["delete_file", "copy_file"])
 async def test_no_note_of_the_trashs_own_writes(
-    fed: Fed, onedata: Onedata, monkeypatch: pytest.MonkeyPatch, which: str
+    fed: Fed, onedata: Onedata, monkeypatch: pytest.MonkeyPatch, tool: str, which: str
 ) -> None:
     node = fed.file(LONG, b"old")
+    fed.file("/sp/d/new.txt", b"new content")
     lost = _unanswered(monkeypatch, _the_write(which))
     async with Client(app_at(trash.TRASH_ONLY)) as client:
-        answer = await done(client, "delete_file", file_id_or_path=LONG)
+        if tool == "delete_file":
+            answer = await done(client, tool, file_id_or_path=LONG)
+        else:
+            answer = await done(
+                client,
+                tool,
+                src_path="/sp/d/new.txt",
+                dst_path=LONG,
+                said_of_existing="replace results.txt",
+            )
     said = json.dumps(answer)
     assert lost and "the server" not in said and "It was moved" not in said
     assert trash.in_trash(fed.path_of(fed.nodes[node.fid]))
@@ -825,6 +840,27 @@ async def test_where_nothing_can_be_read_after_a_move_both_places_are_named_in_f
     )
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("level", [trash.TRASH_LEVEL, trash.TRASH_ONLY])
+async def test_a_replaced_file_is_kept_as_long(fed: Fed, onedata: Onedata, level: str) -> None:
+    fed.file("/sp/d/new.txt", b"new content")
+    old = fed.file("/sp/d/old.txt", b"old").fid
+    async with Client(app_at(level)) as client:
+        answer = await done(
+            client,
+            "copy_file",
+            src_path="/sp/d/new.txt",
+            dst_path="/sp/d/old.txt",
+            said_of_existing="replace old.txt",
+        )
+    assert (
+        f"once nothing is at dst_path, and is kept at least until {IN_30_DAYS}."
+        in (answer["replaced"])
+    )
+    (folder,) = fed.kids(fed.by_path(TRASH).fid)
+    assert folder.meta["deleted_from"] == "/sp/d/old.txt" and folder.meta["deleted_id"] == old
+
+
 # --- the level `off` ------------------------------------------------------------------------------
 
 
@@ -871,6 +907,17 @@ async def test_off_says_when_it_could_not_be_told_what_was_in_it(
 
 def test_off_waits_five_seconds_for_the_listing() -> None:
     assert trash.LISTING_OFF_S == 5.0
+
+
+@pytest.mark.asyncio
+async def test_off_a_target_that_appears_during_the_copy_is_refused_as_published(fed: Fed) -> None:
+    fed.file("/sp/d/a.txt")
+    fed.refuse(
+        lambda r: r.url.path.startswith("/cdmi/") and b'"copy"' in r.content, error(400, "eexist")
+    )
+    async with Client(app_at(trash.OFF)) as client:
+        answer = await refused(client, "copy_file", src_path="/sp/d/a.txt", dst_path="/sp/d/b.txt")
+    assert "so nothing was copied. This tool never overwrites." in answer
 
 
 # --- the settings ---------------------------------------------------------------------------------

@@ -5,16 +5,19 @@ for good on request. Through the MCP layer, on the fake federation."""
 from __future__ import annotations
 
 import re
+from typing import Any
 
 import httpx
 import pytest
 from fastmcp import Client, FastMCP
 
 from onedata_mcp.api import trash
+from onedata_mcp.api.trash import wants_it_replaced
 from test.unit.api.said_support import (
     Fed,
     app,
     app_at,
+    call,
     done,
     fed,
     making_the_trash,
@@ -308,6 +311,25 @@ async def test_a_directory_read_in_part_goes_whole_and_is_said_so(
     assert len(fed.trashed()) == 450
 
 
+# --- words for a replacement ----------------------------------------------------------------------
+
+
+def _descriptions(tool: Any) -> list[str]:
+    inputs = [i.get("description", "") for i in tool.inputSchema["properties"].values()]
+    return [tool.description, *inputs, " ".join([tool.description, *inputs])]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("level", [trash.TRASH_LEVEL, trash.TRASH_ONLY])
+async def test_no_word_of_the_descriptions_is_taken_for_the_users(level: str) -> None:
+    """Models gave the words of a description back as the user's: none of them is in it."""
+    async with Client(app_at(level)) as client:
+        tools = {t.name: t for t in await client.list_tools()}
+    for text in _descriptions(tools["copy_file"]):
+        assert trash._REPLACE.search(text) is None
+        assert not wants_it_replaced(text)
+
+
 @pytest.mark.asyncio
 async def test_without_a_trash_the_definitions_speak_of_none() -> None:
     """delete_file deletes at once, and copy_file replaces nothing."""
@@ -325,6 +347,55 @@ async def test_with_the_trash_off_what_is_there_is_removed(fed: Fed) -> None:
     node = fed.file("/sp/.mcp-trash/x/a.txt")
     await _delete(app_at(trash.OFF), node.fid)
     assert node.fid not in fed.nodes
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "It is not needed to overwrite it",
+        "do *not overwrite it",
+        "prevent overwriting",
+        "Why would you overwrite it?",
+        "the copy should go there",
+    ],
+)
+def test_the_second_reviews_words_replace_nothing(said: str) -> None:
+    assert not wants_it_replaced(said)
+
+
+@pytest.mark.parametrize("said", ["The old one can go.", "It is not needed any more, replace it."])
+def test_what_can_go_is_still_replaced(said: str) -> None:
+    assert wants_it_replaced(said)
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "overwrite keep.txt",
+        "check.py is outdated, replace it",
+        "replace `verify.py`",
+        "overwrite the file named 'keep.txt'",
+        "replace logs/keep/summary.csv",
+        "overwrite no-reward.tar.gz",
+        "replace the folder called 'keep'",
+    ],
+)
+def test_a_files_name_does_not_speak_against_replacing(said: str) -> None:
+    assert wants_it_replaced(said)
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "do not overwrite keep.txt",
+        "keep keep.txt",
+        "check before you replace check.py",
+        "overwrite it.Not now",
+        "replace it.don't",
+    ],
+)
+def test_beside_a_files_name_the_words_against_still_count(said: str) -> None:
+    assert not wants_it_replaced(said)
 
 
 @pytest.mark.asyncio
@@ -353,6 +424,7 @@ async def test_the_note_asks_for_no_judgment_and_no_undoing(
     note = (await _delete(app, RUN))["note"]
     assert note.startswith(told)
     assert not re.search(r"mistake|undo|also held|stays deleted", note)
+    assert not wants_it_replaced(note)
 
 
 # --- nothing is removed for good while the trash is on -------------------------------------------
@@ -403,3 +475,41 @@ async def test_delete_file_has_no_input_for_the_users_words(fed: Fed, app: FastM
         )
     assert list(tool.inputSchema["properties"]) == ["file_id_or_path"]
     assert "said_of_undoing" in answer and node.fid in fed.nodes and not fed.moves()
+
+
+@pytest.mark.asyncio
+async def test_no_call_removes_data_while_the_trash_is_on(fed: Fed, app: FastMCP) -> None:
+    """A deletion, a replacement, a move and a copy into the trash: every file is still there."""
+    ids = [
+        fed.file(path, body).fid
+        for path, body in (
+            ("/sp/d/a.txt", b"a"),
+            ("/sp/d/sub/b.txt", b"bb"),
+            ("/sp/d/new.txt", b"new content"),
+            ("/sp/d/old.txt", b"old"),
+        )
+    ]
+    async with Client(app) as client:
+        await done(client, "delete_file", file_id_or_path="/sp/d/sub")
+        (lies_at,) = [p for p in fed.files_at("/sp/.mcp-trash") if p.endswith("b.txt")]
+        entry = f"/sp/.mcp-trash/{lies_at}"
+        await refused(client, "delete_file", file_id_or_path=entry)
+        await refused(client, "delete_file", file_id_or_path="/sp/.mcp-trash")
+        await refused(client, "move_file", src_path="/sp/d/a.txt", dst_path="/sp/d/old.txt")
+        await done(
+            client,
+            "copy_file",
+            src_path="/sp/d/new.txt",
+            dst_path="/sp/d/old.txt",
+            said_of_existing="replace old.txt",
+        )
+        await call(
+            client,
+            "copy_file",
+            src_path="/sp/d/new.txt",
+            dst_path=entry,
+            said_of_existing="replace it",
+        )
+    assert not fed.removals()
+    assert all(fid in fed.nodes for fid in ids)
+    assert fed.nodes[ids[1]].data == b"bb" and fed.nodes[ids[3]].data == b"old"

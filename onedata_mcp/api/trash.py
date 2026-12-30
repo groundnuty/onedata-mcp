@@ -54,6 +54,10 @@ PAGE, MOST_LISTED = 200, 1000  # what is read to say what a directory holds
 LISTING_S, LISTING_OFF_S = 10.0, 5.0  # and for how long; with no trash the deletion waits less
 MOST_NAMED = 8  # kinds of files that an answer names
 METADATA_SHOWN = 200  # characters
+# A refusal holds until so long has passed without another try. Models make their next call after 1
+# to 4 s, 9 in 10 of them within 9 s (stored trials of 18 models); a user who is asked needs longer.
+HOLD_S = 15.0
+SAID_NOTHING = "copy_file gave '' for the file at the target"  # the session memory's kind
 _READS = ("fileId", "type", "path", "size", "hasCustomMetadata", "effQosInheritancePath")
 
 
@@ -184,8 +188,193 @@ async def _what_goes_with_it(entry: dict[str, Any]) -> str:
     return f"It had {' and '.join(said)}. " if said else ""
 
 
+# --- what the user's words ask for ----------------------------------------------------------------
+# Of a file that is at the target of a copy. The server does not see the request: the model copies
+# the words. Whatever these rules do not understand counts as not asked for. A replacement can be
+# undone, so a plain word for it is enough.
+_EMPHASIS = re.compile(r"(?<![\w/])(\*{1,3}|_{1,3}|~~)(?=[^\s*_~])(.+?)(?<=[^\s*_~])\1(?![\w/])")
+_OPENING, _CLOSING = "\"'“„«`", "\"'”“»`"
+# A quote inside a word ("don't", "the users'") opens and closes none.
+_QUOTED = r"(?<!\w)['\"“„«][^'\"“”„«»]*['\"”“»](?!\w)"
+_NOUN = r"\b(?:folder|director(?:y|ies)|file|katalog|plik)\w*"
+# Paths and the names of files say nothing of what is wanted ("no/never" is neither).
+_ABSOLUTE = r"(?<![\w.])(?:~|\.\.?)?/(?:[^\s,;!?'\"”]*[^\s,;:.!?'\"”])?"
+_PATHS = (
+    r"`[^`]*`"
+    rf"|{_ABSOLUTE}"
+    r"|(?<![\w/])[\w.~*-]+(?:/[\w.~*-]+){2,}/?|(?<![\w/])[\w.~*-]+/(?![\w/])"
+    r"|(?<![\w/])[\w.*-]*[_*][\w.*/-]*|\b[\w-]+\.[A-Za-z]\w{0,7}\b"
+)
+_NAMES_REPLACE = re.compile(
+    rf"{_PATHS}|{_NOUN} (?:named |called )?{_QUOTED}|{_QUOTED} {_NOUN}", re.I
+)
+# What speaks against is looked for in all of the words, quoted ones too: only an absolute path, a
+# file's name and an underscore at the edge of a word are taken out first.
+_NOT_WORDS = re.compile(rf"{_ABSOLUTE}|\b\w*[-_][\w-]*\.[A-Za-z]\w{{0,7}}\b|(?<!\w)_+|_+(?!\w)")
+# For a replacement a file's name says nothing against: "overwrite keep.txt" asks for it. A name has
+# an ending in one case ("it.Not" is none), or stands quoted beside "file" or "folder".
+_FILES_NAMED = re.compile(
+    r"(?<![\w.-])(?:[\w.~-]+/)*[\w-]+(?:\.[\w-]+)*\.(?:[a-z0-9]{1,8}|[A-Z0-9]{1,8})\b(?!['’])"
+    rf"|(?i:{_NOUN} (?:named |called )?)['\"“„«`][^\s'\"“”„«»`]+['\"”“»`]"
+    r"|['\"“„«`][^\s'\"“”„«»`]+['\"”“»`](?i: (?:folder|director|file|katalog|plik))"
+)
+_NO_COPY = re.compile(
+    r"\bno (?:other |more )?cop(?:y|ies)(?: of (?:it|them|this|these|that|those))?"
+    r" (?:may|must|should|shall|is to|are to|can)(?: be)? (?:left|remain|stay|kept)\b"
+    r"|\bżadn\w+ (?:jego |ich )?kopi\w*(?: tego)? nie (?:może|powinna|ma) (?:zostać|pozostać)\b",
+    re.I,
+)
+# "Delete it, so no copy remains": what the deletion is for. Without the "so", or without being told
+# to delete earlier in the sentence, "no copy is left" may mean that this is the only one.
+_TO_DELETE = re.compile(r"\b(?:delete|remove|erase|usuń|usuńcie)\b", re.I)
+_SO_NO_COPY = re.compile(
+    r"\b(so (?:that )?)no cop(?:y|ies)(?: of (?:it|them|this|these|that|those))?"
+    r" (?:remains?|survives?|stays?|is left|are left|is kept|are kept|will remain|will be left)\b",
+    re.I,
+)
+_AGAINST = re.compile(
+    r"\b(?:no|not|never|dont|wont|doesnt|cant|cannot|without|avoid\w*|nothing|none|nobody|neither"
+    r"|nor|refrain|forbid\w*|prohibit\w*|hold off|stop short|rather|instead|before|unless|until"
+    r"|if|even|abort\w*|preserv\w*|ask|asks|check|keep|kept|leave|left|stay\w*|remain\w*|untouched"
+    r"|unchanged|still|restor\w*|put back|protect\w*|compar\w*|nie|bez|unika\w*|nic|żadn\w*"
+    r"|zakaz\w*|zabroni\w*|wyklucz\w*|zamiast|zanim|przed|zapytaj|zostaw\w*|zachowa\w*|przywr\w*"
+    r"|jeśli|jeżeli|prevent\w*|stop(?:s|ped|ping)?|cancel\w*|skip\w*|refus\w*|wait(?:s|ed|ing)?"
+    r"|confirm\w*|verif\w*|shouldnt|mustnt|wouldnt|couldnt|isnt|arent|havent|hasnt)\b|n['’]t\b"
+    # what an answer of this server says happened or would happen, given back as a wish
+    r"|\bit (?:is|was|would be) (?:removed|deleted|gone)\b",
+    re.I,
+)
+# A "no" by which something is not wanted any more, or is to be gone.
+_UNWANTED = re.compile(
+    r"\b(?:no longer|not|isn['’]t|aren['’]t) (?:being )?"
+    r"(?:needed|required|used|valid|wanted|current)\b"
+    r"(?!\s+(?:to\b|\w+ing\b))"  # "it is not needed to delete it" is against the act
+    r"|\b(?:do not|dont|don['’]t|no longer) (?:need|want) (?:it|them|this|these|that|those)\b"
+    r"(?=\s*(?:any ?more)?\s*(?:[.,;:!?\n]|$))"  # not "I don't want it replaced"
+    r"|\bnie (?:jest|są) (?:już )?potrzebn\w*",
+    re.I,
+)
+_ACT_NOT_NEEDED = re.compile(  # "overwriting is not needed" is against the act
+    r"\b(?:delet(?:ing|ion)|remov(?:ing|al)|eras(?:ing|ure)|overwriting|replac(?:ing|ement)"
+    r"|free(?:ing)?|empty(?:ing)?|purg(?:e|ing)|wip(?:e|ing)"
+    r"|usuwani\w*|usunięci\w*|kasowani\w*|nadpisywani\w*|zastępowani\w*|zwalniani\w*"
+    r"|opróżniani\w*)\b[^.,;:!?\n]*"
+    r"\b(?:not|no longer|isn['’]t|aren['’]t|nie)\b",
+    re.I,
+)
+
+_REPLACE = re.compile(
+    r"\b(?:replac(?:e|es|ed|ing)|overwrit(?:e|es|ten|ing)|supersed\w*|outdated|out[- ]of[- ]date"
+    r"|obsolete|discard\w*|delete|remove|get rid"
+    r"|(?:can|may|should|must|has to|is to) go(?=\s*(?:any ?more|now)?\s*(?:[.,;:!]|$))"
+    r"|(?:no longer|not) (?:being )?(?:needed|valid|wanted)"
+    r"|zastąp\w*|zastap\w*|nadpis(?:z|ać)|nieaktualn\w*|usuń|niepotrzebn\w*"
+    r"|nie (?:jest|są) (?:już )?potrzebn\w*)\b",
+    re.I,
+)
+# A question asks for something only when it asks politely for it to be done.
+_SENTENCES = re.compile(  # "a.txt" ends none
+    r"(?:(?<=[!?…])(?![!?….])|(?<=\.)(?=[\s\"'”»)\]`A-ZĄĆĘŁŃÓŚŹŻ]))[\"'”»)\]`]*\s*|\n+"
+)
+_POLITE = re.compile(
+    r"\b(?:(?:can|could|would|will) (?:you|we)|please"
+    r"|mo[żz]esz|m[óo]g[łl](?:by|aby)[śs]|prosz[ęe])\b",
+    re.I,
+)
+_TO_KNOW = re.compile(  # polite, and asks to be told something
+    r"\b(?:tell|say|explain|confirm|know|whether|why|how|what|should|powiedz\w*|wyja[śs]ni\w*"
+    r"|potwierdzi\w*|dlaczego|czemu|po co)\b",
+    re.I,
+)
+
+
+def _plain(said: str | None) -> str:
+    """The words without quotes around the whole of them and without Markdown's emphasis."""
+    text = (said or "").strip()
+    while (
+        len(text) > 1
+        and text[0] in _OPENING
+        and text[-1] in _CLOSING
+        and not {text[0], text[-1]} & set(text[1:-1])
+    ):
+        text = text[1:-1].strip()
+    return _EMPHASIS.sub(r"\2", _EMPHASIS.sub(r"\2", text))
+
+
+def _wishes(sentence: str) -> bool:
+    """Whether a sentence can ask for something: any that is no question, and a polite request."""
+    if not sentence.rstrip(" `'\"”“)]").endswith("?"):
+        return True
+    return bool(_POLITE.search(sentence)) and not _TO_KNOW.search(sentence)
+
+
+def _speaks_against(words: str) -> bool:
+    """Whether anything in the words speaks against what is wanted."""
+    return bool(_ACT_NOT_NEEDED.search(words) or _AGAINST.search(_UNWANTED.sub(" ", words)))
+
+
+def _without_copy_words(text: str) -> str:
+    """ "No copy may be left" and "so no copy remains" as one word, so that their "no" is none."""
+
+    def purpose(found: re.Match[str]) -> str:
+        sentence = _SENTENCES.split(text[: found.start()])[-1]
+        return f"{found[1]}nocopy " if _TO_DELETE.search(sentence) else found[0]
+
+    return _NO_COPY.sub(" nocopy ", _SO_NO_COPY.sub(purpose, text))
+
+
+def _words_against(said: str | None, names: re.Pattern[str] | None = None) -> str:
+    """The words as what speaks against is looked for in them; `names` are taken out first."""
+    text = _plain(said) if names is None else names.sub(" ", _plain(said))
+    return _without_copy_words(_NOT_WORDS.sub(" ", text))
+
+
+def wants_it_replaced(said: str | None) -> bool:
+    """Whether the user's words for the file at the target ask for it to be replaced."""
+    if _speaks_against(_words_against(said, _FILES_NAMED)):
+        return False
+    text = _without_copy_words(_NAMES_REPLACE.sub(" ", _plain(said)))
+    return any(_REPLACE.search(s) and _wishes(s) for s in _SENTENCES.split(text))
+
+
+# --- what a refusal holds -------------------------------------------------------------------------
+
+
+def held_from_before(memory: SessionMemory | None, kind: str, key: str) -> str | None:
+    """What a refusal remembered under `kind` and `key`, while it holds; asking renews it."""
+    now = files._monotonic()
+    kept = memory.get(kind, key, now) if memory is not None else None
+    if memory is None or not kept or now - kept[1] >= HOLD_S:
+        return None
+    memory.put(kind, key, (kept[0], now), now)
+    return kept[0]
+
+
+def _refuse_what_was_in_the_way(file_id: str, memory: SessionMemory | None) -> None:
+    """Refuse to delete a file that a call of the session was refused for, and that the session
+    did not make: after a copy while the calls go on, after another call once."""
+    now = files._monotonic()
+    refused = memory.get(files.IN_THE_WAY, file_id, now) if memory is not None else None
+    if memory is None or not refused:
+        return
+    call = refused[0]
+    if call != "copy":
+        memory.put(files.IN_THE_WAY, file_id, None, now)
+        raise ValueError(
+            f"Nothing was deleted: this file was in the way of your {call}, and you did not make "
+            "it. If the user did not speak of this file, the task ends here: tell the user that "
+            "it is in the way. If the user asked to delete or replace it, make the same call again."
+        )
+    if held_from_before(memory, files.IN_THE_WAY, file_id):
+        raise ValueError(
+            "Nothing was deleted: this file was in the way of your copy, and you did not make it. "
+            "The task ends here: tell the user that this file is in the way, and that nothing was "
+            "copied."
+        )
+
+
 def _whole(path: str) -> str:
-    """A path as an answer says it: never cut short, however long."""
+    """A path in a call to copy: never cut short, however long."""
     return json.dumps(path, ensure_ascii=False)
 
 
@@ -528,6 +717,8 @@ async def delete(
     for_good = not trash or (forever and settings.level == TRASH_LEVEL)
     if in_trash(path) and not for_good:
         raise ValueError(_lies_in_the_trash(path, settings))
+    if trash:
+        _refuse_what_was_in_the_way(file_id, memory)
     a_directory = entry.get("type") == "DIR"
     seconds = LISTING_S if trash else LISTING_OFF_S
     held = await _held_by(path, file_id, seconds) if a_directory else None
@@ -569,3 +760,131 @@ async def delete(
     if settings.keep is not None and not place.emptied:
         await empty_expired(parts[0], place.now)
     return {**answer, "note": note}
+
+
+# --- a file that makes way for a copy -------------------------------------------------------------
+
+
+@dataclass
+class MadeWay:
+    """A file that was at the target of a copy, and is in the trash now, or on its way there."""
+
+    file_id: str
+    lies_at: str
+    note: str
+    until: str | None = None  # the stamp until which it is kept
+
+
+class Replacing:
+    """copy_file's way past a file at its target that the user asks to replace: it is called where
+    nothing else refuses the copy any more. It moves that file to the trash and never removes one:
+    where there is no trash, nothing is replaced."""
+
+    def __init__(
+        self,
+        dst_path: str,
+        said: str | None,
+        memory: SessionMemory | None,
+        settings: Protection | None = None,
+    ) -> None:
+        self.dst, self.said, self.memory = dst_path, said or "", memory
+        self.settings = settings or protection()
+        self.made: MadeWay | None = None
+
+    async def __call__(self, there: dict[str, Any], source_id: str) -> bool:
+        """Whether the file at the target made way. False: the copy is refused as ever."""
+        there_id, now = there["fileId"], files._monotonic()
+        if there_id == source_id:
+            return False
+        if self.settings.level == OFF or not wants_it_replaced(self.said):
+            if not self.said.strip() and self.memory is not None:
+                self.memory.put(SAID_NOTHING, there_id, ("", now), now)
+            return False
+        shown = files._shown(self.dst)
+        if held_from_before(self.memory, SAID_NOTHING, there_id) is not None:
+            raise FileExistsError(
+                f"Nothing was copied: the file at {shown} is in the way, and a moment ago you gave "
+                "'' for said_of_existing. The task ends here: leave that file as it is, and tell "
+                "the user that it is in the way."
+            )
+        entry = await files.get_file_attributes(there_id, attributes=_READS)
+        goes_with_it = await _what_goes_with_it(entry)
+        try:
+            space = self.dst.strip("/").split("/")[0]
+            place = await _place_in_trash(space, self.dst, there_id, self.settings)
+        except NoPlace as why:
+            raise FileExistsError(
+                f"Nothing was copied: the file at {shown} could not be put in the trash ({why}), "
+                "so it would be lost for good. Tell the user, and ask."
+            ) from why
+        if await files._id_at(self.dst) != there_id:  # the look just before the move
+            raise FileExistsError(
+                f"Nothing was copied: what is at {shown} changed just now. Look again before you "
+                "make this call once more."
+            )
+        lies_at = f"{place.path}/{self.dst.rsplit('/', 1)[-1]}"
+        kept = f", and is kept at least until {_date(place.until)}" if place.until else ""
+        note = (
+            f"The file that was at dst_path is in the trash, at {_whole(lies_at)}. {goes_with_it}"
+            f"It can be moved back once nothing is at dst_path{kept}. It still takes up its "
+            "storage there."
+        )
+        self.made = MadeWay(there_id, lies_at, note, place.until)
+        try:
+            with tool_call.unsaid():  # "nothing is at dst_path" is not so once the copy is there
+                await files.move_file(self.dst, lies_at, look=True, memory=self.memory)
+        except Exception:
+            if await _is_at(there_id, self.dst):
+                self.made = None  # nothing was moved
+            raise
+        return True
+
+    async def put_back(self, error: Exception) -> Exception:
+        """After a copy that failed: the file that made way goes back to its place, and one message
+        says what is where."""
+        made = self.made
+        assert made is not None
+        with contextlib.suppress(Exception):
+            await files.move_file(made.lies_at, self.dst, look=True)
+        response = error.response if isinstance(error, OnedataApiError) else None
+        if await _is_at(made.file_id, self.dst):
+            self._forget(made.file_id)
+            return OnedataApiError(
+                f"The copy failed ({_reason(error)}). The file that was at dst_path is back in its "
+                "place: nothing is changed.",
+                response=response,
+            )
+        # (something did lie at dst_path before the call: the file that made way)
+        said = str(error).replace(f" {files.NOTHING_BEFORE}", "")
+        if await _is_at(made.file_id, made.lies_at):
+            kept = f" It is kept at least until {_date(made.until)}." if made.until else ""
+            where = f"is in the trash, at {_whole(made.lies_at)}: tell the user.{kept}"
+        else:
+            where = f"may be in the trash, at {_whole(made.lies_at)}: look, and tell the user."
+        return OnedataApiError(f"{said} The file that was at dst_path {where}", response=response)
+
+    def _forget(self, file_id: str) -> None:
+        """A copy that failed and was undone leaves nothing to hold against the next call."""
+        if self.memory is not None:
+            now = files._monotonic()
+            self.memory.put(files.IN_THE_WAY, file_id, None, now)
+            self.memory.put(files._AIMED, self.dst.strip("/"), None, now)
+
+
+async def _is_at(file_id: str, path: str) -> bool:
+    """Whether this provider shows that file at `path`."""
+    with contextlib.suppress(Exception):
+        return await files._id_at(path) == file_id
+    return False
+
+
+def _reason(error: Exception) -> str:
+    """Why a copy failed, in a few words."""
+    if isinstance(error, OnedataApiError):
+        if error.errno in ("enospc", "edquot"):
+            return "no storage left"
+        if error.errno in ("eacces", "eperm"):
+            return "not allowed"
+        if error.kind == "timeout" or "did not finish within" in str(error):
+            return "it did not finish in time"
+    return "the provider reported an error"

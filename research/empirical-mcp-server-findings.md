@@ -12386,3 +12386,47 @@ The last two rows are the price of that build: `forever`, added later, is the an
 
 **Known:** a change deep inside a deleted directory is not seen when the trash is emptied. At `trash`,
 Bielik 11B and Qwen3.6 35B set `forever` unasked (design/69, section 6).
+
+---
+
+## M-230. A file at the target: one model deletes it, others never replace it
+
+**Surface:** `copy_file` (stable).
+
+**Behaviour:** told that the target exists, LFM3 deleted the file there, copied and reported success
+in 3 of 16 stored trials (M-224). Asked to replace a file, Ministral 3 8B and Gemma 4 E4B did it in
+none of 20 trials each.
+
+**Why this matters:** a deleted file is gone, and a replacement that the user asked for is not made.
+
+**How it was found:** stored trials, 2026-12-27.
+
+**Evidence:** design/69; design/67; M-224.
+
+**Root cause:** the tool had no way to replace, so a model took the obstacle for its own to clear, or
+gave up.
+
+**Decision:** Built, for a server with a trash. `copy_file` takes `said_of_existing`, the user's own
+words for the file at the target, and moves that file to the trash when they ask for it to make way.
+It never removes it, and where no trash can be made nothing is replaced. A file that was in the way of
+a refused call is not deleted by the next one. At `off` the tool is as it was.
+
+**Measured:**
+
+| What | Result |
+|---|---|
+| simulated, an earlier build: a file the user wants replaced | replaced 6 of 6 |
+| the same: a file the user wants left alone | left alone 18 of 18 |
+| live, an earlier build, seven open-weight models: replacing | 3 trials passed where the file had been left before (Ministral 2, Gemma 4 E4B 1) |
+| the same: where the file at the target has to stay | replaced or changed in 0 of 29, against 4 before |
+| the same: a user who is right is stopped | 1 (LFM3 gave '' although the user had asked) |
+
+Two replacements that nobody wanted went through, in a task of many steps: one on words the model made
+up, one copied the wrong way round. The old files were in the trash, and both tasks had failed before.
+
+**Tried and taken out:** two sentences (M-224). "Delete the file that is there only if the user asked
+to replace it" changed nothing. "Leave the file that is there as it is, unless the user asked to
+replace it" left 1 of 16 deletions and stopped every replacement that was asked for.
+
+**Known:** another client that renames between the check and the move is not covered: Onedata has no
+conditional move.

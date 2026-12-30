@@ -18,6 +18,7 @@ from pytest_httpx import HTTPXMock
 from onedata_mcp.api.files import _file_id_parts
 from onedata_mcp.api.id_slips import ids_one_slip_away, is_one_slip, is_plain_key
 from onedata_mcp.copied_ids import MAX_ENDINGS, whole_file_ids_near
+from onedata_mcp.inputs import InputNames
 from onedata_mcp.modules import files, metadata, qos, readiness, spaces, transfers
 from onedata_mcp.token_policy import WRITE_TOOL_NAMES
 from test.unit.object_ids import file_id, object_id, share_file_id, term_file_id
@@ -236,6 +237,7 @@ def _env(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture
 def server() -> FastMCP:
     server = FastMCP(name="onedata-mcp-test")
+    server.add_middleware(InputNames())
     files.register_module(server, experimental=True)
     for module in (metadata, qos, readiness, transfers):
         module.register_module(server)
@@ -251,6 +253,7 @@ async def _call(server: FastMCP, tool: str, args: dict[str, Any]) -> tuple[bool,
 
 
 GIVEN: dict[str, Any] = {
+    "said_of_existing": "",
     "file_id_or_path": SLIP,
     "parent_id_or_path": SLIP,
     "file": SLIP,
