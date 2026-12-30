@@ -63,7 +63,8 @@ cp .env.example .env
 | `ONEDATA_MCP_TRASH_KEEP`       | How long the trash keeps something: `<n>h`, `<n>d` or `never` (default `30d`). |
 | `ONEDATA_MCP_MEMORY`           | How long the server remembers what a session did: `<n>m`, `<n>h`, `session` or `off` (default `10m`). `off`: no notes on what was done; the server's own questions are still asked and can be answered (`design/70-scope-settings.md`). |
 | `ONEDATA_MCP_MEMORY_ITEMS`     | How many things of one kind it remembers, 1 to 100000 (default 1000). |
-| `ONEDATA_MCP_SEARCH_MAX_FILES` | Files whose metadata `find_files_by_metadata` reads in one call, to 10000 (default 1000); one request each, one after another. |
+| `ONEDATA_MCP_SEARCH_MAX_FILES` | Files whose metadata `find_files_by_metadata` reads in one call, to 10000 (default 1000); one request each, 8 at once. |
+| `ONEDATA_MCP_SEARCH_MAX_S`     | Seconds that `find_files_by_metadata` goes on reading before it answers with what it has, to 3600 (default 45). |
 | `ONEDATA_MCP_SITE_CHECK_FILES` | Files of a directory checked for names of sites before it is copied, to 1000 (default 50). |
 | `ONEDATA_MCP_FREE_MAX_FILES`   | Files that one `free_storage_at_site` call takes on, to 10000 (default 200). |
 | `ONEDATA_MCP_REPLICATION_WAIT_S` | Seconds `schedule_file_replication` may read the target's blocks after scheduling (default and maximum 30; `0` reads once). |

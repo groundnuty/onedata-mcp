@@ -42,7 +42,7 @@ from onedata_mcp.api.transfers import (
     get_transfer,
 )
 from onedata_mcp.config import get_oneprovider_config
-from onedata_mcp.limits import FREE_ENV, files_limit
+from onedata_mcp.limits import FREE_ENV, limit_of
 from onedata_mcp.utils import OnedataApiError, OnedataError, bound_message, redact_endpoints
 
 TOOL = "free_storage_at_site"
@@ -254,7 +254,7 @@ async def _files_in(path: str, directory_id: str, here: _Site) -> list[_File]:
     too."""
     files: list[_File] = []
     token: str | None = None
-    most = files_limit(FREE_ENV, MAX_FILES)
+    most = limit_of(FREE_ENV, MAX_FILES)
     while True:
         page = await list_files_recursively(
             path,
@@ -290,7 +290,7 @@ def _too_many(path: str, files: Sequence[_File], here: _Site) -> str:
         else "one file at a time: it has no subdirectory among them"
     )
     return (
-        f"{_shown(path)} holds more than {files_limit(FREE_ENV, MAX_FILES)} files, the most that "
+        f"{_shown(path)} holds more than {limit_of(FREE_ENV, MAX_FILES)} files, the most that "
         "one call can check. "
         f"Make the call for {way}."
     )

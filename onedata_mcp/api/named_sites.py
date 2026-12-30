@@ -12,7 +12,7 @@ from collections.abc import Collection
 from typing import Any
 
 from onedata_mcp.api import files, transfers
-from onedata_mcp.limits import SITE_CHECK_ENV, files_limit
+from onedata_mcp.limits import SITE_CHECK_ENV, limit_of
 from onedata_mcp.session_memory import Permit, SessionMemory
 
 _ASKED = Permit("told of the sites that metadata name")  # the session memory's kind
@@ -44,7 +44,7 @@ async def _files_at(file_id: str) -> tuple[list[tuple[str, str]], bool]:
     page = await files.list_files_recursively(
         file_id,
         attributes=("fileId", "path", "type", "hasCustomMetadata"),
-        limit=files_limit(SITE_CHECK_ENV, MOST_FILES),
+        limit=limit_of(SITE_CHECK_ENV, MOST_FILES),
         parent_id=file_id,
     )
     return itself + [
@@ -97,7 +97,7 @@ async def refuse_once(
     if not against:
         unread = len(answers) - len(read_now)
         missed = [f"{unread} could not be read"] if unread else []
-        most = files_limit(SITE_CHECK_ENV, MOST_FILES)
+        most = limit_of(SITE_CHECK_ENV, MOST_FILES)
         missed += [] if whole else [f"only the first {most} files were looked at"]
         if not missed:
             return None

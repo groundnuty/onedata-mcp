@@ -9,18 +9,32 @@ metadata. No harvester / OpenSearch dependency — see
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import json
 import re
+import time
+from collections.abc import AsyncGenerator
 from typing import Any
 
 from onedata_mcp.api.files import get_file_metadata, list_files_recursively
-from onedata_mcp.limits import SEARCH_ENV, files_limit
+from onedata_mcp.limits import SEARCH_ENV, SEARCH_TIME_ENV, limit_of
 from onedata_mcp.tool_call import offers
 
 DEFAULT_MAX_DEPTH = 5
 DEFAULT_MAX_RESULTS = 50
 MAX_FILES_VISITED = 1000  # hard cap regardless of caller-supplied bounds; SEARCH_ENV sets it
 LIST_PAGE_LIMIT = 100  # max per request to list_files_recursively
+# Files whose metadata are read at once. A search never has more requests than these at work: the
+# next page is listed when the reads of the last one are over.
+READS_AT_ONCE = 8
+MAX_S = 45  # seconds; many clients give a call 60 (M-40). SEARCH_TIME_ENV sets it
+
+_monotonic = time.monotonic
+
+
+class _OutOfTime(Exception):
+    """The search's time is over before the next file was read."""
 
 
 class _OtherSign(ValueError):
@@ -341,6 +355,38 @@ def _matches(metadata: Any, clauses: list[tuple[str, str | None]]) -> tuple[bool
     return True, matched
 
 
+async def _read_in_order(
+    entries: list[dict[str, Any]], wanted: list[bool], deadline: float
+) -> AsyncGenerator[tuple[dict[str, Any], dict[str, Any] | None], None]:
+    """Each entry, in the order given, with the answer of the read of its JSON metadata where it is
+    `wanted`. Up to READS_AT_ONCE are read at a time, ahead of the one that is due. A read's error
+    is raised when its file is due, so one behind where the caller stops is never seen.
+    `_OutOfTime` when the file that is due is not read by the deadline. Reads still at work when
+    this is closed, or cancelled, are cancelled and waited for."""
+    reads: dict[int, asyncio.Task[dict[str, Any]]] = {}
+    ahead = 0
+    try:
+        for index, entry in enumerate(entries):
+            while ahead < len(entries) and len(reads) < READS_AT_ONCE and _monotonic() < deadline:
+                if wanted[ahead]:
+                    read = get_file_metadata(entries[ahead]["fileId"], ["json"])
+                    reads[ahead] = asyncio.create_task(read)
+                ahead += 1
+            if not wanted[index]:
+                yield entry, None
+                continue
+            if index not in reads:
+                raise _OutOfTime
+            done, _ = await asyncio.wait({reads[index]}, timeout=max(0, deadline - _monotonic()))
+            if not done:
+                raise _OutOfTime
+            yield entry, reads.pop(index).result()
+    finally:
+        for task in reads.values():
+            task.cancel()
+        await asyncio.gather(*reads.values(), return_exceptions=True)
+
+
 async def query_by_metadata(
     space: str,
     predicate: str,
@@ -352,9 +398,11 @@ async def query_by_metadata(
     """Find files in a space whose JSON metadata matches a predicate.
 
     Strategy: recursive `list_files_recursively` from `space + path`, then
-    per-file `get_file_metadata(['json'])`, with client-side filtering.
+    per-file `get_file_metadata(['json'])`, READS_AT_ONCE at a time, with
+    client-side filtering; the answer is as if one file were read after another.
     Bounded by `max_depth` (path depth from `path`), `max_results` (cap on
-    returned matches), and the module-level `MAX_FILES_VISITED` (hard cap).
+    returned matches), the module-level `MAX_FILES_VISITED` (hard cap) and
+    `MAX_S` seconds: past them the answer is what was read by then.
 
     Args:
         space: Onedata space name.
@@ -403,80 +451,93 @@ async def query_by_metadata(
     next_token: str | None = None
     first_page = True
 
-    most = files_limit(SEARCH_ENV, MAX_FILES_VISITED)
-    while files_visited < most and len(matches) < max_results:
-        page_limit = min(
-            LIST_PAGE_LIMIT,
-            most - files_visited,
+    most = limit_of(SEARCH_ENV, MAX_FILES_VISITED)
+    seconds = limit_of(SEARCH_TIME_ENV, MAX_S)
+    deadline = _monotonic() + seconds
+    out_of_time = False
+
+    async def listed(where: str, limit: int, copied_id: bool) -> dict[str, Any]:
+        page = list_files_recursively(
+            where,
+            attributes=["fileId", "path"],
+            limit=limit,
+            token=next_token,
+            copied_id=copied_id,
+            accepts_id=False,  # a space and a subtree under it: no advice mentions an id
         )
-        absolute = _as_absolute(space_name, path_parts, trailing) if first_page else None
         try:
-            page = await list_files_recursively(
-                root_path,
-                attributes=["fileId", "path"],
-                limit=page_limit,
-                token=next_token,
-                copied_id=first_page and absolute is None,  # no other reading of it is left
-                accepts_id=False,  # a space and a subtree under it: no advice mentions an id
+            return await asyncio.wait_for(page, max(0, deadline - _monotonic()))
+        except TimeoutError:
+            raise _OutOfTime from None
+
+    try:
+        while files_visited < most and len(matches) < max_results:
+            page_limit = min(
+                LIST_PAGE_LIMIT,
+                most - files_visited,
             )
-        except FileNotFoundError:
-            if absolute is None:
-                raise
-            root_path = absolute
-            read_as = PATH_SEARCHED if "/" in space_name else READ_AS
-            page = await list_files_recursively(
-                root_path,
-                attributes=["fileId", "path"],
-                limit=page_limit,
-                token=next_token,
-                copied_id=True,
-                accepts_id=False,
-            )
-        first_page = False
-        files = page.get("files", [])
-        if not files:
-            break
+            absolute = _as_absolute(space_name, path_parts, trailing) if first_page else None
+            try:
+                # copied_id: no other reading of it is left
+                page = await listed(root_path, page_limit, first_page and absolute is None)
+            except FileNotFoundError:
+                if absolute is None:
+                    raise
+                root_path = absolute
+                read_as = PATH_SEARCHED if "/" in space_name else READ_AS
+                page = await listed(root_path, page_limit, True)
+            first_page = False
+            files = page.get("files", [])
+            if not files:
+                break
 
-        for entry in files:
-            files_visited += 1
-            file_path = entry.get("path", "")
-            if max_depth and _depth_of(file_path, root_path) > max_depth:
-                too_deep += 1
-                continue
+            wanted = [
+                bool(entry.get("fileId"))
+                and not (max_depth and _depth_of(entry.get("path", ""), root_path) > max_depth)
+                for entry in files
+            ]
+            async with contextlib.aclosing(_read_in_order(files, wanted, deadline)) as results:
+                async for entry, metadata_payload in results:
+                    files_visited += 1
+                    file_path = entry.get("path", "")
+                    if max_depth and _depth_of(file_path, root_path) > max_depth:
+                        too_deep += 1
+                        continue
 
-            file_id = entry.get("fileId")
-            if not file_id:
-                continue
+                    file_id = entry.get("fileId")
+                    if not file_id:
+                        continue
 
-            metadata_payload = await get_file_metadata(file_id, ["json"])
-            json_meta = metadata_payload.get("json")
-            read += 1
-            if isinstance(json_meta, dict):
-                set_keys.update(json_meta)
-            ok, matched_keys = _matches(json_meta, clauses)
-            if ok:
-                # Onedata's list_files_recursively returns paths relative
-                # to the search root (e.g. 'batch01/f1.txt' when called
-                # from `/<space>/a6`, or 'a6/batch01/f1.txt' when called
-                # from `/<space>`). Normalize to absolute by prepending
-                # `root_path` so the response is consistent regardless of
-                # the `path` argument. See research/empirical-mcp-server-
-                # findings.md M-1.
-                if file_path.startswith("/"):
-                    abs_path = file_path
-                else:
-                    abs_path = f"{root_path.rstrip('/')}/{file_path.lstrip('/')}"
-                match = {"path": abs_path, "fileId": file_id, "matched_keys": matched_keys}
-                if lists := _lists(json_meta, clauses):
-                    match["values"] = lists
-                matches.append(match)
-                if len(matches) >= max_results:
-                    truncated = True
-                    break
+                    json_meta = metadata_payload.get("json")
+                    read += 1
+                    if isinstance(json_meta, dict):
+                        set_keys.update(json_meta)
+                    ok, matched_keys = _matches(json_meta, clauses)
+                    if ok:
+                        # Onedata's list_files_recursively returns paths relative
+                        # to the search root (e.g. 'batch01/f1.txt' when called
+                        # from `/<space>/a6`, or 'a6/batch01/f1.txt' when called
+                        # from `/<space>`). Normalize to absolute by prepending
+                        # `root_path` so the response is consistent regardless of
+                        # the `path` argument. See research/empirical-mcp-server-
+                        # findings.md M-1.
+                        if file_path.startswith("/"):
+                            abs_path = file_path
+                        else:
+                            abs_path = f"{root_path.rstrip('/')}/{file_path.lstrip('/')}"
+                        match = {"path": abs_path, "fileId": file_id, "matched_keys": matched_keys}
+                        if lists := _lists(json_meta, clauses):
+                            match["values"] = lists
+                        matches.append(match)
+                        if len(matches) >= max_results:
+                            truncated = True
+                            break
 
-        next_token = page.get("nextPageToken")
-        if not next_token or page.get("isLast"):
-            break
+            next_token = page.get("nextPageToken")
+            if not next_token or page.get("isLast"):
+                break
+    except _OutOfTime:
+        out_of_time = True
 
     if files_visited >= most:
         truncated = True
@@ -486,11 +547,16 @@ async def query_by_metadata(
         "truncated": truncated,
         "files_visited": files_visited,
     }
-    if too_deep:  # not looked at, so "none" is no answer for them
+    not_searched = []  # not looked at, so "none" is no answer for them
+    if too_deep:
+        files_deep = f"{too_deep} file{'' if too_deep == 1 else 's'}"
+        not_searched.append(f"{files_deep} deeper than max_depth={max_depth}")
+    if out_of_time:
+        which = f"the files after the first {files_visited}" if files_visited else "any file"
+        not_searched.append(f"{which}, not reached within {seconds} s")
+    if not_searched:
         result["truncated"] = True
-        result["not_searched"] = (
-            f"{too_deep} file{'' if too_deep == 1 else 's'} deeper than max_depth={max_depth}"
-        )
+        result["not_searched"] = "; ".join(not_searched)
     if read_as is not None:
         result["read_as"] = read_as
     if not matches and read:

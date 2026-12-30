@@ -12604,11 +12604,12 @@ even the matches found, and a repeat takes as long.
 
 **Root cause:** one request a file, one at a time, and no deadline.
 
-**Proposed, not built (a change of behaviour):** read 8 files at once, as the check of site names
-does, which changes no answer; and stop at a deadline well under 60 s, answering with `truncated` and
-the number of files read.
+**Fixed:** 8 files are read at once, which changes no answer, and after 45 s
+(`ONEDATA_MCP_SEARCH_MAX_S`) the search answers with `truncated`, the number of files read and
+`not_searched`. The same search of 1000 files then took 30 s (the same day, 5-minute load
+9).
 
-**Decision:** Open. `ONEDATA_MCP_SEARCH_MAX_FILES` sets the number of files, not the time (design/70).
+**Decision:** Fixed (design/70); NOT VERIFIED with a model.
 
 ## M-237. A deletion's move that got no answer was sent again, and could be called not done
 

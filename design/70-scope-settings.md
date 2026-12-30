@@ -102,6 +102,7 @@ anything.
 | things of one kind remembered | `MAX_KEPT` (`session_memory`) | 1000 | silent: oldest dropped | all three | `ONEDATA_MCP_MEMORY_ITEMS`, new |
 | files counted with the same metadata | `MOST_KEPT` (`same_metadata`) | 10,000 | silent: nothing more is counted | informs | follows `ONEDATA_MCP_MEMORY_ITEMS` above 10,000, new |
 | files whose metadata a search reads | `MAX_FILES_VISITED` (`api/metadata`) | 1000 | said (`truncated`); no page to go on from | bounds | `ONEDATA_MCP_SEARCH_MAX_FILES` (to 10,000), new |
+| time a search goes on reading | `MAX_S` (`api/metadata`) | 45 s | said (`truncated`, `not_searched`); no page to go on from | bounds | `ONEDATA_MCP_SEARCH_MAX_S` (to 3600), new |
 | files of a directory checked for names of sites | `MOST_FILES` (`api/named_sites`) | 50 | said; the rest is brought over unasked | guards | `ONEDATA_MCP_SITE_CHECK_FILES` (to 1000), new |
 | files that one `free_storage_at_site` takes on | `MAX_FILES` (`api/site_storage`) | 200 | refused | bounds | `ONEDATA_MCP_FREE_MAX_FILES` (to 10,000), new |
 | size that `copy_file` copies | `COPY_MAX_MB` (`api/files`) | 100 MB | refused | bounds | `ONEDATA_MCP_COPY_MAX_MB`, had |
@@ -110,12 +111,24 @@ anything.
 | how long the trash keeps | `DEFAULT_KEEP`, at most `MOST_KEEP` (`api/trash`) | 30 days, at most 36,500 | emptied by a later deletion | bounds | `ONEDATA_MCP_TRASH_KEEP`, had |
 
 A raised value costs requests and time, and none above its unset value has been run against a live
-federation. A search reads the metadata of one file after another and has no time limit of its own:
-one search that read 1000 files took 60 s here (2026-12-30, 5-minute load 10), which is what some
-clients give a call in all, so 10,000 files would take about ten minutes. Raise it only where the MCP
-client waits that long.
-The site check reads 8 files at once. The check before storage is freed still has to end within 15 s:
-a larger number than can be checked in that time is refused all the same.
+federation. The site check reads 8 files at once. The check before storage is freed still has to end
+within 15 s: a larger number than can be checked in that time is refused all the same.
+
+### The search by metadata
+
+`find_files_by_metadata` reads the metadata of 8 files at once, never has more than 8 requests at
+work, and answers as if it read one file after another: the same matches in the same order, the same
+count of files, and a file that cannot be read fails it as before. After 45 s it ends with what it
+has read: `truncated`, the number in `files_visited`, and `not_searched`, which says that the files
+after those were not reached. The call that is cancelled leaves no read at work. There is no page to
+go on from: a narrower path reaches the rest.
+
+Before, it read one file after another and had no time limit: one search of 1000 files took 60.1 s
+here (2026-12-30, 5-minute load 10), which is what some clients give a call in all. With 8 at once
+the same search took 30 s (the same day, 5-minute load 9).
+
+A larger `ONEDATA_MCP_SEARCH_MAX_FILES` needs a larger `ONEDATA_MCP_SEARCH_MAX_S` too, and both only
+where the MCP client waits that long.
 
 ### Fixed: what one call takes on
 
@@ -237,8 +250,8 @@ directory will be. Before, the server sent the same move a second time, and if t
 either, said that nothing was deleted and to make the same call once more. This was not met live; a
 test over the fake federation makes it.
 
-Two cases are open. A 5xx answer counts as an answer, so after one the move is still sent again, and
-a gateway's 504 can come while the work goes on. `move_file`, which puts a thing back from the trash,
+**Known limits.** A 5xx answer counts as an answer, so after one the move is still sent again, and a
+gateway's 504 can come while the work goes on. `move_file`, which puts a thing back from the trash,
 still sends an unanswered move again.
 
 Emptying, at level `trash`, one file deleted:
@@ -265,4 +278,5 @@ may before its 5 s ran out. So after a long job, the first deletions past the ke
   unit tests over a fake one.
 - Directories of more than 5000 files, and directories with directories in them.
 - A move that the provider has not begun when the server looks.
+- A search that runs out of its time against a live federation; tests over the fake one do.
 - Several agents behind one connection with a long memory.

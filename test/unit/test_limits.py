@@ -29,7 +29,7 @@ def test_unset_each_is_what_it_was() -> None:
         50,
         200,
     )
-    assert limits.files_limit(limits.FREE_ENV, 200, {limits.FREE_ENV: " "}) == 200
+    assert limits.limit_of(limits.FREE_ENV, 200, {limits.FREE_ENV: " "}) == 200
 
 
 @pytest.mark.parametrize("name", sorted(limits.MOST))
@@ -38,7 +38,8 @@ def test_what_may_be_set(name: str) -> None:
     assert limits.check({name: "1"}) == {name: 1}
     assert limits.check({name: str(most)}) == {name: most}
     for given in ("0", "-1", "1.5", "all", str(most + 1), "9999999"):
-        with pytest.raises(ValueError, match=f"{name} must be a number of files from 1 to {most}"):
+        what = "seconds" if name == limits.SEARCH_TIME_ENV else "files"
+        with pytest.raises(ValueError, match=f"{name} must be a number of {what} from 1 to {most}"):
             limits.check({name: given})
 
 
