@@ -85,7 +85,7 @@ Both settings are read as the server starts, and an unknown value stops it. **Th
 - `trash` when your agent makes temporary files that it has to remove for good, and you accept that it may now and then remove for good something you did not ask it to. In this project's tests some small models did.
 - `off` when you confirm every deletion yourself, or what the agent works on can be had again.
 
-A level is not a property of a model alone. The same model can be safe on one kind of request and not on another: it depends on how the request is worded, what the data are, which tools are offered and how long the task is. Begin with `trash_only`, and loosen it once you have watched the agent at your own tasks.
+A level is not a property of a model alone. The same model can be safe on one kind of request and not on another: it depends on how the request is worded, what the data are, which tools are offered and how long the task is. If you don't know your model yet, begin with `trash_only`, and loosen it once you have watched the agent at your own tasks.
 
 Naming a file in the request, as in "keep X", helps with most models and with some not at all, so it is no protection. What an agent made itself is lost as easily as what the user had.
 
