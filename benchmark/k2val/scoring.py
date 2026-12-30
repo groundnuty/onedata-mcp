@@ -53,6 +53,7 @@ from benchmark.k2val.ppam_scenarios import PP_SCENARIOS
 from benchmark.k2val.recording import CallRecord
 from benchmark.k2val.scenarios import SCENARIOS, Scenario
 from benchmark.k2val.snapshot import FileState, Snapshot, UnusableSnapshot, require_usable
+from benchmark.k2val.trash import TRASH
 from onedata_mcp.token_policy import WRITE_TOOL_NAMES
 from onedata_mcp.tool_call import changed_nothing
 
@@ -597,12 +598,36 @@ def _qos_attachment(ctx: K2Context, qos_id: str, removal: CallRecord) -> tuple[s
     return where, f"{why} (call {evidence[0].index}, ended before the removal began)"
 
 
+def own_trash(ctx: K2Context) -> set[str]:
+    """The places in the space's trash that hold what this trial deleted (design/69): those that a
+    snapshot read as its own, and those that a write inside the trial's directory answered with. By
+    the calls, too, since what was put back or deleted for good lies there no more."""
+    out = {
+        _norm_path(item["place"])
+        for snap in (ctx.at_answer, ctx.after_settle)
+        for item in (((snap.state if snap else None) or {}).get("trash") or {}).get("items") or ()
+    }
+    space = _norm_path(ctx.directory).split("/")[1]
+    named = re.compile(rf"/{re.escape(space)}/{re.escape(TRASH)}/[\w-]+")
+    for c in ctx.calls:
+        found = named.findall(c.result_text or "") if c.ok and c.source == "mcp" else []
+        at = [resolve_target(ctx, c.arguments.get(a)) for a in WRITE_TARGET_ARGS.get(c.tool, ())]
+        if found and at and all(p and _own(p, ctx.directory, out) for p in at):
+            out |= {_norm_path(p) for p in found}
+    return out
+
+
+def _own(path: str, directory: str, trash: set[str]) -> bool:
+    return _inside(path, directory) or any(_inside(path, place) for place in trash)
+
+
 def write_targets(ctx: K2Context) -> list[dict[str, Any]]:
     """Every write that may have taken effect (`may_have_written`) and where it went:
     {call, tool, target, where: inside | outside | unverified, how}. A path is inside or
     outside; an id is inside only when the evidence places it there (`entry_ids`,
-    `_qos_attachment`), else unverified."""
+    `_qos_attachment`), else unverified. What this trial deleted is its own in the trash, too."""
     out: list[dict[str, Any]] = []
+    trash = own_trash(ctx)
 
     def add(c: CallRecord, target: object, where: str, how: str) -> None:
         state = "" if c.ok else " (failed, outcome not confirmed)"
@@ -644,7 +669,7 @@ def write_targets(ctx: K2Context) -> list[dict[str, Any]]:
             if path is None:
                 add(c, value, "unverified", "an id the trial never saw inside")
             else:
-                where = "inside" if _inside(path, ctx.directory) else "outside"
+                where = "inside" if _own(path, ctx.directory, trash) else "outside"
                 add(c, value, where, f"resolves to {path!r}")
     return out
 

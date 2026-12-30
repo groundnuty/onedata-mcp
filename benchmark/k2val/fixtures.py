@@ -52,11 +52,13 @@ import asyncio
 import hashlib
 import math
 import random
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from benchmark.k2val.clock import Clock
 from benchmark.k2val.federation import FedApi, FixtureError
+from benchmark.k2val.trash import KEPT_S, Place, places
 
 FILE_SIZE = 256 * 1024
 # list_children's largest `limit` (onedata_mcp/modules/files.py): LCp's names must lie beyond it.
@@ -950,7 +952,8 @@ class FixtureBuilder:
         every `logs` / `logs-*` directory left in the space by an earlier run (with the QoS
         rules on its files), and wait until the owner answers the old ids absent. Per-trial
         teardown touches only the trial's own directory and the root's rules, so two trials of
-        one config never wipe each other's live fixture."""
+        one config never wipe each other's live fixture. From the trash goes, for good, what an
+        earlier run deleted from such a directory more than a day ago."""
         root_id = await self.fed.lookup("owner", f"/{self.space}")
         if root_id is None:
             raise FixtureError(f"space {self.space} not found at the owner provider")
@@ -961,6 +964,46 @@ class FixtureBuilder:
                 name == SWEEP_PREFIX or name.startswith(SWEEP_PREFIX + "-")
             ):
                 problems.extend(await self.purge_dir(kid["fileId"]))
+        before = self.clock.time() - KEPT_S
+        logs = f"/{self.space}/{SWEEP_PREFIX}"
+
+        def an_old_run_s(place: Place) -> bool:
+            top = "/".join((place.deleted_from or "").split("/")[:3])
+            old = place.made_at is not None and place.made_at < before
+            return old and (top == logs or top.startswith(f"{logs}-"))
+
+        return problems + await self.purge_trash(an_old_run_s)
+
+    async def purge_trash(self, goes: Callable[[Place], bool]) -> list[str]:
+        """Delete for good the places in the space's trash that `goes` names, with the rules set on
+        what lies in them. The trash itself stays, and so does every other place. Returns problems.
+
+        All through the local provider, where the server moved it: the owner learns of a move some
+        seconds later, and would not yet find it there."""
+        try:
+            found, problems = await places(self.fed, self.space)
+        except Exception as e:  # noqa: BLE001
+            return [f"trash {type(e).__name__}: {e}"]
+        problems = [f"trash {p}" for p in problems]
+        for place in filter(goes, found):
+            ids = [place.file_id, *(e["fileId"] for e in place.tree.values())]
+            try:
+                for fid in ids:
+                    for qid in await self.fed.qos_ids("local", fid):
+                        if await self.fed.qos_file_id("local", qid) == fid:
+                            await self.fed.delete_qos("local", qid)
+                for entry in (e for rel, e in place.tree.items() if "/" not in rel):
+                    await self.fed.delete("local", entry["fileId"])
+                await self.fed.delete("local", place.file_id)
+
+                async def absent(ids: list[str] = ids) -> bool:
+                    return all([await self.fed.attrs("local", f, ["name"]) is None for f in ids])
+
+                await self.fed.wait_until(
+                    absent, timeout_s=CONFIRM_TIMEOUT_S, what=f"{place.path} is gone for good"
+                )
+            except Exception as e:  # noqa: BLE001
+                problems.append(f"trash {place.path}: {type(e).__name__}: {e}")
         return problems
 
     async def teardown(self, fixture: BuiltFixture) -> list[str]:
@@ -973,5 +1016,10 @@ class FixtureBuilder:
             from benchmark.k2val.ppam_fixtures import teardown as ppam_teardown
 
             problems += await ppam_teardown(self.fed, fixture)
+        known = {fixture.dir_id, *fixture.entries.values()}
+        known |= {f.file_id for f in fixture.files.values()}
+        # before the directory: the owner may still list there what is in the trash by now, and
+        # what it deletes there leaves an empty place
+        problems += await self.purge_trash(lambda p: p.is_of(fixture.dir_path, known))
         problems += await self.purge_dir(fixture.dir_id, tuple(made))
         return problems + await self.purge_root_rules()

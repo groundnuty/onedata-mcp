@@ -17,6 +17,7 @@ import pytest
 
 from benchmark.k2val import server_under_test as sut
 from benchmark.k2val.app import build_app
+from benchmark.k2val.protection import own_default
 from benchmark.k2val.recording import RecordingApp
 from benchmark.k2val.surfaces import RECORDED_SURFACES, surface_sha
 from onedata_mcp.tool_maturity import ALL_KNOWN, FLAG_GATED
@@ -45,7 +46,9 @@ def checkout_rows() -> dict[frozenset[str], tuple[list[dict], str]]:
 
     def rows(tools: frozenset[str]) -> tuple[list[dict], str]:
         preview = sut.needs_preview(tools)
-        return sut.offline_rows(ROOT, Path(sys.executable), tools, preview=preview)
+        return sut.offline_rows(
+            ROOT, Path(sys.executable), tools, preview=preview, protection=own_default()
+        )
 
     sets = [tools for tools, _ in RECORDED]
     with ThreadPoolExecutor(max_workers=8) as pool:

@@ -651,7 +651,7 @@ class FakeServer:
 
     refused_rows: list[dict] = []
 
-    def __init__(self, config_path, tools, scratch, *, gates=()) -> None:
+    def __init__(self, config_path, tools, scratch, *, gates=(), protection=None) -> None:
         self.tools = tools
         self.gates = gates
         self.scratch = scratch

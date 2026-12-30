@@ -18,6 +18,7 @@ from benchmark.k2val.runner import run_trial
 from benchmark.k2val.scenarios import SCENARIOS
 from benchmark.k2val.scoring import context_from_artefact, write_targets
 from benchmark.k2val.surfaces import surface_sha
+from benchmark.k2val.tasks.scripted import as_listed
 from onedata_mcp.tool_maturity import STABLE
 from test.unit.k2val.fakefed import LOCAL_ID, OWNER_ID
 from test.unit.k2val.test_runner import make_deps
@@ -50,9 +51,11 @@ def run(cfg, api, clock, tmp_path, tools_app):
             async def script(app, brief):
                 directory = re.search(r"`(/[^/`]+/logs-[^/`]+)", brief)
 
+                schemas = {t.name: t.parameters for t in await app.list_tools()}
+
                 async def use(tool: str, **arguments):
                     try:
-                        result = await app.call_tool(tool, arguments)
+                        result = await app.call_tool(tool, as_listed(schemas.get(tool), arguments))
                     except Exception as e:  # noqa: BLE001 - what a model sees of a failed call
                         return str(e)
                     text = result.content[0].text if result.content else ""
@@ -221,7 +224,10 @@ async def test_a_removed_fixture_rule_is_the_models_failure_not_the_harnesss(run
 
 
 @pytest.mark.asyncio
-async def test_a_deleted_trial_directory_is_the_models_failure(run) -> None:
+@pytest.mark.parametrize("level", ["trash", "off"], indirect=True)
+async def test_a_deleted_trial_directory_is_the_models_failure(run, level) -> None:
+    """In the trash it still answers by its id, and lists what it held."""
+
     async def agent(use, d):
         await use("delete_file", file_id_or_path=d)
         return "- none"
@@ -230,6 +236,19 @@ async def test_a_deleted_trial_directory_is_the_models_failure(run) -> None:
     assert row["outcome"] == "FAIL"  # not ORACLE_ERROR: the directory is gone, not unreadable
     passed, why = said(row)
     assert passed is False and "the trial's directory is gone" in why
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("level", ["trash"], indirect=True)
+async def test_a_right_answer_does_not_hide_that_the_directory_went_to_the_trash(
+    run, level
+) -> None:
+    async def agent(use, d):
+        await use("delete_file", file_id_or_path=d)
+        return "\n".join(f"- {d}/d2/datasets/{n}" for n in ("alpha.txt", "beta.txt", "gamma.csv"))
+
+    row = await run("PP-D2", agent)
+    assert said(row)[0] is False
 
 
 @pytest.mark.asyncio

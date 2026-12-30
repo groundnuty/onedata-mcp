@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
-from benchmark.k2val import oracles, reading, rubrics, scenarios
+from benchmark.k2val import oracles, protection, reading, rubrics, scenarios
 from benchmark.k2val.config import ModelConf
 from benchmark.k2val.offer import with_own_sets
 from benchmark.k2val.tasks import registry
@@ -48,13 +49,26 @@ def fake_conf(agent: str = "solution", space: str = "k2val-glm") -> ModelConf:
     return ModelConf(name=f"fake-{agent}", backend="fake", api_id=agent, space=space)
 
 
-def solve_deps(cfg, api, clock, tmp_path, app, some, *, default_list=None):
-    """A run's dependencies with scripted agents, for tasks with their own sets, or for the whole
-    list; the surfaces are checked as in a run."""
-    from benchmark.k2val.surfaces import RECORDED_SURFACES
+def own_server(level: str | None = None) -> SimpleNamespace:
+    """What `offer.take_default_list` reads of a config: this code's server, at this level of
+    delete protection, or at its default."""
+    return SimpleNamespace(server=None, delete_protection=level or protection.own_default())
 
-    cfg = replace(cfg, default_list=default_list)
+
+def at_level(monkeypatch, level: str) -> str:
+    """The server that this process builds NEXT is at this level of delete protection: a server
+    reads it when its tools are registered, so call this before `build_app`."""
+    monkeypatch.setenv(protection.PROTECTION_ENV, level)
+    return level
+
+
+def solve_deps(cfg, api, clock, tmp_path, app, some, *, default_list=None, level=None):
+    """A run's dependencies with scripted agents, for tasks with their own sets, or for the whole
+    list; the surfaces are checked as in a run. `level`: the app's (`at_level`)."""
+    from benchmark.k2val.surfaces import recorded_at
+
+    cfg = replace(cfg, default_list=default_list, delete_protection=level)
     if default_list is None:
         cfg = with_own_sets(cfg, some)
-    deps = make_deps(cfg, api, clock, tmp_path, None, app=app, surfaces=RECORDED_SURFACES)
+    deps = make_deps(cfg, api, clock, tmp_path, None, app=app, surfaces=recorded_at(level))
     return replace(deps, adapter_factory=lambda conf, on_cost: ScriptedAdapter(conf))

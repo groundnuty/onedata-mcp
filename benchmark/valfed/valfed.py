@@ -1151,6 +1151,7 @@ async def _fixture_check(cfg: Any) -> None:
     from benchmark.k2val.federation import FedApi
     from benchmark.k2val.fixtures import FileSpec, FixtureBuilder, FixtureSpec
     from benchmark.k2val.scenarios import SCENARIOS
+    from benchmark.k2val.trash import TRASH
 
     fed = FedApi.from_conf(cfg.federation, read_federation_secrets(cfg.federation))
     builder = FixtureBuilder(fed, SMOKE_SPACE, REAL_CLOCK)
@@ -1213,7 +1214,8 @@ async def _fixture_check(cfg: Any) -> None:
     finally:
         problems += [f"sweep: {p}" for p in await builder.sweep_space()]
     root = await fed.lookup("owner", f"/{SMOKE_SPACE}")
-    remaining = [k.get("name") for k in await fed.children("owner", root)]
+    names = [k.get("name") for k in await fed.children("owner", root)]
+    remaining = [n for n in names if n != TRASH]  # the trash itself stays (design/69)
     print(f"{SMOKE_SPACE} after the check: {len(remaining)} entries")
     if problems or remaining:
         raise ValfedError(f"fixture check: problems {problems}, left {remaining}")

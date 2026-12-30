@@ -20,7 +20,7 @@ from benchmark.k2val.ppam_scenarios import PP_SCENARIOS
 from benchmark.k2val.scenarios import SCENARIOS
 from benchmark.k2val.tasks.model import File, Rule
 from benchmark.k2val.tasks.registry import load_extra
-from test.unit.k2val.task_support import EXAMPLES, add_task, one_tls_context
+from test.unit.k2val.task_support import EXAMPLES, add_task, one_tls_context, own_server
 
 IDS = {"owner": "pOwnerId", "local": "pLocalId"}
 SECRET = "guardedword"
@@ -252,7 +252,7 @@ def scanned(cfg, conf, own, api, fed, clock, tools_app, monkeypatch, tmp_path):
     """The whole scan of one config, through the real tools on the fake federation."""
     one_tls_context(monkeypatch)
     fed.list_spaces = True
-    listed = offer.take_default_list(SimpleNamespace(server=None))
+    listed = offer.take_default_list(own_server())
     cfg = replace(cfg, default_list=listed)
 
     @contextlib.asynccontextmanager

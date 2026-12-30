@@ -13,6 +13,7 @@ from benchmark.k2val import runner
 from benchmark.k2val.artefact import read_trials, write_trial
 from benchmark.k2val.config import ConfigError, parse_config
 from benchmark.k2val.legs import make_api_adapter_factory
+from benchmark.k2val.protection import own_default
 from benchmark.k2val.report import build_report
 from benchmark.k2val.runner import run_sweep
 from benchmark.k2val.scenarios import SCENARIOS
@@ -112,6 +113,7 @@ def test_run_json_and_the_report_name_the_configs_that_had_it(
     assert json.loads((run / "run.json").read_text())[KEY] == both
     assert "design/10): glm\n" in (tmp_path / "research" / "k2val-r.md").read_text()
     ran = {"split_text_and_calls": True, "small_model_gates": ()}
+    ran["delete_protection"] = own_default()
     write_trial(art("glm", "V4", 0, "PASS", **ran), run)
     before = {p.name: p.read_text() for p in run.iterdir()}
     capsys.readouterr()

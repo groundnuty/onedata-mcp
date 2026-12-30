@@ -64,9 +64,11 @@ class Listing:
         self.description = "the checkout's words"
         self.fail: str | None = None
         self.calls: list[tuple] = []
+        self.level: str | None = None
 
-    def __call__(self, checkout, python, tools, *, preview):
+    def __call__(self, checkout, python, tools, *, preview, protection):
         self.calls.append((checkout, python, tuple(tools), preview))
+        self.level = protection
         if self.fail:
             raise sut.ServerUnderTestError(self.fail)
         rows = [

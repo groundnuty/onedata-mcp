@@ -29,14 +29,15 @@ from fastmcp import FastMCP
 
 from benchmark.k2val.config import K2valConfig, check_hosts, read_federation_secrets
 from benchmark.k2val.copy_scenarios import COPY_LIMIT_MB
+from benchmark.k2val.protection import set_here
 from onedata_mcp.api.files import COPY_MAX_ENV
-from onedata_mcp.small_model_gates import GATES_ENV
 
 MODULE_NAMES = ("files", "harvesters", "metadata", "qos", "readiness", "spaces", "transfers")
 # the modules main gives the preview flag to (`register_module(mcp, experimental=...)`; a drift
 # test reads main): registered here as main registers them with the flag on
 PREVIEW_MODULES = ("files", "harvesters", "spaces")
 
+_SET_HERE = frozenset({"ONEDATA_MCP_DOTENV", COPY_MAX_ENV})
 _ENV_FROM_HOSTS = {
     "ONEDATA_ONEPROVIDER_HOST": "ONEDATA_ONEPROVIDER_HOST (effective)",
     "ONEDATA_ONEZONE_HOST": "ONEDATA_ONEZONE_HOST (effective)",
@@ -54,9 +55,12 @@ def configure_environment(cfg: K2valConfig) -> None:
     env["ONEDATA_ONEZONE_TOKEN"] = secrets.onezone_token.reveal()
     env["ONEDATA_ALLOW_INSECURE_TLS"] = "true" if cfg.federation.allow_insecure_tls else "false"
     env[COPY_MAX_ENV] = str(COPY_LIMIT_MB)  # CPb: a file over the limit that is still small
-    for name in ("ONEDATA_MCP_NODE_NAMES", "ONEDATA_MCP_TOOLS", "ONEDATA_MCP_MATURITY"):
-        env.pop(name, None)  # the allow-list is applied per scenario, not at launch
-    env.pop(GATES_ENV, None)  # the small-model gates are each config's own (`ModelConf.gates`)
+    # No other setting of the caller's shell reaches the server: the allow-list is applied per
+    # scenario, not at launch, the small-model gates are each config's own (`ModelConf.gates`),
+    # and what is deleted is kept as long as the server keeps it by itself.
+    for name in [n for n in env if n.startswith("ONEDATA_MCP_") and n not in _SET_HERE]:
+        del env[name]
+    set_here(cfg.delete_protection)
     check_hosts({label: env.get(var, "") for var, label in _ENV_FROM_HOSTS.items()})
 
 

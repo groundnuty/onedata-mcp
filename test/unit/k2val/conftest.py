@@ -205,7 +205,17 @@ def api(fed: FakeFed, clock: FakeClock) -> FedApi:
 
 
 @pytest.fixture
-def tools_app(monkeypatch: pytest.MonkeyPatch):
+def level(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str | None:
+    """The level of delete protection of the app that `tools_app` builds, as a run records it: with
+    `parametrize("level", [...], indirect=True)`; else the server's own, and None."""
+    from test.unit.k2val.task_support import at_level
+
+    wanted = getattr(request, "param", None)
+    return at_level(monkeypatch, wanted) if wanted else None
+
+
+@pytest.fixture
+def tools_app(monkeypatch: pytest.MonkeyPatch, level: str | None):
     """The in-process server with the real tool modules, pointed at the fake local provider
     (the file-tool scenarios' full trials, test_scenarios_{fa,lc,cd}.py)."""
     from benchmark.k2val.app import build_app
