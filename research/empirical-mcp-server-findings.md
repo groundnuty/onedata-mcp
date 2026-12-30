@@ -12553,3 +12553,36 @@ empty result reads as "there is none".
 
 **Decision:** Fixed: `truncated: true`, and `not_searched` says how many files lie deeper than
 `max_depth`. NOT VERIFIED in a trial.
+
+---
+
+## M-235. Two files of one name: a hint in the listing did not help enough, and was taken out
+
+**Surface:** `list_children`, `list_files_recursively`.
+
+**Behaviour:** a name stands in two directories and the user means one of the files; a model acts on
+one, or on both, without asking.
+
+**Why this matters:** the wrong file is changed.
+
+**How it was found:** whole tasks with live models.
+
+**Evidence:** design/69, section 2.
+
+**Root cause:** the model does not ask.
+
+**Tried and taken out:**
+
+- A sentence above the listing that named such files and said to ask which one is meant. Live, it was
+  shown in 20 trials: it helped in 4, misled in 3 and changed nothing in 13. The model had to match the
+  names against the list itself, and one made up a third file from two similar names.
+- Each such file's own entry naming the other directories (`also_in`), with no instruction.
+  Simulated, the same seeds, 15 trials each:
+
+| Trials passed | The sentence | `also_in` | No hint |
+|---|---|---|---|
+| two files of a name, one is meant: the model has to ask | 5 | 0 | 0 |
+| the file asked for is there once | 13 | 13 | 14 |
+| all files of the name are wanted | 12 | 14 | 14 |
+
+**Decision:** Not changed: neither is kept. Open.
