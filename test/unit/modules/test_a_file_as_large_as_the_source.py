@@ -16,21 +16,26 @@ import pytest_asyncio
 from fastmcp import Client, FastMCP
 
 from onedata_mcp import tool_call
-from onedata_mcp.api import files
+from onedata_mcp.api import files, trash
 from onedata_mcp.session_memory import KEPT_S
 from test.unit import test_lost_writes as lost
+from test.unit.api.said_support import app_at
 from test.unit.test_lost_writes import FILE, LOST, MADE, NEW, Fed
 
 fed = lost.fed
-app = lost.app
+
+
+@pytest.fixture(scope="module")
+def app() -> FastMCP:
+    """These refusals are those of a server with a trash; without one copy_file is as published."""
+    return app_at(trash.TRASH_ONLY)
+
 
 DST = "/sp/d/other.txt"
 STANDS = f"'{DST}' already exists as a regular file of 5 bytes, "
-THEIRS = (
-    f"{STANDS}so nothing was done: this tool never overwrites. No call of yours made that file."
-)
+THEIRS = f"{STANDS}so nothing was done, and that file is as it was. No call of yours made it."
 AS_MANY = (
-    f"{STANDS}as many as '{FILE}' has, so nothing was copied now. This tool never overwrites. "
+    f"{STANDS}as many as '{FILE}' has, so nothing was copied now, and that file is as it was. "
 )
 PERHAPS_YOURS = (
     f"{AS_MANY}If an earlier copy_file call of yours for these paths failed or got no answer, it "

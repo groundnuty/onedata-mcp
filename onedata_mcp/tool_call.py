@@ -148,6 +148,19 @@ def say(note: str) -> None:
         call.said.append(note)
 
 
+@contextlib.contextmanager
+def unsaid() -> Iterator[None]:
+    """For writes that serve the server's own ends, its trash: what is found out after a lost answer
+    stays out of the tool's answer. An error is raised as ever."""
+    call = _CURRENT.get()
+    kept = len(call.said) if call is not None else 0
+    try:
+        yield
+    finally:
+        if call is not None:
+            del call.said[kept:]
+
+
 async def offers(tool: str) -> bool:
     """Whether the client now calling is offered `tool`; not known, so false, outside a call."""
     call = _CURRENT.get()

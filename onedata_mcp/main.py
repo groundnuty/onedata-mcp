@@ -4,6 +4,7 @@ import sys
 
 from fastmcp import FastMCP
 
+from onedata_mcp.api import trash
 from onedata_mcp.config import get_node_names
 from onedata_mcp.experimental import experimental_enabled
 from onedata_mcp.inputs import InputNames
@@ -84,6 +85,8 @@ def _create_onedata_mcp_server() -> FastMCP:
     get_node_names()
     # Likewise on what ONEDATA_MCP_SMALL_MODEL_GATES cannot hold (design/49).
     logger.info("Small-model gates on: %s", ", ".join(sorted(gates_on())) or "none")
+    # And on what says how much is kept of what is deleted (design/69).
+    logger.info("Delete protection: %s", trash.protection().level)
 
     # Opt-in un-validated candidates (new tools + enriched instructions/docstrings)
     # gated behind ONEDATA_MCP_EXPERIMENTAL. Off by default → validated surface.

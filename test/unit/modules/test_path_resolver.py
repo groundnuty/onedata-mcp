@@ -16,7 +16,9 @@ import pytest
 from fastmcp import Client, FastMCP
 from pytest_httpx import HTTPXMock
 
+from onedata_mcp.api import trash
 from onedata_mcp.api.files import _shown
+from onedata_mcp.inputs import InputNames
 from onedata_mcp.modules import files as files_module
 from onedata_mcp.modules import metadata as metadata_module
 from onedata_mcp.modules import qos as qos_module
@@ -35,11 +37,14 @@ def _env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ONEDATA_ONEZONE_HOST", "https://onezone.example")
     monkeypatch.setenv("ONEDATA_ONEZONE_TOKEN", "token")
     monkeypatch.setenv("ONEDATA_ALLOW_INSECURE_TLS", "false")
+    # How a path is resolved is what is pinned here: delete_file's trash is in test_trash.py
+    monkeypatch.setenv(trash.LEVEL_ENV, trash.OFF)
 
 
 @pytest.fixture
 def server() -> FastMCP:
     mcp = FastMCP(name="onedata-mcp-test")
+    mcp.add_middleware(InputNames())
     files_module.register_module(mcp)
     qos_module.register_module(mcp)
     metadata_module.register_module(mcp)
@@ -131,7 +136,10 @@ BY_ID_OR_PATH: dict[str, tuple[Any, list[tuple[str, str]]]] = {
         lambda v: {"file_id_or_path": v},
         [("GET", "/data/FID"), ("GET", "/data/FID/content")],
     ),
-    "delete_file": (lambda v: {"file_id_or_path": v}, [("DELETE", "/data/FID")]),
+    "delete_file": (
+        lambda v: {"file_id_or_path": v},
+        [("GET", "/data/FID"), ("DELETE", "/data/FID")],
+    ),
     "get_file_metadata": (
         lambda v: {"file_id_or_path": v, "metadata_types": ["json"]},
         [("GET", "/data/FID/metadata/json")],
@@ -158,6 +166,7 @@ BY_ID_OR_PATH: dict[str, tuple[Any, list[tuple[str, str]]]] = {
         lambda v: {"file_id_or_path": v, "expression": "anyStorage"},
         [
             ("POST", "/spaces/s0/evaluate_qos_expression"),
+            ("POST", "/spaces/s0/evaluate_qos_expression"),  # its sites (design/69)
             ("POST", "/qos_requirements"),
             ("GET", "/qos_requirements/q1"),  # its status, read by the tool (M-99, design/26)
         ],
@@ -314,6 +323,7 @@ async def test_a_path_only_tool_resolves_a_relative_path_under_the_root_as_it_di
 TARGET = "pLocal0123456789abcdef"
 REPLICATION_AFTER_LOOKUP = [
     ("GET", "/spaces/s0"),
+    ("GET", "/spaces/s0"),  # the sites that the file's metadata may name (design/69)
     ("POST", "/transfers"),
     ("GET", "/data/FID/distribution"),
 ]

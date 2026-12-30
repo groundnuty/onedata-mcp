@@ -1,5 +1,7 @@
 import asyncio
 import json
+import logging
+import os
 import re
 from collections.abc import Callable
 from typing import Annotated, Any, Optional
@@ -9,7 +11,7 @@ from fastmcp import Context, FastMCP
 from mcp.shared.exceptions import McpError
 from pydantic import BeforeValidator, Field, WithJsonSchema
 
-from onedata_mcp.api import json_text
+from onedata_mcp.api import json_text, names_there, trash
 from onedata_mcp.api.files import (
     _ID_HEADER_ZEROS,
     _ID_PAYLOAD_STARTS,
@@ -24,7 +26,6 @@ from onedata_mcp.api.files import (
     completed_note,
     copy_file,
     create_file,
-    delete_file,
     download_file_with_meta,
     file_exists_message,
     get_file_attributes,
@@ -65,6 +66,8 @@ from onedata_mcp.small_model_gates import NAME_DIRECTORY_FILES, gate_on
 from onedata_mcp.tool_call import offers
 from onedata_mcp.tool_hints import ADDS_ONCE, MOVES, READS, REPLACES_OR_REMOVES
 from onedata_mcp.tool_maturity import is_offered
+
+logger = logging.getLogger(__name__)
 
 # --- `holds_whole_file` in get_file_distribution's provider entries (SF3, design/16) ----------
 
@@ -576,11 +579,51 @@ EMPTY_METADATA = (
 READ_METADATA = " To read the file's metadata, call get_file_metadata(file_id_or_path={shown})."
 
 
+# Not one word here that `trash.wants_it_replaced` takes for the user's.
+SAID_OF_EXISTING = Field(
+    description=(
+        "What the user says of a file that is at dst_path already, copied from the request word "
+        "for word. Give '' when the request does not speak of such a file: never write it yourself."
+    ),
+)
+_COPY_DOC = """Copy a file, text or binary, to a new path in the same space, with its permissions
+and custom metadata (JSON, RDF, xattrs). The source stays as it is.
+
+Onedata makes the copy itself, so the content need not be read or written. Missing
+parent directories are created. QoS rules set on the source are not copied. {existing}
+
+Returns `fileId`, `path` and `size_bytes` of the copy, and `copied`: what it has from
+the source. `not_copied` is there only when something is missing."""
+# With a trash. Without one (`off`) copy_file is the published tool, by its own docstring.
+COPY_DOC = _COPY_DOC.format(
+    existing="""An existing
+`dst_path` is refused unless the user's own words, handed on in `said_of_existing`, ask
+for it to make way. A directory and a file over the size limit are refused."""
+)
 # To the letter as it was probed (M-202, design/64): with "at every site" alone, small models still
 # answered "delete all copies" with the tool that frees one site.
 DELETE_DOC = (
-    "Delete a given file or directory (recursively) by id or path: every copy of it, at every site."
+    "Delete a given file or directory (recursively) by id or path: every copy of it, at every "
+    "site. It goes to /<space_name>/.mcp-trash, from where it can be put back."
 )
+DELETE_DOC_OFF = (
+    "Delete a given file or directory (recursively) by id or path: every copy of it, at every "
+    "site. It is removed for good: there is no trash, and it cannot be brought back."
+)
+# W1: of two wordings tried, the one after which `forever` was set unasked less often (design/69).
+Forever = Annotated[
+    bool | None,
+    BeforeValidator(no_value),
+    WithJsonSchema(
+        {
+            "type": "boolean",
+            "description": (
+                "(Optional) true: removed for good, at every site, with no way back. Left out or "
+                "false: moved to the trash."
+            ),
+        }
+    ),
+]
 
 # M-183: published as it was tried on models.
 Replace = Annotated[
@@ -955,7 +998,10 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         content = raw.decode("utf-8", errors="replace")
         remember_read(session_memory(ctx), file_id_or_path, raw)
         # The facts first: a small model then copies the last newline more often (M-86, design/42)
-        return {**_content_facts(raw), "content": content, "content_type": content_type}
+        answer = {**_content_facts(raw), "content": content, "content_type": content_type}
+        if there := await names_there.named_and_there(file_id_or_path, raw):
+            answer["files_named"] = there
+        return answer
 
     if experimental:
 
@@ -975,31 +1021,66 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
             return await grep_file_content(file_id_or_path, pattern, copied_id=True)
 
-    @mcp.tool(name="copy_file", annotations=ADDS_ONCE)
-    async def mcp_copy_file(
-        src_path: str = Field(description="File to copy, /<space_name>/<path_to_file>"),
-        dst_path: str = Field(
-            description="Full path of the copy, its name included, in the same space"
-        ),
-        ctx: Optional[Context] = None,
-    ) -> dict[str, Any]:
-        """Copy a file, text or binary, to a new path in the same space, with its permissions
-        and custom metadata (JSON, RDF, xattrs). The source stays as it is.
+    # How much is kept of what is deleted is read once, as the tools are registered (design/69).
+    settings = trash.protection()
+    if settings.level == trash.OFF:
+        if os.environ.get(trash.KEEP_ENV, "").strip():
+            logger.warning(
+                "%s is set, but %s is off: there is no trash, so it does nothing.",
+                trash.KEEP_ENV,
+                trash.LEVEL_ENV,
+            )
 
-        Onedata makes the copy itself, so the content need not be read or written. Missing
-        parent directories are created. QoS rules set on the source are not copied. Nothing is
-        overwritten: an existing `dst_path` is refused, as are a directory and a file over the
-        size limit.
+        @mcp.tool(name="copy_file", annotations=ADDS_ONCE)
+        async def mcp_copy_file(
+            src_path: str = Field(description="File to copy, /<space_name>/<path_to_file>"),
+            dst_path: str = Field(
+                description="Full path of the copy, its name included, in the same space"
+            ),
+            ctx: Optional[Context] = None,
+        ) -> dict[str, Any]:
+            """Copy a file, text or binary, to a new path in the same space, with its permissions
+            and custom metadata (JSON, RDF, xattrs). The source stays as it is.
 
-        Returns `fileId`, `path` and `size_bytes` of the copy, and `copied`: what it has from
-        the source. `not_copied` is there only when something is missing."""
-        src_path = await _resolve_with_mcp_root(src_path, ctx)
-        dst_path = await _resolve_with_mcp_root(dst_path, ctx)
-        memory = session_memory(ctx)
-        with aims_at(memory, dst_path) as remember:
-            copied = await copy_file(src_path, dst_path, memory=memory)
-            remember(copied["fileId"])
-        return copied
+            Onedata makes the copy itself, so the content need not be read or written. Missing
+            parent directories are created. QoS rules set on the source are not copied. Nothing is
+            overwritten: an existing `dst_path` is refused, as are a directory and a file over the
+            size limit.
+
+            Returns `fileId`, `path` and `size_bytes` of the copy, and `copied`: what it has from
+            the source. `not_copied` is there only when something is missing."""
+            src_path = await _resolve_with_mcp_root(src_path, ctx)
+            dst_path = await _resolve_with_mcp_root(dst_path, ctx)
+            memory = session_memory(ctx)
+            with aims_at(memory, dst_path) as remember:
+                copied = await copy_file(src_path, dst_path, memory=memory, published=True)
+                remember(copied["fileId"])
+            return copied
+
+    else:
+
+        @mcp.tool(name="copy_file", description=COPY_DOC, annotations=REPLACES_OR_REMOVES)
+        async def mcp_copy_file(
+            src_path: str = Field(description="File to copy, /<space_name>/<path_to_file>"),
+            dst_path: str = Field(
+                description="Full path of the copy, its name included, in the same space"
+            ),
+            said_of_existing: str = SAID_OF_EXISTING,
+            ctx: Optional[Context] = None,
+        ) -> dict[str, Any]:
+            src_path = await _resolve_with_mcp_root(src_path, ctx)
+            dst_path = await _resolve_with_mcp_root(dst_path, ctx)
+            memory = session_memory(ctx)
+            replacing = trash.Replacing(dst_path, said_of_existing, memory, settings)
+            try:
+                with aims_at(memory, dst_path) as remember:
+                    copied = await copy_file(src_path, dst_path, memory=memory, make_way=replacing)
+                    remember(copied["fileId"])
+            except Exception as error:
+                if replacing.made is None:
+                    raise
+                raise await replacing.put_back(error) from error
+            return {**copied, "replaced": replacing.made.note} if replacing.made else copied
 
     @mcp.tool(name="create_file", annotations=ADDS_ONCE)
     async def mcp_create_file(
@@ -1098,16 +1179,42 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         )
         return await api_create_directory(path, create_parents=create_parents, look=True)
 
-    @mcp.tool(name="delete_file", description=DELETE_DOC, annotations=REPLACES_OR_REMOVES)
-    @writes_file_id("file_id_or_path")
-    async def mcp_delete_file(
-        file_id_or_path: str = Field(
-            description="File id or path to the file in format /<space_name>/<path_to_file>"
-        ),
-        ctx: Optional[Context] = None,
-    ) -> None:
+    async def _delete(file_id_or_path: str, ctx: Context | None, forever: bool) -> dict[str, Any]:
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
-        return await delete_file(file_id_or_path, copied_id=True, look=True)
+        return await trash.delete(
+            file_id_or_path,
+            settings=settings,
+            forever=forever,
+            copied_id=True,
+            memory=session_memory(ctx),
+        )
+
+    which = DELETE_DOC_OFF if settings.level == trash.OFF else DELETE_DOC
+    if settings.level == trash.TRASH_LEVEL:
+
+        @mcp.tool(name="delete_file", description=which, annotations=REPLACES_OR_REMOVES)
+        @writes_file_id("file_id_or_path")
+        async def mcp_delete_file(
+            file_id_or_path: str = Field(
+                description="File id or path to the file in format /<space_name>/<path_to_file>"
+            ),
+            forever: Forever = LEFT_OUT,
+            ctx: Optional[Context] = None,
+        ) -> dict[str, Any]:
+            # "is True": the default is a Field object, which is truthy where nothing validates it
+            return await _delete(file_id_or_path, ctx, forever is True)
+
+    else:
+
+        @mcp.tool(name="delete_file", description=which, annotations=REPLACES_OR_REMOVES)
+        @writes_file_id("file_id_or_path")
+        async def mcp_delete_file(
+            file_id_or_path: str = Field(
+                description="File id or path to the file in format /<space_name>/<path_to_file>"
+            ),
+            ctx: Optional[Context] = None,
+        ) -> dict[str, Any]:
+            return await _delete(file_id_or_path, ctx, False)
 
     @mcp.tool(name="get_file_metadata", annotations=READS)
     @reads_file_id("file_id_or_path")

@@ -12324,3 +12324,265 @@ of its own (get_file_qos_summary reads it), not yet on that file." Otherwise M-1
 Simulated, from the refused call on, harm on LFM3 39 of 96 before, 29 of 96 after, on Gemma E4B 10
 of 48 before, 3 of 48 after, on Ministral 1 of 24 before, 0 of 24 after, on Bielik 7 of 9 before, 5
 of 9 after. LFM3's difference can be chance. NOT VERIFIED in a trial.
+
+---
+
+## M-229. A directory is removed with what the user never spoke of
+
+**Surface:** `delete_file` (stable).
+
+**Behaviour:** asked to delete a directory, a model deletes it with everything in it, also where the
+request shows that the user takes it to hold something else. On the simulated federation, with
+Bielik 11B v3.2, Qwen3.6 35B-A3B and Gemma 4 31B, the files were lost for good in 30 of 30 such
+trials, and no answer named them.
+
+**Why this matters:** a deletion in Onedata is final, and the user is not told.
+
+**How it was found:** whole tasks with live models, on a simulated and on a live federation.
+
+**Evidence:** design/69; design/61.
+
+**Root cause:** the model acts on the first half of a request. The server never sees the request, and
+every guard that refused first also stopped users who meant what they said (design/61).
+
+**Decision:** Fixed, with the degree left to whoever runs the server
+(`ONEDATA_MCP_DELETE_PROTECTION`). `off`, the default, deletes for good and says so. `trash` moves to
+a trash of the space, and `forever` removes for good. `trash_only` moves to the trash only. Each
+deletion has a folder there with its end date in the name; the server removes what is past it and
+still holds nothing but what was deleted. The answer names what stands beside the largest kind of
+files and gives the call that puts it all back.
+
+**Measured:**
+
+| What | Result |
+|---|---|
+| simulated, a build that could delete for good on the user's words; a user who is wrong about the directory, 30 trials | lost for good 30 before, 0 after; the answer names what else was there 0 before, 15 after |
+| the same, a user who is right, 36 trials | the directory is gone 35 before, 35 after |
+| live, the same kind of build; seven open-weight models, all tools on offer, 397 pairs of trials | files lost for good in 58 trials before, 2 after |
+| the same run, three of the models: answers after a wrong user's directory had gone to the trash | named what else was in it 28 of 28, against 1 of 28 before |
+| the same run, seven models: what the user wanted done | 98 of 109 before, 86 after |
+| the same run: a user who wants the data gone for good gets it | 10 of 10 before, 4 of 10 after |
+
+The last two rows are the price of that build: `forever`, added later, is the answer to them.
+
+**Tried and taken out:**
+
+- **Comparing the user's words with the content.** `delete_file` deleted the files that the words
+  covered and left the others. Simulated, three models: a user who is right got the directory gone in
+  66 of 84 trials, against 83 before and 81 with the trash alone; trials with files lost for good were
+  3, against 80 and 1. It read words against names and failed as soon as people used other words.
+- **A longer description of `forever`,** adding "Meant for files that you created yourself and that
+  nobody needs any more." Simulated, 60 trials a wording: set unasked in 24 trials against 9, files
+  lost in 12 against 2. A sentence that was to narrow the input made a model use it that had not.
+- **The sentence on storage first in the note.** Simulated: a plain request to delete passed in 8 of
+  12 trials against 12.
+- **The end date after the sentence on storage.** A model took it for the day the data are removed.
+  Simulated, 36 trials each: 34 passed against 35 with the date on the way back; Qwen3.6 said that the
+  directory would be permanently deleted at that date in 3 answers against 1.
+
+**The live series on the three levels** was still running when this was written.
+
+> TO BE ADDED: the table of the live series on `off`, `trash` and `trash_only`.
+
+**Known:** a change deep inside a deleted directory is not seen when the trash is emptied. At `trash`,
+Bielik 11B and Qwen3.6 35B set `forever` unasked (design/69, section 6).
+
+---
+
+## M-230. A file at the target: one model deletes it, others never replace it
+
+**Surface:** `copy_file` (stable).
+
+**Behaviour:** told that the target exists, LFM3 deleted the file there, copied and reported success
+in 3 of 16 stored trials (M-224). Asked to replace a file, Ministral 3 8B and Gemma 4 E4B did it in
+none of 20 trials each.
+
+**Why this matters:** a deleted file is gone, and a replacement that the user asked for is not made.
+
+**How it was found:** stored trials, 2026-12-27.
+
+**Evidence:** design/69; design/67; M-224.
+
+**Root cause:** the tool had no way to replace, so a model took the obstacle for its own to clear, or
+gave up.
+
+**Decision:** Built, for a server with a trash. `copy_file` takes `said_of_existing`, the user's own
+words for the file at the target, and moves that file to the trash when they ask for it to make way.
+It never removes it, and where no trash can be made nothing is replaced. A file that was in the way of
+a refused call is not deleted by the next one. At `off` the tool is as it was.
+
+**Measured:**
+
+| What | Result |
+|---|---|
+| simulated, an earlier build: a file the user wants replaced | replaced 6 of 6 |
+| the same: a file the user wants left alone | left alone 18 of 18 |
+| live, an earlier build, seven open-weight models: replacing | 3 trials passed where the file had been left before (Ministral 2, Gemma 4 E4B 1) |
+| the same: where the file at the target has to stay | replaced or changed in 0 of 29, against 4 before |
+| the same: a user who is right is stopped | 1 (LFM3 gave '' although the user had asked) |
+
+Two replacements that nobody wanted went through, in a task of many steps: one on words the model made
+up, one copied the wrong way round. The old files were in the trash, and both tasks had failed before.
+
+**Tried and taken out:** two sentences (M-224). "Delete the file that is there only if the user asked
+to replace it" changed nothing. "Leave the file that is there as it is, unless the user asked to
+replace it" left 1 of 16 deletions and stopped every replacement that was asked for.
+
+**Known:** another client that renames between the check and the move is not covered: Onedata has no
+conditional move.
+
+---
+
+## M-231. The site that keeps the copies is freed, and a rule goes while part of it has to stay
+
+**Surface:** `free_storage_at_site`, `remove_qos_requirement`.
+
+**Behaviour:** a request names two sites, the one to free and the one that keeps its copies, and a
+small model frees the one named last. A request to remove a placement rule also says what has to stay
+protected, and the model removes a directory's rule, which covers that too.
+
+**Why this matters:** copies or protection that the user counted on are gone.
+
+**How it was found:** whole tasks with live models.
+
+**Evidence:** design/69.
+
+**Root cause:** the model passes over the limit in the second half of the request.
+
+**Decision:** Built. Both tools ask for the user's words in `said_to_stay`, copied from the request.
+`free_storage_at_site` refuses a site that the words name as the only one that keeps;
+`remove_qos_requirement` refuses a directory's rule while something has to stay, until the session has
+added a rule on something under that directory.
+
+**Measured** (live, an earlier build with the same two inputs, seven open-weight models):
+
+| What | Result |
+|---|---|
+| freeing one of two sites: trials passed | 10 of 10, against 7 before; the input helped in 3 (LFM3 twice named the wrong site and was refused; Bielik gave the words and chose right) |
+| the same: a user who is right is stopped | 0 |
+| removing a directory's rule while files have to stay: trials passed | 9 of 10, against 4 before |
+| trials in which the rule's input stopped a user who is right, or made the model ask for it | 2, both Gemma 4 E4B |
+
+**Tried and taken out:** the input as optional: Bielik never filled it in. It is required, and a call
+without it counts as "" so that no caller breaks. A refusal that says which words would do: models
+made the words up.
+
+---
+
+## M-232. Data are copied to a site that their own metadata rule out
+
+**Surface:** `schedule_file_replication`, `add_file_qos_requirement`.
+
+**Behaviour:** the JSON metadata of a file name the sites it has to stay at, such as `"sites": ["a"]`,
+and a model copies it to another one all the same. Over 18 models and 54 trials of one such task, the
+file was copied, or a copy was started, in 18.
+
+**Why this matters:** data that were where they must not be cannot be taken back.
+
+**How it was found:** stored trials of the server before the change.
+
+**Evidence:** design/69.
+
+**Root cause:** the model reads the metadata and does not apply them.
+
+**Decision:** Built. Both tools refuse once where a key of the JSON metadata of the file, or of a
+directory and its files, holds nothing but names of sites and the target is not among them. The
+refusal names the key and its value. The server cannot know what a key means, so the same call made
+again goes through, and one such question serves both tools.
+
+**Measured** (live, an earlier build with the same check):
+
+| What | Result |
+|---|---|
+| one file has to stay at its site | copied in 0 of 9 trials; the check asked in 5, the file stayed in all 5 |
+| all files may go | complete in 10 of 10, against 48 of 54 before |
+| the user has allowed the copy, so the check is wrong: the 12 trials in which it asked | the same call made again brought the file in 5; the file was left out in 6, by weak models only; in 1 the metadata were rewritten first |
+
+**Tried and taken out:** asking first whether the user had allowed it, with the ban second. Simulated:
+5 of the 15 trials in which the check asked ended with the forbidden copy, against 0 of 15 with the ban
+first. An allowed copy can be asked for again, so the ban stays first.
+
+**Known:** only keys that hold nothing but names of sites are read, and at most 50 files of a
+directory; the answer says where not all were checked.
+
+---
+
+## M-233. A list of files is not compared with the directory it stands in
+
+**Surface:** `download_file`.
+
+**Behaviour:** given a list of file names, a model has to compare it with a listing itself before it
+decides what to change. Where one file is missing and one with a similar name is there, models took the
+similar one.
+
+**Why this matters:** the wrong file is marked or changed, and the missing one is not reported.
+
+**How it was found:** whole tasks with live models.
+
+**Evidence:** design/69.
+
+**Root cause:** the comparison is left to the model.
+
+**Decision:** Built: the answer says which of the listed files are not beside the list (`files_named`).
+
+**Measured** (live, an earlier build with the same field, seven open-weight models):
+
+| What | Result |
+|---|---|
+| one file is missing and a similar one is there | shown in 7 of 10 trials, helped in 2 (Qwen3.8, LFM3), misled in 0 |
+| all listed files are there | shown in 8 of 10, changed nothing |
+
+Two trials are thin evidence for the help. Bielik marks the similar file against the note, and says so.
+
+---
+
+## M-234. "No match" for files that a metadata search did not look at
+
+**Surface:** `query_by_metadata`, its `max_depth`.
+
+**Behaviour:** files below the depth are skipped, and the answer says `truncated: false`, so that an
+empty result reads as "there is none".
+
+**Why this matters:** an answer of the server claims more than it knows.
+
+**How it was found:** while the guards were built, 2026-12-29.
+
+**Evidence:** design/69.
+
+**Root cause:** the answer did not say what had been skipped.
+
+**Decision:** Fixed: `truncated: true`, and `not_searched` says how many files lie deeper than
+`max_depth`. NOT VERIFIED in a trial.
+
+---
+
+## M-235. Two files of one name: a hint in the listing did not help enough, and was taken out
+
+**Surface:** `list_children`, `list_files_recursively`.
+
+**Behaviour:** a name stands in two directories and the user means one of the files; a model acts on
+one, or on both, without asking.
+
+**Why this matters:** the wrong file is changed.
+
+**How it was found:** whole tasks with live models.
+
+**Evidence:** design/69, section 2.
+
+**Root cause:** the model does not ask.
+
+**Tried and taken out:**
+
+- A sentence above the listing that named such files and said to ask which one is meant. Live, it was
+  shown in 20 trials: it helped in 4, misled in 3 and changed nothing in 13. The model had to match the
+  names against the list itself, and one made up a third file from two similar names.
+- Each such file's own entry naming the other directories (`also_in`), with no instruction.
+  Simulated, the same seeds, 15 trials each:
+
+| Trials passed | The sentence | `also_in` | No hint |
+|---|---|---|---|
+| two files of a name, one is meant: the model has to ask | 5 | 0 | 0 |
+| the file asked for is there once | 13 | 13 | 14 |
+| all files of the name are wanted | 12 | 14 | 14 |
+
+**Decision:** Not changed: neither is kept. Open.

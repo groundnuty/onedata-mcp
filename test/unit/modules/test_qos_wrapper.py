@@ -13,6 +13,7 @@ import pytest
 from fastmcp import Client, FastMCP
 from pytest_httpx import HTTPXMock
 
+from onedata_mcp.inputs import InputNames
 from onedata_mcp.modules import qos as qos_module
 from onedata_mcp.token_policy import WRITE_TOOL_NAMES
 from onedata_mcp.tool_maturity import ALL_KNOWN, FLAG_GATED
@@ -41,6 +42,7 @@ def qos_mcp(monkeypatch: pytest.MonkeyPatch) -> FastMCP:
 
     monkeypatch.setattr(qos_module, "_file_id_for", file_id_for)
     mcp = FastMCP(name="onedata-mcp-test")
+    mcp.add_middleware(InputNames())
     qos_module.register_module(mcp)
     return mcp
 
@@ -67,7 +69,7 @@ async def test_it_is_a_write_tool_annotated_destructive(qos_mcp: FastMCP) -> Non
         tool = next(t for t in await client.list_tools() if t.name == "remove_qos_requirement")
     assert tool.annotations is not None and tool.annotations.destructiveHint is True
     assert "remove_qos_requirement" in WRITE_TOOL_NAMES
-    assert list(tool.inputSchema["properties"]) == ["qos_id"]  # no list input to cap
+    assert list(tool.inputSchema["properties"]) == ["qos_id", "said_to_stay"]  # no list to cap
 
 
 @pytest.mark.asyncio
@@ -638,6 +640,7 @@ async def test_adding_a_rule_by_a_providers_name_goes_through_and_says_so_last(
         url=f"{SPACE_URL}/evaluate_qos_expression",
         match_json={"expression": "providerId=pLocal0123456789abcdef"},
         json={"matchingStorageBackends": [{"id": "st1"}]},
+        is_reusable=True,  # once more for the sites it names (design/69), where one is added
     )
     if copies == 1:
         httpx_mock.add_response(
@@ -679,6 +682,7 @@ async def test_adding_a_rule_by_a_providers_id_goes_through(
         method="POST",
         url=f"{SPACE_URL}/evaluate_qos_expression",
         json={"matchingStorageBackends": [{"id": "st1"}]},
+        is_reusable=True,  # once more for the sites it names (design/69)
     )
     # since M-99 (design/26) the rule's status is then read by the tool: fulfilled at once
     httpx_mock.add_response(

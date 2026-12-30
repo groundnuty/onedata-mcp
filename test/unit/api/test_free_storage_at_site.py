@@ -13,6 +13,7 @@ from fastmcp import Client, FastMCP
 from pytest_httpx import HTTPXMock
 
 from onedata_mcp.api import lost_writes, site_storage
+from onedata_mcp.inputs import InputNames
 from onedata_mcp.modules import files as file_tools
 from onedata_mcp.modules import qos as qos_tools
 from onedata_mcp.modules import transfers as transfer_tools
@@ -56,8 +57,10 @@ class Fed:
     def _id(n: int) -> str:
         return file_id(f"{n:032x}", SPACE)
 
-    def file(self, name: str, size: int = 100, *, here: int | None = None, there=None) -> str:
-        path = f"{DIR}/{name}"
+    def file(
+        self, name: str, size: int = 100, *, here: int | None = None, there=None, under: str = DIR
+    ) -> str:
+        path = f"{under}/{name}"
         self.ids[path], self.sizes[path] = self._id(len(self.ids) + 1), size
         spans = {HERE: size if here is None else here, THERE: size if there is None else there}
         self.held[path] = {p: [[0, n]] if n else [] for p, n in spans.items()}
@@ -219,6 +222,7 @@ def fed(clock: Clock, httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch) ->
 @pytest.fixture
 def app() -> FastMCP:
     app = FastMCP(name="test")
+    app.add_middleware(InputNames())
     app.add_middleware(ToolCalls())
     file_tools.register_module(app)
     qos_tools.register_module(app)
@@ -268,6 +272,7 @@ async def test_the_answer_names_no_tool_that_is_not_offered(
 ) -> None:
     fed.file("a.dat")
     alone = FastMCP(name="alone")
+    alone.add_middleware(InputNames())
     alone.add_middleware(ToolCalls())
     transfer_tools.register_module(alone)
     _, answer = await _free(alone)
@@ -613,22 +618,63 @@ async def test_the_surface(app: FastMCP) -> None:
         "removed unless another site holds all of each file.\n\nReturns how much was freed, and "
         "which sites hold the files in full."
     )
-    assert set(tool.inputSchema["required"]) == {"file_id_or_path", "site"}
+    assert set(tool.inputSchema["required"]) == {"file_id_or_path", "site", "said_to_stay"}
     texts = tool.description + json.dumps(tool.inputSchema)
     assert not [n for n in (ALL_KNOWN | FLAG_GATED) - {TOOL} if re.search(rf"\b{n}\b", texts)]
     hints = tool.annotations
     assert (hints.destructiveHint, hints.idempotentHint, hints.openWorldHint) == (True, True, False)
 
 
+ENTRY = "/sp/.mcp-trash/20260101-000000-abcd/run"  # a directory that delete_file put there
+
+
 @pytest.mark.asyncio
-async def test_delete_file_says_that_it_acts_at_every_site() -> None:
+@pytest.mark.parametrize("what", ["the file", "its directory"])
+async def test_what_lies_in_the_trash_loses_a_sites_copy_and_no_data(
+    fed: Fed, app: FastMCP, what: str
+) -> None:
+    """A copy elsewhere stays, and so does the entry."""
+    fed.ids[ENTRY] = fed._id(99)
+    path = fed.file("a.dat", under=ENTRY)
+    is_error, answer = await _free(app, path if what == "the file" else ENTRY)
+    assert not is_error, answer
+    assert fed.held[path] == {HERE: [], THERE: [[0, 100]]} and path in fed.ids
+    assert [post["type"] for post in fed.posts] == ["eviction"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("what", ["the file", "its directory"])
+async def test_the_only_complete_copy_in_the_trash_is_not_removed(
+    fed: Fed, app: FastMCP, what: str
+) -> None:
+    """Lying in the trash makes it no less the only one."""
+    fed.ids[ENTRY] = fed._id(99)
+    path = fed.file("a.dat", under=ENTRY, there=0)
+    is_error, said = await _free(app, path if what == "the file" else ENTRY)
+    assert is_error and "the only complete copy of" in said
+    assert not fed.posts and fed.held[path] == {HERE: [[0, 100]], THERE: []}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("level", "then"),
+    [
+        ("off", "It is removed for good: there is no trash, and it cannot be brought back."),
+        ("trash_only", "It goes to /<space_name>/.mcp-trash, from where it can be put back."),
+    ],
+)
+async def test_delete_file_says_that_it_acts_at_every_site(
+    monkeypatch: pytest.MonkeyPatch, level: str, then: str
+) -> None:
     """To the letter as it was probed (M-202): this tool must not be on a list without it. With
     "at every site" alone, or without, small models gave "delete all copies" to this one."""
+    monkeypatch.setenv("ONEDATA_MCP_DELETE_PROTECTION", level)
     app = FastMCP(name="files")
+    app.add_middleware(InputNames())
     file_tools.register_module(app)
     async with Client(app) as client:
         tool = next(t for t in await client.list_tools() if t.name == "delete_file")
     assert tool.description == (
         "Delete a given file or directory (recursively) by id or path: every copy of it, at every "
-        "site."
+        f"site. {then}"
     )

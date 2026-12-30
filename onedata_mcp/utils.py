@@ -46,6 +46,8 @@ def _identifier_or_none(value: Any) -> str | None:
 class OnedataError(RuntimeError):
     """Base class for Onedata-related errors."""
 
+    date: str | None = None  # the Date header of the answer that failed: Onedata's time
+
     def __init__(
         self,
         message: str,
@@ -657,6 +659,7 @@ async def request(
                         ),
                         response={"status_code": response.status_code, "body": response_body},
                     )
+                    onedata_error.date = response.headers.get("date")
                     if span is not None:
                         if onedata_error.error_id:
                             span.set_attribute(

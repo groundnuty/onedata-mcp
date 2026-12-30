@@ -99,6 +99,7 @@ def _evaluated(httpx_mock: HTTPXMock, storages: int) -> None:
         method="POST",
         url=f"{BASE}/spaces/{SPACE_ID}/evaluate_qos_expression",
         json={"matchingStorageBackends": [{"id": f"st{i}"} for i in range(storages)]},
+        is_reusable=True,  # through the tool it is asked once more, for its sites (design/69)
     )
 
 

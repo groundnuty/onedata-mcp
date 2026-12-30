@@ -59,11 +59,15 @@ cp .env.example .env
 | `ONEDATA_MCP_NODE_NAMES`       | JSON object of real node name -> declared name (see below). Unset by default.  |
 | `ONEDATA_MCP_DOTENV`           | Set to `0` in the process environment to read no `.env` file (see below).      |
 | `ONEDATA_MCP_SMALL_MODEL_GATES` | Small-model gates to turn on, e.g. `CompleteOwnFile=true,UnquoteRuleValues=true` (README, "Small-model gates"). All off by default. |
+| `ONEDATA_MCP_DELETE_PROTECTION` | `off` (default), `trash` or `trash_only`: whether `delete_file` removes for good or moves to a trash (README, "Delete protection"). |
+| `ONEDATA_MCP_TRASH_KEEP`       | How long the trash keeps something: `<n>h`, `<n>d` or `never` (default `30d`). |
 | `ONEDATA_MCP_REPLICATION_WAIT_S` | Seconds `schedule_file_replication` may read the target's blocks after scheduling (default and maximum 30; `0` reads once). |
 | `ONEDATA_MCP_QOS_WAIT_S`       | Seconds `add_file_qos_requirement` may read a new requirement's status after adding it (default and maximum 30; `0` reads once). |
 | `FASTMCP_LOG_LEVEL`            | Server log level (default `INFO`; `DEBUG` for verbose).                        |
 | `FASTMCP_LOG_FILE`             | If set, logs are also appended to this file.                                   |
 | `MCP_TRANSPORT`                | Set to `http` for the HTTP transport (default is `stdio`). See § 9.            |
+
+**Which delete protection?** `trash_only` where a mistake must not cost data, `trash` where the agent has temporary files to remove and some risk is acceptable, `off` where you confirm every deletion or the data can be had again. No level follows from the model alone (README, "Delete protection"). Naming a file in the request, as in "keep X", helps with most models and with some not at all, so it is no protection. What an agent made itself is lost as easily as what the user had.
 
 ### Reading no `.env` file
 

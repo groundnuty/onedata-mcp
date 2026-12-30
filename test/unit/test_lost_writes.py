@@ -25,7 +25,7 @@ from benchmark.k2val.app import build_app
 from benchmark.k2val.recording import CallRecord
 from benchmark.k2val.scoring import unconfirmed
 from onedata_mcp import tool_call
-from onedata_mcp.api import files, lost_writes, qos, readiness, transfers
+from onedata_mcp.api import files, lost_writes, qos, readiness, transfers, trash
 from onedata_mcp.tool_call import FAILED_BEFORE, NOTHING, ONCE_MORE
 from onedata_mcp.tool_maturity import OFFERED_TOOLS
 from test.unit.k2val.fakefed import (
@@ -171,6 +171,8 @@ def fed(
     monkeypatch.setenv(transfers.REPORT_WAIT_ENV, "0")
     monkeypatch.setattr(lost_writes, "SETTLE_S", 0)
     monkeypatch.setattr(files, "COPY_SETTLE_S", 0)
+    # delete_file is one removal here. With its trash it makes three writes, tried below
+    monkeypatch.setenv(trash.LEVEL_ENV, trash.OFF)
     fake = Fed()
     fake.labels = {LOCAL_ID: {"geo": "EU"}, OWNER_ID: {"geo": "EU"}}
     monkeypatch.setattr(transfers, "_wall", lambda: float(fake.now))
@@ -864,6 +866,100 @@ async def test_a_look_that_hangs_is_cut(
     async with Client(app) as client:
         _, text = await _call(client, "delete_file", {"file_id_or_path": FILE})
     assert text.startswith(f"It is not known whether '{FILE}' was deleted: ")
+
+
+# --- delete_file with its trash: a folder there, its name, its record, the move -------------------
+
+
+@pytest.fixture
+def trashed(fed: Fed, monkeypatch: pytest.MonkeyPatch) -> Fed:
+    monkeypatch.setenv(trash.LEVEL_ENV, trash.TRASH_ONLY)
+    return fed
+
+
+@pytest.fixture
+def trash_app(trashed: Fed) -> FastMCP:
+    """The server with a trash: the level is bound as the tools are registered."""
+    return build_app()
+
+
+def _in_the_trash(fed: Fed) -> bool:
+    node = fed.nodes.get(fed.file)
+    return node is not None and trash.in_trash(fed.path_of(node))
+
+
+def _removed_for_good(fed: Fed) -> bool:
+    return any(sent.startswith("DELETE ") for sent in fed.sent)
+
+
+async def _delete(app: FastMCP) -> tuple[bool, str]:
+    async with Client(app) as client:
+        return await _call(client, "delete_file", {"file_id_or_path": FILE})
+
+
+@pytest.mark.asyncio
+@FAULTS
+@pytest.mark.parametrize(
+    "before", [0, 1, 2, 3], ids=["the folder", "its name", "the record", "the move"]
+)
+async def test_a_write_of_the_trash_that_was_made_is_not_made_twice(
+    trashed: Fed, trash_app: FastMCP, fault: str, before: int
+) -> None:
+    trashed.faults = [(MADE, None)] * before + [(MADE, LOST[fault]())]
+    is_error, text = await _delete(trash_app)
+    assert not is_error, text
+    assert _in_the_trash(trashed) and len(trashed.sent) == 4 and not _removed_for_good(trashed)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("before", [0, 1, 3], ids=["the folder", "its name", "the move"])
+async def test_a_write_of_the_trash_that_was_not_made_is_made_once_more(
+    trashed: Fed, trash_app: FastMCP, before: int
+) -> None:
+    trashed.faults = [(MADE, None)] * before + [(NOT, LOST["timeout"]())]
+    is_error, text = await _delete(trash_app)
+    assert not is_error, text
+    assert _in_the_trash(trashed) and len(trashed.sent) == 5 and not _removed_for_good(trashed)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "faults",
+    [
+        lambda: [(NOT, LOST["timeout"]()), (NOT, LOST["timeout"]())],
+        lambda: [(NOT, error(403, "eacces"))],
+    ],
+    ids=["no answer, twice", "refused"],
+)
+@pytest.mark.parametrize("before", [1, 3], ids=["its name", "the move"])
+async def test_a_move_to_the_trash_that_fails_removes_nothing(
+    trashed: Fed, trash_app: FastMCP, faults: Callable[[], list], before: int
+) -> None:
+    trashed.faults = [(MADE, None)] * before + faults()
+    is_error, text = await _delete(trash_app)
+    assert is_error, text
+    assert trashed.find(FILE) is not None and not _removed_for_good(trashed)
+
+
+@pytest.mark.asyncio
+async def test_a_trash_that_is_refused_removes_nothing(trashed: Fed, trash_app: FastMCP) -> None:
+    trashed.faults = [(NOT, error(403, "eacces"))]
+    is_error, text = await _delete(trash_app)
+    assert is_error and text.startswith(
+        "Nothing was deleted: it could not be put in the trash (not allowed), "
+        "and this call removes nothing for good."
+    )
+    assert trashed.find(FILE) is not None and not _removed_for_good(trashed)
+
+
+@pytest.mark.asyncio
+async def test_a_trash_that_gets_no_answer_removes_nothing_for_good(
+    trashed: Fed, trash_app: FastMCP
+) -> None:
+    trashed.faults = [(NOT, LOST["timeout"]()), (NOT, LOST["timeout"]())]
+    is_error, text = await _delete(trash_app)
+    assert is_error and text.startswith("Nothing was deleted: it could not be put in the trash")
+    assert trashed.find(FILE) is not None and not _removed_for_good(trashed)
 
 
 @pytest.mark.asyncio

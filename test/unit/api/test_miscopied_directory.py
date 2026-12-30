@@ -253,6 +253,8 @@ async def test_writes_and_the_fixtures_answer_as_before_and_ask_nothing_more(
 
 # what each input is given below; a tool with an input not named here fails the test
 GIVEN: dict[str, Any] = {
+    "said_to_stay": "",
+    "said_of_existing": "",
     **dict.fromkeys(("file_id_or_path", "parent_id_or_path", "src_path", "file"), SLIP),
     "path": SLIP,
     "dst_path": f"/{SPACE}/{RIGHT}/other.bin",

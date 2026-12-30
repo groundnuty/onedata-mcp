@@ -396,6 +396,7 @@ async def query_by_metadata(
 
     matches: list[dict[str, Any]] = []
     files_visited = 0
+    too_deep = 0
     read, set_keys = 0, set[str]()  # files whose metadata was read, and the keys on them
     truncated = False
     next_token: str | None = None
@@ -438,6 +439,7 @@ async def query_by_metadata(
             files_visited += 1
             file_path = entry.get("path", "")
             if max_depth and _depth_of(file_path, root_path) > max_depth:
+                too_deep += 1
                 continue
 
             file_id = entry.get("fileId")
@@ -482,6 +484,11 @@ async def query_by_metadata(
         "truncated": truncated,
         "files_visited": files_visited,
     }
+    if too_deep:  # not looked at, so "none" is no answer for them
+        result["truncated"] = True
+        result["not_searched"] = (
+            f"{too_deep} file{'' if too_deep == 1 else 's'} deeper than max_depth={max_depth}"
+        )
     if read_as is not None:
         result["read_as"] = read_as
     if not matches and read:

@@ -1064,6 +1064,12 @@ LIVE_TESTS = {
         "ONEDATA_MCP_LIVE_FILES",
         "ONEDATA_MCP_LIVE_FILES_SPACE",
     ),
+    # the levels of delete protection and the emptying of the trash (design/69)
+    "protection": (
+        "test/live/test_delete_protection_live.py",
+        "ONEDATA_MCP_LIVE_PROTECTION",
+        "ONEDATA_MCP_LIVE_PROTECTION_SPACE",
+    ),
 }
 
 
@@ -1120,6 +1126,11 @@ def transfer_live(home: Home) -> None:
 def files_live(home: Home) -> None:
     """test/live/test_files_live.py (the three file tools of design/13-15) against omcp-live."""
     live_test(home, "files")
+
+
+def protection_live(home: Home) -> None:
+    """test/live/test_delete_protection_live.py (design/69) against omcp-live."""
+    live_test(home, "protection")
 
 
 def require_panel_names(federation: Any) -> None:
@@ -1677,6 +1688,7 @@ COMMANDS = {
     "qos-live": qos_live,
     "transfer-live": transfer_live,
     "files-live": files_live,
+    "protection-live": protection_live,
 }
 
 

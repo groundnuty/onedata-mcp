@@ -136,6 +136,10 @@ def wrong_value_message(tool: str, error: ValidationError) -> str:
     return f"{said}. Nothing was done: correct it and call {tool} again."
 
 
+# An input that no refusal names unless the call did (design/69): a model that reads of it sets it.
+_NOT_LISTED = {"delete_file": ("forever",)}
+
+
 def unknown_input_message(
     tool: str, parameters: Mapping[str, Any], arguments: Mapping[str, Any], error: ValidationError
 ) -> str | None:
@@ -158,7 +162,9 @@ def unknown_input_message(
         for e in error.errors()
         if (name := str(e["loc"][0])) in inputs and e["type"] not in _MISSING
     ]
-    message = f"{tool} has no input {' or '.join(unknown)}. Its inputs are: {', '.join(inputs)}."
+    listed = [n for n in inputs if n in arguments or n not in _NOT_LISTED.get(tool, ())]
+    which = "Its inputs are" if len(listed) == len(inputs) else "What it needs is"
+    message = f"{tool} has no input {' or '.join(unknown)}. {which}: {', '.join(listed)}."
     message += "".join(others)
     closest = _closest(unknown[0], free, lacking) if len(unknown) == 1 else None
     if closest is None:
@@ -176,10 +182,32 @@ def unknown_input_message(
     return message + (f" Corrected, the call is: {call}." if call else "")
 
 
+# Required in the definition, because Bielik left it out where it was optional; a call without it is
+# one that says nothing (design/69).
+LEFT_EMPTY = {
+    "copy_file": ("said_of_existing",),
+    "free_storage_at_site": ("said_to_stay",),
+    "remove_qos_requirement": ("said_to_stay",),
+}
+
+
 class InputNames(Middleware):
-    """Puts `unknown_input_message` in the place of the validator's text, for every tool."""
+    """Puts `unknown_input_message` in the place of the validator's text, for every tool, and fills
+    in an input that a tool asks for and can do without (`LEFT_EMPTY`)."""
 
     async def on_call_tool(self, context: Any, call_next: Any) -> Any:
+        left_empty = LEFT_EMPTY.get(context.message.name, ())
+        tool = (
+            await context.fastmcp_context.fastmcp.get_tool(context.message.name)
+            if left_empty and context.fastmcp_context
+            else None
+        )
+        for name in left_empty:
+            given = context.message.arguments or {}
+            # without a trash copy_file has no such input
+            has_it = tool is None or name in tool.parameters.get("properties", {})
+            if has_it and given.get(name) is None:
+                context.message.arguments = {**given, name: ""}
         try:
             return await call_next(context)
         except ArgumentsRefused as refused:

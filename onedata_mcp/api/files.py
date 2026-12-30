@@ -8,7 +8,7 @@ import re
 import time
 from asyncio.log import logger
 from collections import Counter
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Awaitable, Callable, Iterable, Iterator
 from dataclasses import replace
 from typing import Any, Literal
 from urllib.parse import quote
@@ -1348,6 +1348,45 @@ async def list_files_recursively(
     attributes: Iterable[str] | None = DEFAULT_FILE_ATTRIBUTE_KEYS,
     limit: int,
     token: str | None = None,
+    prefix: str | None = None,
+    start_after: str | None = None,
+    copied_id: bool = False,
+    accepts_id: bool = True,
+    parent_id: str | None = None,
+) -> dict[str, Any]:
+    """One page of the files under a directory, at any depth (`_recursive_page`). Of a space's own
+    listing, what lies in the trash is left out; a page of nothing else is passed over."""
+    asked: dict[str, Any] = {
+        "attributes": attributes,
+        "limit": limit,
+        "prefix": prefix,
+        "copied_id": copied_id,
+        "accepts_id": accepts_id,
+        "parent_id": parent_id,
+    }
+    page = await _recursive_page(parent_id_or_path, token=token, start_after=start_after, **asked)
+    of_a_space: bool | None = None
+    seen = {token}
+    while isinstance(page, dict) and any(map(_in_the_trash, page.get("files") or ())):
+        if of_a_space is None:
+            of_a_space = await _is_a_spaces_own(parent_id_or_path)
+        if not of_a_space:
+            break
+        page["files"] = [f for f in page["files"] if not _in_the_trash(f)]
+        following = page.get("nextPageToken")
+        if page["files"] or not following or following in seen:
+            break
+        seen.add(following)
+        page = await _recursive_page(parent_id_or_path, token=following, **asked)
+    return page
+
+
+async def _recursive_page(
+    parent_id_or_path: str,
+    *,
+    attributes: Iterable[str] | None = DEFAULT_FILE_ATTRIBUTE_KEYS,
+    limit: int,
+    token: str | None = None,
     start_after: str | None = None,
     prefix: str | None = None,
     copied_id: bool = False,
@@ -1403,6 +1442,25 @@ async def list_files_recursively(
         raise
     # a last page without its token (M-53), as list_children's
     return last_page_without_token(_strip_deprecated_fields_in_list(response["body"], "files"))
+
+
+TRASH = ".mcp-trash"  # delete_file's, at the root of each space (`trash`, design/69)
+
+
+def _in_the_trash(entry: Any) -> bool:
+    """Whether an entry of a space's own listing, whose paths are relative, lies in the trash."""
+    return isinstance(entry, dict) and str(entry.get("path")).lstrip("/").startswith(f"{TRASH}/")
+
+
+async def _is_a_spaces_own(file_id_or_path: str) -> bool:
+    """Whether what is listed is a space's own directory; False when that cannot be told."""
+    path = file_id_or_path
+    if not path.startswith("/"):
+        try:
+            path = str((await get_file_attributes(path, attributes=("path",))).get("path"))
+        except Exception:  # noqa: BLE001 - then nothing is left out
+            return False
+    return "/" not in path.strip("/")
 
 
 async def listing_parent_id(
@@ -1763,6 +1821,7 @@ async def file_exists_message(memory: SessionMemory | None, path: str, data: byt
                 "made it. Go on."
             )
     elif memory is not None and file_id and memory.whole(now):
+        _in_the_way(memory, file_id, "create_file call")
         return (
             f"File {path} already exists, and you did not make it: nothing was written. Leave that "
             "file as it is, its metadata too. The task cannot go on: tell the user that this file "
@@ -2234,9 +2293,15 @@ async def _deletion_after_lost_answer(
         lost_writes.made(error, f"nothing is at {shown} now: it is deleted.")
 
 
-async def delete_file(file_id_or_path: str, *, copied_id: bool = False, look: bool = False) -> None:
+async def delete_file(
+    file_id_or_path: str,
+    *,
+    copied_id: bool = False,
+    look: bool = False,
+    shown: str | None = None,
+) -> None:
     """Delete a file or directory. `look`: after a lost answer, look whether it is gone (the MCP
-    tool's)."""
+    tool's). `shown`: its path, for the errors, where an id is given."""
     config = get_oneprovider_config()
     file_id = await _file_id_for(file_id_or_path, "delete", copied_id=copied_id, near=False)
     # Encoded and guarded: an id with a `?` or `#` would otherwise delete the object named by
@@ -2251,7 +2316,7 @@ async def delete_file(file_id_or_path: str, *, copied_id: bool = False, look: bo
     except OnedataApiError as e:
         if not (look and lost_writes.answer_lost(e)):
             raise
-        await _deletion_after_lost_answer(e, file_id_or_path, file_id, send)
+        await _deletion_after_lost_answer(e, shown or file_id_or_path, file_id, send)
 
 
 METADATA_TYPES = ("json", "rdf", "xattrs")
@@ -2586,6 +2651,7 @@ async def _refuse_to_replace(src_path: str, dst_path: str, memory: SessionMemory
             "tell the user what differs."
         )
     if memory is not None and memory.whole(now) and not _aimed_above(memory, dst_path, now):
+        _in_the_way(memory, dst_id, "move")
         raise FileExistsError(
             f"{there}, and you did not make it. Leave {that_file} as it is, its metadata too. The "
             f"task cannot go on: tell the user that {this_file} is in the way."
@@ -2811,7 +2877,12 @@ def copy_max_mb() -> float:
 
 
 async def copy_file(
-    src_path: str, dst_path: str, *, memory: SessionMemory | None = None
+    src_path: str,
+    dst_path: str,
+    *,
+    memory: SessionMemory | None = None,
+    make_way: Callable[[dict[str, Any], str], Awaitable[bool]] | None = None,
+    published: bool = False,
 ) -> dict[str, Any]:
     """Copy one regular file within its space, by Onedata's own copy (CDMI `PUT` with `copy`).
 
@@ -2819,7 +2890,12 @@ async def copy_file(
     symbolic link, a file over the limit, a target that exists. Missing parents are created, as
     create_file does. Afterwards the copy is read by the id Onedata gave it, and only what compares
     equal with the source is called copied. The session's `memory` tells whether an earlier call of
-    it can have made the file that is in the way (`_as_large_as_the_source`)."""
+    it can have made the file that is in the way (`_as_large_as_the_source`).
+
+    `make_way` (the tool's, `trash.Replacing`) is asked about a regular file at the target, once
+    nothing else refuses the copy; where it says that it moved that file aside, the copy goes on.
+    `published`: refuse a target that exists in the published version's words, and remember nothing
+    of it (a server without a trash)."""
     src_space, _ = _parse_space_path(src_path, "src_path")
     dst_space, dst_inner = _parse_space_path(dst_path, "dst_path")
     src, dst = _shown(src_path), _shown(dst_path)
@@ -2847,14 +2923,21 @@ async def copy_file(
             f"timeout would leave an unfinished file at dst_path. {_TELL} Do not create another "
             "file in its place."
         )
-    if there := await _entry_at(dst_path):
+    there = await _entry_at(dst_path)
+    if there and not (
+        make_way is not None and there["type"] == "REG" and await make_way(there, src_id)
+    ):
         if there["type"] == "REG" and there["size"] == size:
             raise FileExistsError(
                 await _as_large_as_the_source(
-                    memory, src_path, dst_path, {**source, "id": src_id}, there
+                    memory, src_path, dst_path, {**source, "id": src_id}, there, published=published
                 )
             )
-        raise FileExistsError(_not_overwritten(dst, there["type"]))
+        if published:
+            raise FileExistsError(_not_overwritten(dst, there["type"], published=True))
+        if of_another := _of_another(memory, dst_path, there):
+            _in_the_way(memory, there.get("fileId"), "copy")
+        raise FileExistsError(_not_overwritten(dst, there["type"], of_another))
     parent, made = dst_path.rsplit("/", 1)[0], ""
     try:
         await get_file_id(parent, "copy a file into")
@@ -2879,7 +2962,7 @@ async def copy_file(
             timeout=COPY_TIMEOUT_S,
         )
     except OnedataApiError as e:
-        raise await _copy_error(e, dst_path, size, made) from e
+        raise await _copy_error(e, dst_path, size, made, published) from e
     try:
         copy_id = json.loads(answer["body"])["objectID"]
         copy = await get_file_attributes(copy_id, attributes=_COPY_READS)
@@ -2923,9 +3006,38 @@ async def _entry_at(path: str) -> dict[str, Any] | None:
     return await get_file_attributes(file_id, attributes=_ENTRY_READS)
 
 
-def _not_overwritten(dst: str, kind: str | None = None) -> str:
+IN_THE_WAY = "was in the way of a call, and the session did not make it"  # the memory's kind
+
+
+def _in_the_way(memory: SessionMemory | None, file_id: Any, call: str) -> None:
+    """A `call` was refused because of this file, which the session did not make: delete_file then
+    does not take the file away at once (design/69). The first such call is the one remembered."""
+    if memory is not None and isinstance(file_id, str):
+        now = _monotonic()
+        first = memory.get(IN_THE_WAY, file_id, now)
+        memory.put(IN_THE_WAY, file_id, (first[0] if first else call, now), now)
+
+
+def _of_another(memory: SessionMemory | None, path: str, there: dict[str, Any]) -> bool:
+    """Whether what is at `path` was surely not put there by a call of this session."""
+    now, there_id = _monotonic(), there.get("fileId")
+    if memory is None or not memory.whole(now) or not isinstance(there_id, str):
+        return False
+    return not (_aimed_above(memory, path, now) or memory.get(_AIMED, there_id, now))
+
+
+def _not_overwritten(
+    dst: str, kind: str | None = None, of_another: bool = False, published: bool = False
+) -> str:
     what = f" as {_KINDS_SHOWN.get(kind, kind)}" if kind else ""
-    why = _COPY_NAME if kind == "DIR" else f"This tool never overwrites. {_TELL}"
+    if of_another and kind != "DIR":  # the words of create_file and move_file (M-177, M-185)
+        return (
+            f"{dst} already exists{what}. You did not make it: nothing was copied. The task ends "
+            "here. Leave that file as it is, its metadata too, and tell the user that it is in the "
+            "way."
+        )
+    never = "This tool never overwrites." if published else "It was not overwritten."
+    why = _COPY_NAME if kind == "DIR" else f"{never} {_TELL}"
     return f"{dst} already exists{what}, so nothing was copied. {why}"
 
 
@@ -2935,21 +3047,29 @@ async def _as_large_as_the_source(
     dst_path: str,
     source: dict[str, Any],
     there: dict[str, Any],
+    *,
+    published: bool = False,
 ) -> str:
     """The refusal of a target that is as large as the source. A second call after one that was cut
     off finds its own copy, and was told that no copy was made (M-175); any other target is not a
     copy, and models that were told of that case took it for one (M-228). So the first is told only
     where an earlier call of the session was to put something there, or where that is not known."""
-    src, dst, now, dst_id = _shown(src_path), _shown(dst_path), _monotonic(), there.get("fileId")
+    src, dst = _shown(src_path), _shown(dst_path)
     exists = f"{dst} already exists as a regular file of {byte_count(there['size'])}"
-    known = memory is not None and memory.whole(now) and isinstance(dst_id, str)
-    if known and not (_aimed_above(memory, dst_path, now) or memory.get(_AIMED, dst_id, now)):
+    if _of_another(memory, dst_path, there):
+        if published:
+            return (
+                f"{exists}, so nothing was done: this tool never overwrites. No call of yours made "
+                f"that file.{await _set_on_the_source_alone(src, source, there)}"
+            )
+        _in_the_way(memory, there.get("fileId"), "copy")
         return (
-            f"{exists}, so nothing was done: this tool never overwrites. No call of yours made "
-            f"that file.{await _set_on_the_source_alone(src, source, there)}"
+            f"{exists}, so nothing was done, and that file is as it was. No call of yours made "
+            f"it.{await _set_on_the_source_alone(src, source, there)}"
         )
+    as_it_was = ". This tool never overwrites." if published else ", and that file is as it was."
     return (
-        f"{exists}, as many as {src} has, so nothing was copied now. This tool never overwrites. "
+        f"{exists}, as many as {src} has, so nothing was copied now{as_it_was} "
         "If an earlier copy_file call of yours for these paths failed or got no answer, it made "
         "this file: tell the user that the copy is there. If not, tell the user that a file was "
         "there already."
@@ -2981,7 +3101,12 @@ async def _read_by(what: str, tool: str) -> str:
 RULE_READ_S = 5.0  # for a read that only adds to a refusal
 
 
-async def _copy_error(error: OnedataApiError, dst_path: str, size: int, made: str) -> Exception:
+NOTHING_BEFORE = "Nothing was there before this call."  # of a copy's target
+
+
+async def _copy_error(
+    error: OnedataApiError, dst_path: str, size: int, made: str, published: bool = False
+) -> Exception:
     """A failed copy, with what it left at `dst_path`, where nothing was before the request, and
     `made`, the sentence on a directory created for it ("" for none).
     Onedata removes nothing after a failure or a request cut short, and neither does this tool: it
@@ -2989,12 +3114,12 @@ async def _copy_error(error: OnedataApiError, dst_path: str, size: int, made: st
     ACL and mode are written after them."""
     dst = _shown(dst_path)
     if _errno_is(error, "eexist"):
-        return FileExistsError(_not_overwritten(dst))
+        return FileExistsError(_not_overwritten(dst, published=published))
     failed = "The copy failed."
     if error.kind == "timeout":
         failed = f"The copy did not finish within {COPY_TIMEOUT_S:.0f} s and was given up."
     await asyncio.sleep(COPY_SETTLE_S)
-    before = "Nothing was there before this call."
+    before = NOTHING_BEFORE
     try:
         left = await _entry_at(dst_path)
     except Exception:  # noqa: BLE001 - the copy's own failure is the one reported
