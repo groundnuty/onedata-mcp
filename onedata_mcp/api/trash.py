@@ -362,17 +362,10 @@ def _refuse_what_was_in_the_way(file_id: str, memory: SessionMemory | None) -> N
         if memory.get(files.DELETE_ASKED, file_id, now):
             return
         memory.put(files.DELETE_ASKED, file_id, True, now)
-        then = "If the user asked to delete or replace it, make the same call again."
-        if not memory.keeps(files.DELETE_ASKED):
-            then = (
-                "This server's memory is switched off, so it cannot take a second call for the "
-                "user's word: if the user asked to delete or replace it, tell them that this call "
-                "did not delete it."
-            )
         raise ValueError(
             f"Nothing was deleted: this file was in the way of your {call}, and you did not make "
             "it. If the user did not speak of this file, the task ends here: tell the user that "
-            f"it is in the way. {then}"
+            "it is in the way. If the user asked to delete or replace it, make the same call again."
         )
     if held_from_before(memory, files.IN_THE_WAY, file_id):
         raise ValueError(
@@ -670,7 +663,8 @@ async def _move_to_the_trash(
     what became of the thing is looked for by its id and said as delete_file's."""
     try:
         with tool_call.unsaid():
-            await files.move_file(path, lies_at, look=True, memory=memory)
+            # one deletion, one move: a large directory's may outlast the wait for its answer
+            await files.move_file(path, lies_at, look=True, memory=memory, resend=False)
     except OnedataApiError as error:
         if not lost_writes.answer_lost(error):
             raise
@@ -678,7 +672,14 @@ async def _move_to_the_trash(
         if now_at == lies_at:
             return
         why = lost_writes.why(error)
-        if now_at == path:
+        if now_at == path and error.kind is not None:
+            said = (
+                f"It is not known whether {_whole(path)} was deleted: {why}, and it may still be "
+                "at work on it. When the server looked, it was still there. Do not delete it again "
+                "now. Look again in a minute: if it is gone from there, it is in the trash, at "
+                f"{_whole(lies_at)}. Tell the user."
+            )
+        elif now_at == path:
             said = (
                 f"Nothing was deleted: {why}, and it is still at {_whole(path)}. "
                 f"{tool_call.next_step()}"

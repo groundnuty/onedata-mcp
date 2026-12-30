@@ -12586,3 +12586,52 @@ one, or on both, without asking.
 | all files of the name are wanted | 12 | 14 | 14 |
 
 **Decision:** Not changed: neither is kept. Open.
+
+## M-236. A search by metadata has no time limit: 1000 files took 60 s
+
+**Surface:** `find_files_by_metadata`.
+
+**Behaviour:** the search reads the metadata of one file after another, up to 1000 files, and answers
+only at the end. One search that read 1000 files took 60.1 s (2026-12-30, a 25.0 provider on the same
+host, 5-minute load 10).
+
+**Why this matters:** some MCP clients give a call 60 s (M-40). Past it the agent gets nothing, not
+even the matches found, and a repeat takes as long.
+
+**How it was found:** timed live, after the delete measurements showed what one metadata read costs.
+
+**Evidence:** design/70.
+
+**Root cause:** one request a file, one at a time, and no deadline.
+
+**Proposed, not built (a change of behaviour):** read 8 files at once, as the check of site names
+does, which changes no answer; and stop at a deadline well under 60 s, answering with `truncated` and
+the number of files read.
+
+**Decision:** Open. `ONEDATA_MCP_SEARCH_MAX_FILES` sets the number of files, not the time (design/70).
+
+## M-237. A deletion's move that got no answer was sent again, and could be called not done
+
+**Surface:** `delete_file` at `trash` and `trash_only`.
+
+**Behaviour:** where the move to the trash got no answer and the look 2 s later still found the thing
+at its path, the server sent the same move again. If that was not seen made either, it said "Nothing
+was deleted" and to make the same call once more. A move of a large directory can be at work longer
+than the server waits (Onedata 34).
+
+**Why this matters:** a second move of the same thing beside the first, and an agent told that nothing
+happened while it may still happen.
+
+**How it was found:** reading the code, when large directories were to be measured. Not met live: the
+new path showed 2 s after each watched move began.
+
+**Evidence:** design/70; `test/unit/api/test_protection.py`, a move that got no answer.
+
+**Root cause:** the rule that a write which does no harm twice is made once more (design/60) took no
+account of a write that is still at work.
+
+**Fixed:** a deletion's move is sent once. Without an answer and not seen made, the answer says that
+it is not known, that the provider may still be at work, not to delete again, and where the thing will
+be. `move_file` sends an unanswered move again as before.
+
+**Decision:** Fixed (design/70); NOT VERIFIED with a model.

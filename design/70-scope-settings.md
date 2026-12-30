@@ -9,7 +9,7 @@ still meets. Unset, every setting is the value from before.
 
 | Setting | Values | Unset |
 |---|---|---|
-| `ONEDATA_MCP_MEMORY` | `<n>m`, `<n>h`, `session` (as long as the connection), `off` | `10m` |
+| `ONEDATA_MCP_MEMORY` | `<n>m`, `<n>h`, `session` (as long as the connection), `off` (nothing that only informs; the server's own questions are still asked and can be answered) | `10m` |
 | `ONEDATA_MCP_MEMORY_ITEMS` | 1 to 100,000 things of one kind | 1000 |
 
 A value that cannot be read stops the server at the start. A server without sessions (stateless
@@ -19,11 +19,11 @@ HTTP) has no memory whatever is set.
 
 The server remembers three sorts of things, and the settings move them differently.
 
-| Sort | What it does | Longer setting | Shorter setting or `off` |
-|---|---|---|---|
-| informs | says something: whose file it is, a count, a page token read as another, how long calls have waited | follows it | follows it |
-| guards | what a refusal rests on | follows it | stays at ten minutes and 1000 |
-| permits | lets a call through after it was refused | stays at ten minutes | follows it |
+| Sort | What it does | Longer time | Shorter time | `off` |
+|---|---|---|---|---|
+| informs | says something: whose file it is, a count, a page token read as another | follows it | follows it | not kept |
+| guards | what a refusal rests on | follows it | stays at ten minutes and 1000 | as unset |
+| permits | the answer to a question of the server's own, which lets the refused call through | stays at ten minutes | follows it | as unset |
 
 So no value of the setting makes the server give up a refusal sooner, or let a call through later,
 than by default.
@@ -46,17 +46,15 @@ than by default.
 A hold after a copy (a file in the way of `copy_file`, an empty `said_of_existing`) ends 15 s after
 the last refusal, whatever is set.
 
-With `off` a permit cannot be remembered, so the three refusals say that no second call will do and
-what to tell the user. `off` is not a server with no memory at all: what only informs is not kept
-(whose a created file is, counts, repaired page tokens), while the guards are still kept for ten
-minutes, and with them what the server says from them, such as that an earlier call of yours put a
-file there, and how long calls have waited. The server also no longer notices that a call failed
-before, and so does not tell the agent to stop at the second failure.
-
-So with `off`: a copy to a site that a file's metadata do not name cannot be made through the server
-at all; a directory's rule cannot be removed while the user's words say that something has to stay;
-and a file that stood in the way of a call cannot be deleted for ten minutes, after which it can,
-unasked. A server without sessions, by contrast, asks nothing.
+**`off` means: no notes on what was done.** The server no longer says whose a created file is,
+completes none, counts nothing, repairs no page token, and does not notice that a call failed before,
+so it does not tell the agent to stop at the second failure. It still asks its own questions, and
+takes the answer for at most ten minutes, as unset: without that a user who had allowed a call could
+never get it made. That holds for the question of sites that metadata name, for `delete_file` of a
+file that stood in the way, and for a directory's rule after rules were added under it. What those
+rest on is kept too, and the server still says what follows from it: that an earlier call of yours
+put a file there, and how long calls have waited. A shorter time, such as `1m`, shortens a permit;
+`off` does not. A server without sessions is different: it asks nothing.
 
 ### What "nothing was forgotten" means
 
@@ -113,8 +111,9 @@ anything.
 
 A raised value costs requests and time, and none above its unset value has been run against a live
 federation. A search reads the metadata of one file after another and has no time limit of its own:
-here one such read took 0.05 to 0.1 s on a loaded host, so by that estimate the unset 1000 files
-already take about a minute and 10,000 about ten. Raise it only where the MCP client waits that long.
+one search that read 1000 files took 60 s here (2026-12-30, 5-minute load 10), which is what some
+clients give a call in all, so 10,000 files would take about ten minutes. Raise it only where the MCP
+client waits that long.
 The site check reads 8 files at once. The check before storage is freed still has to end within 15 s:
 a larger number than can be checked in that time is refused all the same.
 
@@ -160,6 +159,37 @@ a larger number than can be checked in that time is refused all the same.
 Lists in answers are cut (examples 3, names 5 to 10, holds 100, error texts 2000 characters) and say
 how many more there are or end in an ellipsis; none of that bounds what is done.
 
+## The site question over many files
+
+Before data go to a site, the server asks when the files' own metadata name other sites, and the
+same call made again goes through (design/69). The leave is for one file or directory and one set of
+sites. So a job that moves files one by one pays a refused call more for each such file; a call for a
+directory asks once, looks at its first `ONEDATA_MCP_SITE_CHECK_FILES` files and brings the rest over
+with a note.
+
+**Chosen: nothing changes.** Where a job moves a whole directory, it makes one call for it, and
+whoever runs the server raises the number of files checked. What goes through unasked: the files past
+that number, files added between the question and the repeat, and the same call of another
+conversation of the connection within the ten minutes.
+
+**The next step, if somebody needs it, not built:** a setting of the server's,
+`ONEDATA_MCP_SITE_QUESTION` = `file` (as now, unset) or `directory`. With `directory`, an answered
+question holds for the files of the same directory whose metadata say the same under the same key,
+for the same sites, until ten minutes pass without one of them. What would go through: such files
+that the user did not mean, such files added later, and another conversation of the connection inside
+that time. Whoever runs the server takes that on knowingly; unset, nothing changes.
+
+**Considered:**
+
+- The server learns the leave: after the question has been answered for a few files of a directory,
+  it says once that the answer holds for the rest. The same things would go through, and what it
+  would learn from is the agent repeating a call, not the user speaking: a model that repeats a
+  refused call out of habit would open the directory.
+- The user's words as an input of the two tools, as `said_to_stay` is one. It needs no memory, works
+  with `off` and without sessions, and costs one call for a file once the agent knows. What goes
+  through is whatever the model writes there, for that call. It changes two tools' input schemas and
+  the refusal's text, so it would need a gate and a measurement of its own.
+
 ## What a deletion costs
 
 One `delete_file` call against a two-site 25.0 federation, at its own site, on a host that other
@@ -180,12 +210,31 @@ The directory rows have only 3 to 4 calls: the run was stopped when the load pas
   attributes and one lists the trash for emptying. The extra cost is the number of round trips. Two
   of the seven lookups give an id that the trash does not use; leaving them out was not done, since
   it changes the path of every move for one request in seven.
-- A directory goes to the trash by one move, which Onedata 25.0 takes longer over the more files it
-  holds: 3.6 to 4.9 s for 500, in either direction, and once more than 5 s (a move back that the
-  measuring script, waiting 5 s, gave up on). The server waits 15 s for the answer to a write, so if
-  the time grows with the number of files in a straight line, a directory of 1500 files or fewer
-  would pass it. The server then looks where the directory is and says so. Neither the size nor that
-  answer was tried. Listing what is in it takes another 2 s.
+- A directory goes to the trash by one move. Listing what is in it takes another 2 to 5 s.
+
+### Large directories
+
+Level `trash`, one run of each size on 2026-12-30, 5-minute load 9 to 12, files of one byte. "Move"
+is the one request that moves the directory.
+
+| Files | `delete_file` | its move | put back with `move_file` | its move | Answer | In the trash, then back |
+|---|---|---|---|---|---|---|
+| 2000 | 9.7 s | 4.3 s | 6.0 s | 5.8 s | as for any | 2000, 2000 |
+| 5000 | 22.9 s | none within 15 s | 17.5 s | none within 15 s | true, after a look | 5000, 5000 |
+
+Two more moves aside and back, without the server's wait: 5.0 and 3.4 s for 2000 files, 6.5 and
+26.3 s for 5000. So the time does not grow steadily with the number of files, and at 5000 it can pass
+the 15 s that the server waits for the answer to a write. The new path showed 2 s after the request
+began, long before its answer, in each of the four moves that were watched. So the server, which then
+looks at both paths, found both 5000-file moves made and said so. Right after each, one lookup or
+listing was not answered within 5 s.
+
+A deletion's move is sent once. Where no answer comes and the look still finds the directory at its
+path, `delete_file` does not send the move again, and does not say that nothing was deleted: it says
+that this is not known, that the provider may still be at work, not to delete again, and where the
+directory will be. Before, the server sent the same move a second time, and if that was not seen
+either, said that nothing was deleted and to make the same call once more. This was not met live; a
+test over the fake federation makes it. `move_file` still sends an unanswered move again.
 
 Emptying, at level `trash`, one file deleted:
 
@@ -209,4 +258,6 @@ may before its 5 s ran out. So after a long job, the first deletions past the ke
   No agent has been run for hours, or over thousands of files, with any of these settings.
 - Limits raised above their unset values against a live federation; the settings themselves have
   unit tests over a fake one.
+- Directories of more than 5000 files, and directories with directories in them.
+- A move that the provider has not begun when the server looks.
 - Several agents behind one connection with a long memory.

@@ -2665,7 +2665,7 @@ async def _refuse_to_replace(src_path: str, dst_path: str, memory: SessionMemory
 
 
 async def _move_after_lost_answer(
-    error: OnedataApiError, src_path: str, dst_path: str, send: lost_writes.Step
+    error: OnedataApiError, src_path: str, dst_path: str, send: lost_writes.Step | None
 ) -> str | None:
     """The moved entity's id, when something is at `dst_path` and nothing at `src_path` any more;
     None when it was moved now, and its id is still to be read; else the error that says what was
@@ -2725,6 +2725,7 @@ async def move_file(
     *,
     look: bool = False,
     memory: SessionMemory | None = None,
+    resend: bool = True,
 ) -> str:
     """Atomically move/rename a file or directory within a single space.
 
@@ -2748,6 +2749,8 @@ async def move_file(
               after a lost answer, look whether it was moved, and after Onedata's "not found",
               what is missing (the MCP tool's). Without it a file at dst_path is replaced.
         memory: the session's, for who made the file that is in the way.
+        resend: with `look`, a move that got no answer and is not seen made is sent once more.
+            False: it is not, since the provider may still be at work on the first.
 
     Returns: fileId of the moved entity at the destination.
 
@@ -2819,7 +2822,8 @@ async def move_file(
             raise
         if not lost_writes.answer_lost(e):
             raise (await _move_error(e, src_path, dst_path)) from None
-        if moved := await _move_after_lost_answer(e, src_path, dst_path, send):
+        again = send if resend or e.kind is None else None  # no answer: it may still be at work
+        if moved := await _move_after_lost_answer(e, src_path, dst_path, again):
             return moved
 
     # CDMI move returns no fileId; fetch it via the standard lookup. The move was accepted

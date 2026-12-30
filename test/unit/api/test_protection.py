@@ -808,6 +808,57 @@ async def test_a_move_that_was_not_made_is_said_as_no_deletion(
     assert fed.path_of(fed.nodes[node.fid]) == LONG and not fed.removals()
 
 
+def _silent(monkeypatch: pytest.MonkeyPatch, *, made: bool) -> list[int]:
+    """The move of the user's thing gets no answer, made or not."""
+    real, lost, which = Fed.__call__, [], _the_write("the move")
+
+    async def call(self: Fed, request: httpx.Request) -> httpx.Response:
+        if not which(request):
+            return await real(self, request)
+        lost.append(1)
+        if made:
+            await real(self, request)
+        raise httpx.ReadTimeout("no answer", request=request)
+
+    monkeypatch.setattr(Fed, "__call__", call)
+    return lost
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("level", [trash.TRASH_LEVEL, trash.TRASH_ONLY])
+async def test_a_move_that_got_no_answer_and_is_not_seen_made_is_sent_once(
+    fed: Fed, onedata: Onedata, monkeypatch: pytest.MonkeyPatch, level: str
+) -> None:
+    """The provider may still be at work on it, as on a large directory: no second move, and no
+    word that nothing was deleted."""
+    node = fed.file(LONG)
+    lost = _silent(monkeypatch, made=False)
+    async with Client(app_at(level)) as client:
+        answer = await refused(client, "delete_file", file_id_or_path=LONG)
+    assert len(lost) == 1 and not fed.removals()
+    assert answer.startswith(
+        f'It is not known whether "{LONG}" was deleted: the provider did not answer, and it may '
+        "still be at work on it. When the server looked, it was still there. Do not delete it "
+        "again now."
+    )
+    assert f'it is in the trash, at "/sp/{trash.TRASH}/' in answer
+    assert "Nothing was deleted" not in answer and "call once more" not in answer
+    assert fed.path_of(fed.nodes[node.fid]) == LONG
+
+
+@pytest.mark.asyncio
+async def test_a_move_that_got_no_answer_and_is_seen_made_is_answered_as_any(
+    fed: Fed, onedata: Onedata, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    node = fed.file(LONG)
+    lost = _silent(monkeypatch, made=True)
+    answer = await delete(app_at(trash.TRASH_ONLY), LONG)
+    assert len(lost) == 1 and answer["note"].startswith(
+        "It is in the trash; nothing was kept back."
+    )
+    assert trash.in_trash(fed.path_of(fed.nodes[node.fid]))
+
+
 @pytest.mark.asyncio
 async def test_a_move_that_is_found_made_after_all_is_answered_as_any(
     fed: Fed, onedata: Onedata, monkeypatch: pytest.MonkeyPatch

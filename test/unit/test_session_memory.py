@@ -195,9 +195,8 @@ def test_no_setting_shortens_a_guard_or_lengthens_a_permit(seconds: float | None
     assert memory.get(GUARD, "a", KEPT_S) == 1
     longer = seconds is not None and seconds > KEPT_S
     assert (memory.get(GUARD, "a", KEPT_S + 1) == 1) == longer
-    permit_s = KEPT_S if seconds is None else min(seconds, KEPT_S)
-    assert memory.keeps(PERMIT) == (permit_s > 0)
-    assert (memory.get(PERMIT, "a", permit_s) == 1) == (permit_s > 0)
+    permit_s = min(seconds or KEPT_S, KEPT_S)  # `off` answers the server's questions all the same
+    assert memory.get(PERMIT, "a", permit_s) == 1
     assert memory.get(PERMIT, "a", permit_s + 1) is None
     assert memory.live(PERMIT, permit_s + 1) == []
 

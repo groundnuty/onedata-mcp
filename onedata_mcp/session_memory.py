@@ -11,8 +11,9 @@ outside an MCP request has none, unless its host gives it one (`SESSION_MEMORY`)
 How long and how many are settings (`ONEDATA_MCP_MEMORY`, `ONEDATA_MCP_MEMORY_ITEMS`,
 design/70). What only informs follows them. One rule holds whatever is set: no value shortens a
 guard or lengthens a permit. A `Guard` kind, what a refusal rests on, is kept at least as long and
-as many as by default. A `Permit` kind, what lets a call through after it was refused, is kept at
-most as long and as many as by default, and less where less is set: with `off` not at all."""
+as many as by default. A `Permit` kind, the answer to a question of the server's own, which lets the
+call through, is kept at most as long and as many as by default, and less where less is set; `off`
+keeps it as by default, since a question that cannot be answered locks the user out."""
 
 from __future__ import annotations
 
@@ -44,7 +45,7 @@ class Guard(str):
 
 
 class Permit(str):
-    """A kind of memory that lets a call through after it was refused."""
+    """A kind of memory that answers a question of the server's: it lets a refused call through."""
 
 
 @dataclass(frozen=True)
@@ -90,7 +91,7 @@ class SessionMemory:
     def _seconds(self, kind: str) -> float:
         told = KEPT_S if self.settings.seconds is None else self.settings.seconds
         if isinstance(kind, Permit):
-            return min(told, KEPT_S)
+            return min(told or KEPT_S, KEPT_S)  # `off`: the question is still answered
         return max(told, KEPT_S) if isinstance(kind, Guard) else told
 
     def _items(self, kind: str) -> int:
@@ -117,11 +118,6 @@ class SessionMemory:
         `within`."""
         put_at, value = self._kept.get(kind, {}).get(key, (at, None))
         return value if at - put_at <= min(self._seconds(kind), within) else None
-
-    def keeps(self, kind: str) -> bool:
-        """Whether anything of this kind is remembered: a message must not ask for a second call
-        that could not go through."""
-        return self._seconds(kind) > 0
 
     def live(self, kind: str, at: float) -> list[Hashable]:
         """The keys of a kind that are still remembered."""

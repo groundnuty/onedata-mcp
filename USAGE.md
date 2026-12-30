@@ -61,7 +61,7 @@ cp .env.example .env
 | `ONEDATA_MCP_SMALL_MODEL_GATES` | Small-model gates to turn on, e.g. `CompleteOwnFile=true,UnquoteRuleValues=true` (README, "Small-model gates"). All off by default. |
 | `ONEDATA_MCP_DELETE_PROTECTION` | `off` (default), `trash` or `trash_only`: whether `delete_file` removes for good or moves to a trash (README, "Delete protection"). |
 | `ONEDATA_MCP_TRASH_KEEP`       | How long the trash keeps something: `<n>h`, `<n>d` or `never` (default `30d`). |
-| `ONEDATA_MCP_MEMORY`           | How long the server remembers what a session did: `<n>m`, `<n>h`, `session` or `off` (default `10m`; `design/70-scope-settings.md`). |
+| `ONEDATA_MCP_MEMORY`           | How long the server remembers what a session did: `<n>m`, `<n>h`, `session` or `off` (default `10m`). `off`: no notes on what was done; the server's own questions are still asked and can be answered (`design/70-scope-settings.md`). |
 | `ONEDATA_MCP_MEMORY_ITEMS`     | How many things of one kind it remembers, 1 to 100000 (default 1000). |
 | `ONEDATA_MCP_SEARCH_MAX_FILES` | Files whose metadata `find_files_by_metadata` reads in one call, to 10000 (default 1000); one request each, one after another. |
 | `ONEDATA_MCP_SITE_CHECK_FILES` | Files of a directory checked for names of sites before it is copied, to 1000 (default 50). |

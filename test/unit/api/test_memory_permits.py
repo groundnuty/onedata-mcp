@@ -1,6 +1,7 @@
-"""What lets a call through after it was refused lasts ten minutes at most, whatever the memory is
-set to (design/70): a longer `ONEDATA_MCP_MEMORY` does not lengthen it, a shorter one shortens it,
-and with `off` no refusal asks for a second call."""
+"""The answer to a question of the server's own, which lets a refused call through, lasts ten
+minutes at most, whatever the memory is set to (design/70): a longer `ONEDATA_MCP_MEMORY` does not
+lengthen it, a shorter time shortens it, and `off` keeps it as unset, so that a user who allowed a
+call is not locked out."""
 
 from __future__ import annotations
 
@@ -9,14 +10,13 @@ from fastmcp import Client, FastMCP
 
 from onedata_mcp.api import qos
 from onedata_mcp.session_memory import KEPT_S
-from test.unit.api.said_support import Fed, app, call, clock, done, fed, refused
+from test.unit.api.said_support import Fed, app, clock, done, fed, refused
 
 __all__ = ["app", "clock", "fed"]  # the fixtures
 
 HERE, THERE = "vistula-dc", "nordic-marine-dc"
 PATH, DIR = "/sp/d/a.dat", "/sp/d"
 AFTER = int(KEPT_S) + 1
-NO_MEMORY = "This server's memory is switched off"
 AGAIN = "make the same call again"
 
 
@@ -39,6 +39,8 @@ def _set(monkeypatch: pytest.MonkeyPatch, to: str | None) -> None:
         ("session", 3600, False),
         ("1m", 59, True),
         ("1m", 61, False),
+        ("off", AFTER - 2, True),
+        ("off", AFTER, False),
     ],
 )
 async def test_the_same_copy_goes_through_for_ten_minutes_at_most(
@@ -61,20 +63,6 @@ async def test_the_same_copy_goes_through_for_ten_minutes_at_most(
         else:
             assert AGAIN in await refused(client, "schedule_file_replication", **to_there)
     assert len(fed.transfers) == int(goes)
-
-
-@pytest.mark.asyncio
-async def test_with_no_memory_the_site_question_asks_for_no_second_call(
-    fed: Fed, app: FastMCP, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _set(monkeypatch, "off")
-    fed.file(PATH, meta={"sites": HERE})
-    to_there = {"file_id_or_path": PATH, "target_provider_id": THERE}
-    async with Client(app) as client:
-        for _ in range(2):
-            said = await refused(client, "schedule_file_replication", **to_there)
-            assert AGAIN not in said and NO_MEMORY in said
-    assert not fed.transfers
 
 
 # --- delete_file of a file that was in the way ----------------------------------------------------
@@ -105,6 +93,7 @@ async def _in_the_way(client: Client, tool: str, arguments: dict) -> str:
         ("session", 3600, False),
         ("1m", 59, True),
         ("1m", 61, False),
+        ("off", AFTER - 2, True),
     ],
 )
 async def test_the_same_delete_goes_through_for_ten_minutes_at_most(
@@ -134,6 +123,26 @@ async def test_the_same_delete_goes_through_for_ten_minutes_at_most(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("set_to", [None, "off"])
+async def test_after_ten_minutes_the_default_and_off_have_forgotten_the_file(
+    fed: Fed,
+    app: FastMCP,
+    clock: list[float],
+    monkeypatch: pytest.MonkeyPatch,
+    set_to: str | None,
+) -> None:
+    """What stood in the way is kept for ten minutes there: after them nothing is asked, and it
+    takes a new refusal to ask again."""
+    _set(monkeypatch, set_to)
+    fed.file(PATH, b"theirs")
+    async with Client(app) as client:
+        await _in_the_way(client, *IN_THE_WAY[0])
+        clock[0] += AFTER
+        await done(client, "delete_file", file_id_or_path=PATH)
+    assert fed.find(PATH) is None
+
+
+@pytest.mark.asyncio
 async def test_a_new_refusal_for_the_file_takes_the_leave_away(
     fed: Fed, app: FastMCP, clock: list[float]
 ) -> None:
@@ -142,22 +151,6 @@ async def test_a_new_refusal_for_the_file_takes_the_leave_away(
         await _in_the_way(client, *IN_THE_WAY[0])
         await refused(client, "create_file", path=PATH, content="x")
         assert (await refused(client, "delete_file", file_id_or_path=PATH)).endswith(f"{AGAIN}.")
-
-
-@pytest.mark.asyncio
-async def test_with_no_memory_the_refused_delete_asks_for_no_second_call(
-    fed: Fed, app: FastMCP, clock: list[float], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The guard is kept in mind all the same, for the ten minutes of the default."""
-    _set(monkeypatch, "off")
-    fed.file(PATH, b"theirs")
-    async with Client(app) as client:
-        await refused(client, "create_file", path=PATH, content="x")
-        for _ in range(2):
-            said = await refused(client, "delete_file", file_id_or_path=PATH)
-            assert AGAIN not in said and NO_MEMORY in said
-        clock[0] += AFTER
-        await done(client, "delete_file", file_id_or_path=PATH)
 
 
 # --- the removal of a directory's rule after a rule was added under it ----------------------------
@@ -184,7 +177,8 @@ def _directory_rule(fed: Fed) -> str:
         ("4h", AFTER, False),
         ("session", AFTER, False),
         ("1m", 61, False),
-        ("off", 0, False),
+        ("off", AFTER - 2, True),
+        ("off", AFTER, False),
     ],
 )
 async def test_an_added_rule_lets_the_directorys_go_for_ten_minutes_at_most(
@@ -210,6 +204,5 @@ async def test_an_added_rule_lets_the_directorys_go_for_ten_minutes_at_most(
         if goes:
             await done(client, "remove_qos_requirement", **words)
         else:
-            failed, said = await call(client, "remove_qos_requirement", **words)
-            assert failed and (NO_MEMORY in said) == (set_to == "off")
+            await refused(client, "remove_qos_requirement", **words)
     assert (on_dir not in fed.rules) == goes

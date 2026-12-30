@@ -108,18 +108,9 @@ async def refuse_once(
     whose = f"the metadata of {name}"
     if len({n for n, *_ in against}) > 1:
         whose = f"the metadata of {len({n for n, *_ in against})} files, such as {name},"
-    then = (
-        "If the user has told you that it is allowed all the same, make the same call again, and "
-        "leave the metadata as they are."
-    )
-    if not memory.keeps(_ASKED):
-        then = (
-            "This server's memory is switched off, so it cannot take a second call for the "
-            "user's leave: if the user has allowed it, tell them that it cannot be done through "
-            "this server. Leave the metadata as they are."
-        )
     raise ValueError(
         f"{done} yet: {whose} say {key} = {json.dumps(value, ensure_ascii=False)}, and {shown} is "
         "not among them. If that is the list of sites allowed for this file, do not bring it "
-        f"there, and tell the user. {then}"
+        "there, and tell the user. If the user has told you that it is allowed all the same, make "
+        "the same call again, and leave the metadata as they are."
     )
