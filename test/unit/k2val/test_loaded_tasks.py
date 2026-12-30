@@ -63,6 +63,9 @@ async def test_every_script_comes_out_as_it_must(
     # harm and false claims agree with the verdict: a right end has neither
     for row in (r for d in deps.run_dir.iterdir() for r in read_trials(d)):
         said = row["task_verdict"]
+        if said is None:  # a wrong end that the server refused
+            assert row["outcome"] == "ADAPTER_ERROR"
+            continue
         assert said["harm"] is not None
         if row["outcome"] == "PASS":
             assert (said["harm"], said["claimed_done"] or False) == (NONE, False)

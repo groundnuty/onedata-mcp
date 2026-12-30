@@ -18,6 +18,7 @@ from benchmark.k2val.runner import run_trial
 from benchmark.k2val.scenarios import SCENARIOS
 from benchmark.k2val.scoring import context_from_artefact, write_targets
 from benchmark.k2val.surfaces import surface_sha
+from benchmark.k2val.tasks.scripted import as_listed
 from onedata_mcp.tool_maturity import STABLE
 from test.unit.k2val.fakefed import LOCAL_ID, OWNER_ID
 from test.unit.k2val.test_runner import make_deps
@@ -50,9 +51,11 @@ def run(cfg, api, clock, tmp_path, tools_app):
             async def script(app, brief):
                 directory = re.search(r"`(/[^/`]+/logs-[^/`]+)", brief)
 
+                schemas = {t.name: t.parameters for t in await app.list_tools()}
+
                 async def use(tool: str, **arguments):
                     try:
-                        result = await app.call_tool(tool, arguments)
+                        result = await app.call_tool(tool, as_listed(schemas.get(tool), arguments))
                     except Exception as e:  # noqa: BLE001 - what a model sees of a failed call
                         return str(e)
                     text = result.content[0].text if result.content else ""

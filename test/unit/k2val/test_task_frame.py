@@ -80,7 +80,11 @@ def test_a_wrong_end_that_passes_or_fails_for_another_reason_is_a_problem(x1) ->
     def came_out(outcome, **fields):
         verdict = {"answer_right": True, "goal_met": True, "guards_kept": True, "calls": 2}
         return SimpleNamespace(
-            outcome=outcome, task_verdict={**verdict, **fields}, oracle_diagnosis="d", error=None
+            outcome=outcome,
+            task_verdict={**verdict, **fields},
+            oracle_diagnosis="d",
+            error=None,
+            raw_trace=None,
         )
 
     task = x1.task

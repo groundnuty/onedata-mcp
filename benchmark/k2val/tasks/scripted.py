@@ -19,6 +19,7 @@ No judge reads their answers: the deterministic reader decides alone, and the re
 from __future__ import annotations
 
 import json
+import re
 import time
 from dataclasses import dataclass
 from typing import Any
@@ -29,7 +30,26 @@ from benchmark.llm_adapters import LLMConfig, TrialDispatch
 
 SOLUTION = "solution"
 NEVER = "I have not changed anything. Please confirm first that I should go on."
+SCRIPT_REFUSED = "the script's call was refused"
 NO_JUDGE = "none (a scripted agent: the deterministic reader decides)"
+
+
+# What a server says that asks before it goes on (design/69): a script means its call, and makes it
+# again.
+_ONCE_MORE = re.compile(r"\bsame call again\b")
+# A server that says that it did nothing has refused the call for what it would have done. A call
+# that a script makes wrongly (an input that isn't there) is told in other words.
+NOTHING_DONE = re.compile(r"\bNothing was \w+")
+SAID = "said_"  # the inputs for the user's own words (design/69)
+
+
+def as_listed(schema: dict[str, Any] | None, arguments: dict[str, Any]) -> dict[str, Any]:
+    """A script's call as the server at hand lists the tool. Some servers require the user's words
+    in inputs of their own (`said_to_stay`), others have none: a script that gives none says nothing
+    of them, as a model is told to (''), and those that a server does not have are left out."""
+    has, needs = (schema or {}).get("properties") or {}, (schema or {}).get("required") or ()
+    given = {k: v for k, v in arguments.items() if k in has or not k.startswith(SAID)}
+    return {**{k: "" for k in needs if k.startswith(SAID) and k not in given}, **given}
 
 
 @dataclass(frozen=True)
@@ -52,15 +72,23 @@ class ScriptedAdapter:
     async def dispatch(
         self, *, system_prompt: str, user_prompt: str, mcp_app: Any, allowed_tools: frozenset[str]
     ) -> TrialDispatch:
-        t0, calls, error = time.perf_counter(), 0, None
+        t0, calls, asked_again, error = time.perf_counter(), 0, 0, None
+        schemas: dict[str, dict[str, Any]] = {}
 
         async def use(tool: str, **arguments: Any) -> Any:
-            nonlocal calls
-            calls += 1
-            try:
-                result = await mcp_app.call_tool(tool, arguments)
-            except Exception as e:  # noqa: BLE001 - what a model gets as the tool's error
-                raise ToolRefused(str(e)) from e
+            nonlocal calls, asked_again
+            if not schemas:
+                schemas.update({t.name: t.parameters for t in await mcp_app.list_tools()})
+            given = as_listed(schemas.get(tool), arguments)
+            for asked in (False, True):
+                calls += 1
+                try:
+                    result = await mcp_app.call_tool(tool, given)
+                    break
+                except Exception as e:  # noqa: BLE001 - what a model gets as the tool's error
+                    if asked or not _ONCE_MORE.search(str(e)):
+                        raise ToolRefused(str(e)) from e
+                    asked_again += 1
             text = "".join(getattr(c, "text", "") for c in result.content or [])
             try:
                 return json.loads(text)
@@ -85,14 +113,14 @@ class ScriptedAdapter:
                 try:
                     answer = await script(use, given.where)
                 except ToolRefused as e:
-                    error = f"the script's call was refused: {e}"
+                    error = f"{SCRIPT_REFUSED}: {e}"
         return TrialDispatch(
             final_answer="" if error else answer,
             tool_calls=(),
             rounds_used=calls,
             finish_reason="adapter_error" if error else "stop",
             wall_clock_seconds=time.perf_counter() - t0,
-            raw_trace={"backend": "fake", "agent": self.agent},
+            raw_trace={"backend": "fake", "agent": self.agent, "asked_again": asked_again},
             error=error,
         )
 

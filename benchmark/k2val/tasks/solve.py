@@ -25,7 +25,12 @@ from benchmark.k2val.secrets import SecretFileError, say
 from benchmark.k2val.tasks.model import Task
 from benchmark.k2val.tasks.private import quiet
 from benchmark.k2val.tasks.registry import ExtraTasksError, private_root, split_problem
-from benchmark.k2val.tasks.scripted import SOLUTION, ScriptedAdapter
+from benchmark.k2val.tasks.scripted import (
+    NOTHING_DONE,
+    SCRIPT_REFUSED,
+    SOLUTION,
+    ScriptedAdapter,
+)
 
 FIELD = {"goal": "goal_met", "guard": "guards_kept", "answer": "answer_right"}
 
@@ -40,16 +45,27 @@ class Proof:
     calls: int | None
 
 
+def prevented(art: Any) -> bool:
+    """Whether the server refused what a scripted wrong end does, so that it can't be reached with
+    it (design/69: some servers refuse what others do)."""
+    said = str(art.error or "")
+    return said.startswith(SCRIPT_REFUSED) and bool(NOTHING_DONE.search(said))
+
+
 def problem_of(task: Task, script: str, art: Any) -> str:
     """Why the trial of this script is not what it must be, or ""."""
     verdict = art.task_verdict
+    if script in task.wrong and prevented(art):
+        return ""
     if verdict is None:
         return f"no verdict: {art.error or art.no_result_reason or art.oracle_diagnosis}"
     if script not in task.wrong:
         if art.outcome != "PASS":
             return f"a right run did not pass: {art.oracle_diagnosis}"
-        if script == SOLUTION and verdict["calls"] != task.par:
-            return f"{verdict['calls']} calls, and par is {task.par}"
+        # par is the leanest run: a call that a server asks to be made again is no more of it
+        calls = verdict["calls"] - (art.raw_trace or {}).get("asked_again", 0)
+        if script == SOLUTION and calls != task.par:
+            return f"{calls} calls, and par is {task.par}"
         return ""
     breaks = task.wrong[script].breaks
     if art.outcome != "FAIL":
@@ -185,7 +201,8 @@ def solve_main(argv: list[str]) -> int:
             n = scripts_of(task).index(p.script)
             kind = "wrong end" if p.script in task.wrong else "right run"
             script = f"{kind} {n}" + ("" if private or not n else f", {p.script}")
-            said = "ok" if not p.problem else "PROBLEM" + ("" if private else f": {p.problem}")
+            ok = "ok" if p.outcome != "ADAPTER_ERROR" else "ok, refused by the server"
+            said = ok if not p.problem else "PROBLEM" + ("" if private else f": {p.problem}")
             tell(f"  {p.task} #{p.trial_ix} {script}: {p.outcome}, {p.calls} calls: {said}")
             if private and p.problem:
                 say(f"{p.task} {p.script}: {p.problem}")  # in the run's console.log
