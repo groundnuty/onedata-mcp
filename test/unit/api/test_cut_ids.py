@@ -20,6 +20,7 @@ from fastmcp import Client, FastMCP
 from pytest_httpx import HTTPXMock
 
 from onedata_mcp.api import qos, transfers
+from onedata_mcp.inputs import InputNames
 from onedata_mcp.modules import qos as qos_module
 from onedata_mcp.modules import transfers as transfers_module
 from onedata_mcp.tool_maturity import ALL_KNOWN, FLAG_GATED
@@ -63,6 +64,7 @@ def _env(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture
 def mcp() -> FastMCP:
     server = FastMCP(name="onedata-mcp-test")
+    server.add_middleware(InputNames())
     qos_module.register_module(server)
     transfers_module.register_module(server)
     return server
@@ -304,7 +306,8 @@ async def test_no_description_or_input_schema_changed(mcp: FastMCP) -> None:
     assert description == "Get detail for a single QoS requirement by its id."
     assert list(tools["get_qos_requirement"].inputSchema["properties"]) == ["qos_id"]
     assert list(tools["get_transfer"].inputSchema["properties"]) == ["transfer_id"]
-    assert list(tools["remove_qos_requirement"].inputSchema["properties"]) == ["qos_id"]
+    removal = list(tools["remove_qos_requirement"].inputSchema["properties"])
+    assert removal == ["qos_id", "said_to_stay"]
 
 
 # --- after the external review: the branches left untested ------------------------------------

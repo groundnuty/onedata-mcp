@@ -13,6 +13,7 @@ from onedata_mcp.api.qos import (
     get_file_qos_summary,
     get_qos_requirement,
     refuse_replicas_operand,
+    refuse_what_stays,
     remove_qos_requirement,
 )
 from onedata_mcp.api.spaces import provider_name
@@ -24,6 +25,7 @@ from onedata_mcp.copied_ids import (
     writes_file_id,
 )
 from onedata_mcp.modules.files import _resolve_with_mcp_root
+from onedata_mcp.session_memory import session_memory
 from onedata_mcp.tool_hints import ADDS_AGAIN, READS, REPLACES_OR_REMOVES
 from onedata_mcp.utils import OnedataApiError
 
@@ -365,6 +367,7 @@ def register_module(mcp: FastMCP) -> None:
             state_unmet=True,  # M-182: a rule the space's storages cannot meet is not made
             report_status=True,  # M-99: the server reads the new rule's status, not the model
             look=True,  # M-173: after a lost answer, the server looks whether the rule is there
+            memory=session_memory(ctx),
         )
 
     @mcp.tool(name="get_qos_requirement", annotations=READS)
@@ -385,6 +388,13 @@ def register_module(mcp: FastMCP) -> None:
     @mcp.tool(name="remove_qos_requirement", annotations=REPLACES_OR_REMOVES)
     async def mcp_remove_qos_requirement(
         qos_id: str = Field(description="QoS requirement id"),
+        said_to_stay: str = Field(
+            description=(
+                "What the user says has to stay protected, copied from the request word for word. "
+                "Give '' when the request says nothing of it."
+            )
+        ),
+        ctx: Optional[Context] = None,
     ) -> dict[str, Any]:
         """Remove a QoS requirement by id. Returns what was removed and where it was set.
         Does not roll back already-replicated data. A requirement listed for a file
@@ -395,6 +405,8 @@ def register_module(mcp: FastMCP) -> None:
         except Exception:  # noqa: BLE001 - the removal itself says what is wrong
             rule = {}
         path, kind = await _place_of(rule.get("fileId"))
+        if kind == "DIR":
+            await refuse_what_stays(path, said_to_stay, session_memory(ctx))
         try:
             await remove_qos_requirement(qos_id, look=True)
         except OnedataApiError as error:

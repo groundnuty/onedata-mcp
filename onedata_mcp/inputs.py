@@ -186,6 +186,8 @@ def unknown_input_message(
 # one that says nothing (design/69).
 LEFT_EMPTY = {
     "copy_file": ("said_of_existing",),
+    "free_storage_at_site": ("said_to_stay",),
+    "remove_qos_requirement": ("said_to_stay",),
 }
 
 

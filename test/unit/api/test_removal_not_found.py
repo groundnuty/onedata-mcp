@@ -9,6 +9,7 @@ import pytest
 from fastmcp import Client, FastMCP
 from pytest_httpx import HTTPXMock
 
+from onedata_mcp.inputs import InputNames
 from onedata_mcp.modules import qos as qos_module
 
 HOST = "provider.example"
@@ -52,6 +53,7 @@ async def test_a_not_found_removal_claims_only_that_no_such_requirement_exists_n
         method="GET", url=f"https://{HOST}/api/v3/oneprovider/spaces", json=[], is_optional=True
     )
     server = FastMCP(name="onedata-mcp-test")
+    server.add_middleware(InputNames())
     qos_module.register_module(server)
 
     async with Client(server) as client:

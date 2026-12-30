@@ -253,6 +253,7 @@ async def _call(server: FastMCP, tool: str, args: dict[str, Any]) -> tuple[bool,
 
 
 GIVEN: dict[str, Any] = {
+    "said_to_stay": "",
     "said_of_existing": "",
     "file_id_or_path": SLIP,
     "parent_id_or_path": SLIP,

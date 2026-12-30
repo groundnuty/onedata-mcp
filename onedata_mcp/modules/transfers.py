@@ -210,5 +210,11 @@ def register_module(mcp: FastMCP) -> None:
         site: str = Field(
             description="The site (provider) whose copy is to go: its name or its id"
         ),
+        said_to_stay: str = Field(
+            description=(
+                "What the user says of the copies that have to stay, and at which site, copied "
+                "from the request word for word. Give '' when the request says nothing of it."
+            )
+        ),
     ) -> dict[str, Any]:
-        return await free_storage_at_site(file_id_or_path, site)
+        return await free_storage_at_site(file_id_or_path, site, said_to_stay=said_to_stay)

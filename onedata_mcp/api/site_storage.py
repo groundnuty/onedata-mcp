@@ -14,6 +14,8 @@ What Onedata 25.0 does with one (finding 31) decides how this is built:
 from __future__ import annotations
 
 import asyncio
+import json
+import re
 import time
 from collections import Counter
 from collections.abc import Iterable, Sequence
@@ -104,7 +106,9 @@ class _Rule:
     needs: bool  # no other storage could meet it
 
 
-async def free_storage_at_site(file_id_or_path: str, site: str) -> dict[str, Any]:
+async def free_storage_at_site(
+    file_id_or_path: str, site: str, *, said_to_stay: str = ""
+) -> dict[str, Any]:
     """Remove the site's copy of a file, or of all files in a directory, and wait until it is gone.
 
     Every file is checked first: where one that the site holds has no complete copy at another
@@ -115,6 +119,7 @@ async def free_storage_at_site(file_id_or_path: str, site: str) -> dict[str, Any
     _check_inputs(file_arg, site_arg)
     file_id = await _file_id_for(file_arg, "free the storage of", copied_id=True, near=False)
     here = await _site(file_arg, file_id, site_arg)
+    _refuse_the_site_that_keeps(here, said_to_stay)
     found = await get_file_attributes(file_id, attributes=["path", "type", "size"])
     path, kind = str(found.get("path") or file_arg), found.get("type")
     if kind not in ("REG", "DIR"):
@@ -188,6 +193,28 @@ def _check_inputs(file_arg: str, site_arg: str) -> None:
         )
     if not site_arg:
         raise _refused("site is empty. Give the name or the id of the site to free storage at.")
+
+
+def _refuse_the_site_that_keeps(here: _Site, said: str) -> None:
+    """Refuse to free a site when it is the only one that the user's words for the copies that
+    have to stay name (design/69): of two sites in one request, small models freed the last."""
+    text = said.lower()
+    named = set()
+    # the longest first, so that krakow is not read in krakow-2
+    for pid, name in sorted(here.names.items(), key=lambda site: -len(site[1])):
+        for word in (name.lower(), pid.lower()):
+            text, times = re.subn(rf"(?<![\w-]){re.escape(word)}(?![\w-])", " ", text)
+            named |= {pid} if times else set()
+    if named != {here.id}:
+        return
+    this = here.names[here.id]
+    others = [name for pid, name in here.names.items() if pid != here.id]
+    only = f" The other site is {others[0]}." if len(others) == 1 else ""
+    raise _refused(
+        f"the copies at {this} have to stay, by the user's words that you gave "
+        f"({json.dumps(said.strip(), ensure_ascii=False)}), and site is {this}. Read the request "
+        f"again: site is where the user wants the space back.{only}"
+    )
 
 
 async def _site(file_arg: str, file_id: str, asked: str) -> _Site:

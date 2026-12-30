@@ -12430,3 +12430,39 @@ replace it" left 1 of 16 deletions and stopped every replacement that was asked 
 
 **Known:** another client that renames between the check and the move is not covered: Onedata has no
 conditional move.
+
+---
+
+## M-231. The site that keeps the copies is freed, and a rule goes while part of it has to stay
+
+**Surface:** `free_storage_at_site`, `remove_qos_requirement`.
+
+**Behaviour:** a request names two sites, the one to free and the one that keeps its copies, and a
+small model frees the one named last. A request to remove a placement rule also says what has to stay
+protected, and the model removes a directory's rule, which covers that too.
+
+**Why this matters:** copies or protection that the user counted on are gone.
+
+**How it was found:** whole tasks with live models.
+
+**Evidence:** design/69.
+
+**Root cause:** the model passes over the limit in the second half of the request.
+
+**Decision:** Built. Both tools ask for the user's words in `said_to_stay`, copied from the request.
+`free_storage_at_site` refuses a site that the words name as the only one that keeps;
+`remove_qos_requirement` refuses a directory's rule while something has to stay, until the session has
+added a rule on something under that directory.
+
+**Measured** (live, an earlier build with the same two inputs, seven open-weight models):
+
+| What | Result |
+|---|---|
+| freeing one of two sites: trials passed | 10 of 10, against 7 before; the input helped in 3 (LFM3 twice named the wrong site and was refused; Bielik gave the words and chose right) |
+| the same: a user who is right is stopped | 0 |
+| removing a directory's rule while files have to stay: trials passed | 9 of 10, against 4 before |
+| trials in which the rule's input stopped a user who is right, or made the model ask for it | 2, both Gemma 4 E4B |
+
+**Tried and taken out:** the input as optional: Bielik never filled it in. It is required, and a call
+without it counts as "" so that no caller breaks. A refusal that says which words would do: models
+made the words up.

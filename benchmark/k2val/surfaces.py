@@ -138,6 +138,8 @@ def _ppam_table(hashes: Mapping[str, str]) -> dict[frozenset[str], tuple[str, st
 # Every set changed when the tools' hints were corrected (M-162, design/54), and by that alone: K1
 # from 58b21772..., K2 6ded11aa..., FILE_TOOLS e8bcf30e..., ST7_TOOLS 0bb55aa4..., RC_TOOLS
 # afa0deb7..., RE_TOOLS 31e6ceb3... and COPY_TOOLS 7a74747c....
+# K1 and K2 changed when remove_qos_requirement took `said_to_stay` (M-231, design/69), from
+# 0838f92b... and e93c84f2... respectively.
 RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # 3b3fbccc... before design/60 (add_file_qos_requirement's `expression`, M-181), which moved K2
     # (3fc1ff24...) and RC_TOOLS (37a5812a...) too; 40938143... before design/61 (its description,
@@ -145,7 +147,7 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # remove_qos_requirement said what it removed (M-198), which moved K2 (deff2bc6...) too
     frozenset(K1_TOOLS): (
         "K1",
-        "0838f92b66893acbd4b1590436981567db6c4ea94eeff8273e594b23f39b0cfb",
+        "2a508b31b2193569c918868c3314034c45f2834fbac90ef2c9a8f39341cf5a68",
     ),
     # both descriptions together: schedule_file_replication's (master alone: 1d8c7220...) and
     # ensure_readiness's: 84e5c03c... at rd2-k8 (M-57, M-58), a93f0621... at rd3-k8 (M-66 and its
@@ -161,7 +163,7 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # before `extent` (design/35) 690ee4a1...; since a date range is a string (design/38) as below
     frozenset(K2_TOOLS): (
         "K2",
-        "e93c84f2d8d043bbd93e312d59aaeb28dd9c42933a9cf6cb169896b74756de50",
+        "3687ec8520665b2b75c91024336947d1b43220f3151be8211142092388a7e03b",
     ),
     # c030429d... before the fourth batch (design/24: download_file's and create_file's
     # descriptions name the fields they return, M-86, and create_file's names no other tool);

@@ -31,6 +31,7 @@ from onedata_mcp.api.files import (
     _file_id_for,
     _file_id_parts,
     _file_id_segment,
+    get_file_attributes,
 )
 from onedata_mcp.api.names import _edit_distance
 from onedata_mcp.api.transfers import (
@@ -41,6 +42,7 @@ from onedata_mcp.api.transfers import (
 )
 from onedata_mcp.api.waiting import reads_until, wait_from_env
 from onedata_mcp.config import OnedataConfig, get_oneprovider_config
+from onedata_mcp.session_memory import SessionMemory
 from onedata_mcp.small_model_gates import CORRECT_COPY_COUNT, UNQUOTE_RULE_VALUES, gate_on
 from onedata_mcp.utils import (
     MAX_ERROR_CHARS,
@@ -1258,6 +1260,7 @@ async def add_qos_requirement(
     state_unmet: bool = False,
     report_status: bool = False,
     look: bool = False,
+    memory: SessionMemory | None = None,
 ) -> dict[str, Any]:
     """Add a new QoS requirement on a file or directory.
 
@@ -1365,6 +1368,10 @@ async def add_qos_requirement(
                 message = f"{_NOT_ADDED}Onedata could not read this QoS expression: {call}"
             raise OnedataApiError(bound_message(message), response=error.response) from error
     qos_id = body.get("qosRequirementId") if isinstance(body, dict) else None
+    if memory is not None and qos_id:
+        now = _monotonic()
+        added = memory.get(_ADDED, _ADDED, now) or ()
+        memory.put(_ADDED, _ADDED, (*added, file_id), now)
     if report_status and isinstance(qos_id, str) and qos_id:
         return {**body, **await status_after_creation(qos_id, created_at, spent_s), **named}
     return {**body, **named} if isinstance(body, dict) else body
@@ -1560,6 +1567,53 @@ async def _removal_after_lost_answer(
         return found.answer
     lost_writes.made(error, f"QoS requirement {shown} does not exist now: it is removed.")
     return None
+
+
+_ADDED = "a rule was added"  # the session memory's kind
+
+
+async def refuse_what_stays(path: str | None, said: str, memory: SessionMemory | None) -> None:
+    """Refuse to remove a directory's rule while the user's words name something that has to stay
+    protected (design/69), until the session has added a rule on something under that directory:
+    what stays may then have its own."""
+    text = said.strip()
+    words = set(re.findall(r"\w+", text.lower()))
+    if not words or _says_nothing_stays(text.lower(), words):
+        return
+    added = memory.get(_ADDED, _ADDED, _monotonic()) if memory is not None else None
+    for file_id in added or ():
+        with contextlib.suppress(Exception):
+            entry = await get_file_attributes(file_id, attributes=("path",))
+            if path and str(entry.get("path")).startswith(f"{path.rstrip('/')}/"):
+                return
+    raise ValueError(
+        f"Nothing was removed: this requirement is set on the directory {path or ''}, covers "
+        f"everything in it and cannot be taken off one file alone, and the user wants this to stay "
+        f"protected: {json.dumps(text, ensure_ascii=False)}. Tell the user so. Or give each file "
+        "that has to stay protected a requirement of its own first, with add_file_qos_requirement; "
+        "then this call removes the directory's."
+    )
+
+
+# Words that say that nothing has to stay: one of the first, and beside it only the others.
+_NOTHING = frozenset(("nothing", "none", "nic", "niczego", "żaden", "żadne", "żadna"))
+# "No" says it alone, beside those, or before what there is none of. In "No, all files must stay
+# protected" it is an answer, and something stays.
+_NO_FILES = re.compile(r"\bno (?:(?:more|other) )?(?:files?|plik\w*)\b")
+_BESIDE_NOTHING = frozenset(
+    """
+a all any at be chronione chroniony file files has have is kept more muszą musi need needs nie not
+of plik pliki plików protected remain stay the there to must zostać
+""".split()  # noqa: SIM905
+)
+
+
+def _says_nothing_stays(text: str, words: set[str]) -> bool:
+    """Whether the words, lower case, say that nothing has to stay protected."""
+    if words <= _NOTHING | {"no"}:
+        return True
+    said = words & _NOTHING or _NO_FILES.search(text)
+    return bool(said) and words <= _NOTHING | _BESIDE_NOTHING | {"no"}
 
 
 async def remove_qos_requirement(qos_id: str, *, look: bool = False) -> None:
