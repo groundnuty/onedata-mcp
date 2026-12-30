@@ -12632,6 +12632,10 @@ account of a write that is still at work.
 
 **Fixed:** a deletion's move is sent once. Without an answer and not seen made, the answer says that
 it is not known, that the provider may still be at work, not to delete again, and where the thing will
-be. `move_file` sends an unanswered move again as before.
+be.
+
+**Open:** a 5xx is an answer, so after one the move is still sent again, and a gateway's 504 can come
+while the work goes on. `move_file`, which puts a thing back from the trash, sends an unanswered
+move again as before.
 
 **Decision:** Fixed (design/70); NOT VERIFIED with a model.

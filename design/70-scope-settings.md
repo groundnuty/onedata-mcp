@@ -210,7 +210,8 @@ The directory rows have only 3 to 4 calls: the run was stopped when the load pas
   attributes and one lists the trash for emptying. The extra cost is the number of round trips. Two
   of the seven lookups give an id that the trash does not use; leaving them out was not done, since
   it changes the path of every move for one request in seven.
-- A directory goes to the trash by one move. Listing what is in it takes another 2 to 5 s.
+- A directory goes to the trash by one move: 3.6 to 4.9 s for 500 files in either direction, and
+  once more than 5 s. Listing what is in it takes another 2 to 5 s.
 
 ### Large directories
 
@@ -234,7 +235,11 @@ path, `delete_file` does not send the move again, and does not say that nothing 
 that this is not known, that the provider may still be at work, not to delete again, and where the
 directory will be. Before, the server sent the same move a second time, and if that was not seen
 either, said that nothing was deleted and to make the same call once more. This was not met live; a
-test over the fake federation makes it. `move_file` still sends an unanswered move again.
+test over the fake federation makes it.
+
+Two cases are open. A 5xx answer counts as an answer, so after one the move is still sent again, and
+a gateway's 504 can come while the work goes on. `move_file`, which puts a thing back from the trash,
+still sends an unanswered move again.
 
 Emptying, at level `trash`, one file deleted:
 

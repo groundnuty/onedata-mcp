@@ -1772,7 +1772,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 #### C-272. A search by metadata has no time limit
 - **Problem:** `find_files_by_metadata` reads one file's metadata after another and answers only at the end; 1000 files took 60.1 s, which is what some clients give a call in all.
 - **Reported by:** Validation (timed live, 2026-12-30).
-- **Root cause class:** tool design.
+- **Root cause class:** *Missing feature*.
 - **Decision:** Open: eight reads at once and a deadline that ends with `truncated` are proposed, not built (design/70).
 - **Change:** none but `ONEDATA_MCP_SEARCH_MAX_FILES`, which sets the number of files.
 - **Evidence:** M-236.
@@ -2538,6 +2538,15 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Evidence:** Onedata finding 28; M-107; design/27.
 - **Effect for agents:** none in the answers: the bounded wait's "still pending" is what a model reads.
 
+#### C-273. A move of a large directory is answered long after it has happened
+- **Problem:** a move of a 5000-file directory was twice not answered within the 15 s the server waits, though the new path showed within 2 s in the moves watched. `delete_file` could send such a move a second time and say that nothing was deleted.
+- **Reported by:** Validation (measured live, 2026-12-30; the second move by reading the code).
+- **Root cause class:** *Onedata behaviour*.
+- **Decision:** Fixed (design/70): a deletion's move is sent once, and where it is not seen made the answer says that it is not known; NOT VERIFIED.
+- **Change:** `delete_file`'s move to the trash is not sent again when no answer came.
+- **Evidence:** Onedata 34; M-237.
+- **Effect for agents:** none measured: no model was run on it.
+
 ## Patterns
 
 These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rules as the findings log states them ("Aim: tools usable by less capable models"; design/10 "Aim"). Rules 5 to 10 are read from the record collected here, each with the entries that support it.
@@ -2552,15 +2561,6 @@ These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rul
 8. **For validated tools, fix behaviour and keep the surface.** Most fixes after PPAM changed results and hints while the `tools/list` hashes stayed the same (C-8, C-15, C-24, C-25, C-36, C-31, C-50, C-10), so a stable tool owed a K=3 smoke re-run, not a new K=8 run. The cost shows in the open items: every change to a stable tool's wording or hints has that price, and several stable tools still carry the older behaviour (C-55; the remainder of C-2); C-14's moved onto the one resolver with #33, whose smoke re-run found no failure from a changed hint but could draw almost none of the new hints (design/16).
 9. **Measure model-facing changes before they reach the default list.** Entries: C-60, C-61, C-62. An unvalidated tool is experimental or behind the preview flag.
 10. **Classify every failure before it counts, and fix the harness first.** Entries: C-72, C-73, C-74, C-75, C-77, C-71, C-100. Evidence: no reader fix changed a stored PASS until `rd-k8` (design/12 to 16; in `rd-k8` three became NEEDS_REVIEW that pass under both readings, and an oracle fix turned one into FAIL, design/17 and 18), and every control trial of every gate-4 run passed after classification (design/11 to 15, 17, 18) until `rd2-k8`, whose control failed 4 of its 8 V7 trials after a change of the tool (C-101); a reader fix there decided 26 NEEDS_REVIEW across the store and changed no stored PASS or FAIL (C-103). In `rd3-k8` the control passed 48 of 48 again, none by hand after a reader fix (C-109). The judge is a reader too: in `rd-k8` it gave a count the answer did not state, and the same claim for one sentence and not for its twin (C-72).
-
-#### C-273. A move of a large directory is answered long after it has happened
-- **Problem:** a move of a 5000-file directory was twice not answered within the 15 s the server waits, though the new path showed within 2 s in the moves watched. `delete_file` could send such a move a second time and say that nothing was deleted.
-- **Reported by:** Validation (measured live, 2026-12-30; the second move by reading the code).
-- **Root cause class:** *Onedata behaviour*.
-- **Decision:** Fixed (design/70): a deletion's move is sent once, and where it is not seen made the answer says that it is not known; NOT VERIFIED.
-- **Change:** `delete_file`'s move to the trash is not sent again when no answer came.
-- **Evidence:** Onedata 34; M-237.
-- **Effect for agents:** none measured: no model was run on it.
 
 ### Where the server did not move
 
@@ -2639,6 +2639,7 @@ These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rul
 - **M-204, M-205:** which site LFM3 frees, and its deletions in place of that (design/64): tried and not changed (C-240, C-241). Open: whether a look at the sites first is the cause of the right answers that go with it.
 - **M-213 to M-219:** what ends a loop (design/67, 2026-12-27). Built: M-214, M-216, M-217, M-223, M-226, M-228 (C-250, C-252, C-253, C-259, C-262, C-264), with M-191 and M-192 of design/62 (C-228). Small-model gates, off by default: M-195, M-215 (C-230, C-251; design/49). Tried or built, and left: M-196, M-213, M-218, M-219, M-222, M-224 (C-231, C-249, C-254, C-255, C-258, C-260). Live on Bielik on 2026-12-27: PP-A1, A2, P2 and P6 (design/67). Owed: the smoke pair at K=3 for the changed results and hints.
 - **M-229 to M-234:** delete protection and the guards on what a model cannot see (design/69, 2026-12-30). Built (C-265 to C-270). Owed: the live series on the three levels, and the runs that design/10 asks for changed definitions and new inputs.
+- **M-236 and M-237:** what a large job meets (design/70, 2026-12-30). A search by metadata has no time limit (C-272, open: eight reads at once and a deadline are proposed). A deletion's move is sent once when no answer comes (C-273); open: after a 5xx it is still sent again, and `move_file` sends an unanswered move again.
 - **M-220, M-221 and M-227:** what a metadata search matches (design/68, 2026-12-27). Built (C-256, C-257, C-263). Owed: the smoke pair and the scenarios of `query_by_metadata` at K=3.
 - **M-206 to M-211:** where weak models stop (design/66, 2026-12-27). Built: M-206, M-208 to M-211 (C-242 to C-246). Tried and left: M-207 (C-247). Owed: K=8 on the scenarios of both listings for the new default; the smoke pair at K=3 for the changed results and hints. Open: a page beyond the first hundred, which Gemma 4 E4B does not ask for; Bielik, which was not served.
 - **M-200 to M-203:** `copy_file` and `free_storage_at_site` on the default list by the operator's decision, their K=8 runs with the whole list owed (design/10, design/64); an input for what the user said, tried and left (design/61) (C-236 to C-239).

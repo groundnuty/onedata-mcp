@@ -933,7 +933,7 @@ on a host with a 5-minute load of 9 to 12.
 
 | Files | Seconds until the answer |
 |---|---|
-| 500 | 3.6 to 4.9 |
+| 500 | 3.6 to 4.9 (nine timed), and one of more than 5 (not waited for) |
 | 2000 | 3.4, 4.3, 5.0, 5.8 |
 | 5000 | 6.5, 26.3, and two of more than 15 (not waited for) |
 
@@ -943,7 +943,7 @@ on a host with a 5-minute load of 9 to 12.
 - While a move was at work, and right after one, a lookup or a listing of
   5000 files was at times not answered within 5 s.
 
-One move each, apart from the four of 500: the numbers say what can happen,
+Few moves of each size, on a loaded host: the numbers say what can happen,
 not how often.
 
 **For the MCP server:** it waits 15 s for the answer to a write, so a move of a

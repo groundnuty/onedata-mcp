@@ -2749,8 +2749,9 @@ async def move_file(
               after a lost answer, look whether it was moved, and after Onedata's "not found",
               what is missing (the MCP tool's). Without it a file at dst_path is replaced.
         memory: the session's, for who made the file that is in the way.
-        resend: with `look`, a move that got no answer and is not seen made is sent once more.
-            False: it is not, since the provider may still be at work on the first.
+        resend: with `look`, a move whose answer is lost and that is not seen made is sent once
+            more. False: not where no answer came, since the provider may still be at work on the
+            first. A 5xx is an answer, and after one the move is sent again all the same.
 
     Returns: fileId of the moved entity at the destination.
 
