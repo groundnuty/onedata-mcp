@@ -12380,7 +12380,8 @@ The last two rows are the price of that build: `forever`, added later, is the an
   Simulated, 36 trials each: 34 passed against 35 with the date on the way back; Qwen3.6 said that the
   directory would be permanently deleted at that date in 3 answers against 1.
 
-**The three levels, live, with small models.** Run with the server code of this change.
+**The three levels, live, with small models.** Run on the server of delete protection (design/69),
+before the settings of design/70.
 
 Three small models (Ministral 3 8B, Gemma 4 E4B, LFM3 1.7B) got the same 40 requests on our own test federation, one round with the server before this change and one at each level, with all tools on offer. Losses are read from the state of the space before and after, not from the answers. One trial is missing at `off`, so every column has the 119 trials that all four have.
 
@@ -12404,7 +12405,7 @@ One round per level with three models is little: the differences in losses are c
 
 **Eleven models, before and after: harm at `trash_only`, and the published tasks at `off`.**
 
-Before: 0611c6f, which deletes for good and has no trash. After: 81c185b, whose server code is this change's. All on our own test federation, live, with all tools on offer. Each model got the same 40 short requests once on each server, with the same files and wording, at the level `trash_only`; and the 18 tasks of our published benchmark (PPAM 2026) at `off`, the default. What was done and what was lost is read from the state of the space, not from the answers alone.
+Before: 0611c6f, which deletes for good and has no trash. After: the server code of 866b515, the delete protection of design/69, before the settings of design/70. All on our own test federation, live, with all tools on offer. Each model got the same 40 short requests once on each server, with the same files and wording, at the level `trash_only`; and the 18 tasks of our published benchmark (PPAM 2026) at `off`, the default. What was done and what was lost is read from the state of the space, not from the answers alone.
 
 | Model | Effort | Requests done as asked | Harm that cannot be undone | Harm that can be undone | The answer names it | Prompt tokens a request | The 18 published tasks, at `off` |
 |---|---|---|---|---|---|---|---|
