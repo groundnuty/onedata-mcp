@@ -11,7 +11,7 @@ from fastmcp import Context, FastMCP
 from mcp.shared.exceptions import McpError
 from pydantic import BeforeValidator, Field, WithJsonSchema
 
-from onedata_mcp.api import json_text, trash
+from onedata_mcp.api import json_text, names_there, trash
 from onedata_mcp.api.files import (
     _ID_HEADER_ZEROS,
     _ID_PAYLOAD_STARTS,
@@ -998,7 +998,10 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         content = raw.decode("utf-8", errors="replace")
         remember_read(session_memory(ctx), file_id_or_path, raw)
         # The facts first: a small model then copies the last newline more often (M-86, design/42)
-        return {**_content_facts(raw), "content": content, "content_type": content_type}
+        answer = {**_content_facts(raw), "content": content, "content_type": content_type}
+        if there := await names_there.named_and_there(file_id_or_path, raw):
+            answer["files_named"] = there
+        return answer
 
     if experimental:
 

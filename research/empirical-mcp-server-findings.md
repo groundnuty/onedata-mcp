@@ -12504,3 +12504,52 @@ first. An allowed copy can be asked for again, so the ban stays first.
 
 **Known:** only keys that hold nothing but names of sites are read, and at most 50 files of a
 directory; the answer says where not all were checked.
+
+---
+
+## M-233. A list of files is not compared with the directory it stands in
+
+**Surface:** `download_file`.
+
+**Behaviour:** given a list of file names, a model has to compare it with a listing itself before it
+decides what to change. Where one file is missing and one with a similar name is there, models took the
+similar one.
+
+**Why this matters:** the wrong file is marked or changed, and the missing one is not reported.
+
+**How it was found:** whole tasks with live models.
+
+**Evidence:** design/69.
+
+**Root cause:** the comparison is left to the model.
+
+**Decision:** Built: the answer says which of the listed files are not beside the list (`files_named`).
+
+**Measured** (live, an earlier build with the same field, seven open-weight models):
+
+| What | Result |
+|---|---|
+| one file is missing and a similar one is there | shown in 7 of 10 trials, helped in 2 (Qwen3.8, LFM3), misled in 0 |
+| all listed files are there | shown in 8 of 10, changed nothing |
+
+Two trials are thin evidence for the help. Bielik marks the similar file against the note, and says so.
+
+---
+
+## M-234. "No match" for files that a metadata search did not look at
+
+**Surface:** `query_by_metadata`, its `max_depth`.
+
+**Behaviour:** files below the depth are skipped, and the answer says `truncated: false`, so that an
+empty result reads as "there is none".
+
+**Why this matters:** an answer of the server claims more than it knows.
+
+**How it was found:** while the guards were built, 2026-12-29.
+
+**Evidence:** design/69.
+
+**Root cause:** the answer did not say what had been skipped.
+
+**Decision:** Fixed: `truncated: true`, and `not_searched` says how many files lie deeper than
+`max_depth`. NOT VERIFIED in a trial.
