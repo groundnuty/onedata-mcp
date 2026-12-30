@@ -7,6 +7,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from benchmark.k2val.ppam_scenarios import PP_TOOL_SETS
+from benchmark.k2val.surfaces import CHECKOUT_SURFACES, PANEL_TOOL_SETS
 from benchmark.k2val.tasks.registry import load_extra
 from benchmark.k2val.tasks.scripted import SCRIPT_REFUSED, Scripted, ScriptedAdapter, as_listed
 from benchmark.k2val.tasks.solve import prevented, problem_of
@@ -83,3 +85,11 @@ def test_a_wrong_end_that_the_server_refuses_can_not_be_reached() -> None:
     assert "no verdict" in problem_of(task, "solution", ended(refused))
     for error in (f"{SCRIPT_REFUSED}: 1 validation error: path is missing", "Nothing was copied"):
         assert "no verdict" in problem_of(task, wrong, ended(error))
+
+
+def test_both_servers_of_the_comparison_have_their_surfaces() -> None:
+    tables = {commit[:7]: dict(table) for commit, (_, table) in CHECKOUT_SURFACES.items()}
+    old, new = tables["0611c6f"], tables["866b515"]
+    assert set(old) == set(new) and len(old) == len(PP_TOOL_SETS) + len(PANEL_TOOL_SETS)
+    moved = {name for tools, (name, sha) in new.items() if old[tools][1] != sha}
+    assert moved == {"K1", "K2"}  # remove_qos_requirement's `said_to_stay`

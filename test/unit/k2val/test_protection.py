@@ -1,6 +1,6 @@
 """The level of delete protection of a run (design/69, protection.py): handed to every server the
-run starts and to no other place, recorded, held on a resume. A small checkout of its own stands in
-for a server with levels; no network, no model."""
+run starts and to no other place, recorded, held on a resume; and the surfaces that depend on it.
+A small checkout of its own stands in for a server with levels; no network, no model."""
 
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ from benchmark.k2val import server_under_test as sut
 from benchmark.k2val.app import build_app, configure_environment
 from benchmark.k2val.artefact import read_trials, write_trial
 from benchmark.k2val.config import ConfigError, ServerConf
+from benchmark.k2val.copy_scenarios import COPY_TOOLS
 from benchmark.k2val.mcp_http import McpHttpServer, shim
 from benchmark.k2val.offer import DefaultList, take_default_list
 from benchmark.k2val.protection import LEVELS, PROTECTION_ENV, own_default, with_protection
@@ -27,6 +28,7 @@ from benchmark.k2val.report import build_report
 from benchmark.k2val.runner import run_sweep
 from benchmark.k2val.scenarios import SCENARIOS
 from benchmark.k2val.tasks import report as task_report
+from test.unit.k2val.conftest import raw_config
 from test.unit.k2val.fakefed import FakeFed
 from test.unit.k2val.task_support import (
     own_server,
@@ -34,6 +36,7 @@ from test.unit.k2val.task_support import (
 from test.unit.k2val.test_report import art
 from test.unit.k2val.test_resume import panel  # noqa: F401 - a fixture
 from test.unit.k2val.test_runner import make_deps, static
+from test.unit.k2val.test_server_e2e import _toml
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -208,9 +211,41 @@ def test_a_checkout_lists_its_tools_at_the_level_asked_for(cfg, levelled, monkey
     monkeypatch.setattr(sut, "checkout_facts", lambda conf: facts)
     taken = take_default_list(replace(cfg, server=levelled, delete_protection="off"))
     assert {r["name"]: r["description"] for r in taken.rows}["delete_file"] == "at off"
+    # and the command that prints the surfaces finds by itself which tools a level changes
+    default, changed = sut.changed_by_level(levelled)
+    assert (default, changed) == ("trash", {"off": {"delete_file"}, "trash_only": {"delete_file"}})
 
 
 # --- the surfaces of a level ----------------------------------------------------------------------
+
+
+def test_a_level_has_its_own_surfaces_where_it_changes_a_tool(monkeypatch) -> None:
+    mine, commit = frozenset(COPY_TOOLS), "0611c6feba590ac27cce432aa49f1241e30ddfc6"
+    other = {mine: ("COPY_TOOLS", "f" * 64)}
+    monkeypatch.setattr(surfaces, "RECORDED_AT_LEVEL", {"trash": other})
+    monkeypatch.setattr(surfaces, "CHECKOUT_AT_LEVEL", {commit: {"trash_only": other}})
+    base, theirs = surfaces.RECORDED_SURFACES, surfaces.CHECKOUT_SURFACES[commit][1]
+    assert surfaces.recorded_at(None) is surfaces.recorded_at("off") is base
+    assert surfaces.recorded_at("trash") == {**base, **other}
+    assert surfaces.recorded_at("trash", commit) is theirs
+    assert surfaces.recorded_at("trash_only", commit) == {**theirs, **other}
+    own = sut.CheckoutFacts("/x", "a" * 40, dirty=False, own=True)
+    assert sut.surface_table(own, "trash")[mine][1] == "f" * 64
+
+
+@pytest.mark.parametrize("level", LEVELS)
+def test_the_recorded_surfaces_are_the_servers_at_each_level(level) -> None:
+    """Every set with a tool that a level changes has a record for that level, and it holds."""
+    default, changed = sut.changed_by_level(ServerConf(str(ROOT), sys.executable))
+    recorded = surfaces.recorded_at(level)
+    moved = set() if level == default else changed[level]
+    sets = [tools for tools in recorded if tools & moved]
+    assert set(surfaces.RECORDED_AT_LEVEL.get(level, {})) == set(sets)
+    for tools in sets:
+        _, sha = sut.offline_rows(
+            ROOT, Path(sys.executable), tools, preview=sut.needs_preview(tools), protection=level
+        )
+        assert sha == recorded[tools][1], recorded[tools][0]
 
 
 @pytest.mark.asyncio
@@ -352,6 +387,26 @@ def test_the_reports_name_the_level(cfg, tmp_path) -> None:
 
 
 # --- through the real tools -----------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("wanted", LEVELS)
+async def test_the_server_of_a_claude_or_cli_leg_is_at_the_level(
+    secret_files, tmp_path, wanted
+) -> None:
+    """In a process of its own, with its surface checked against the record for that level."""
+    raw = raw_config(secret_files)
+    for site in ("onezone", "local", "owner"):
+        raw["federation"][site]["host"] = "https://127.0.0.1:9"  # nothing listens there
+    config = tmp_path / "k2val.toml"
+    config.write_text(_toml(raw))
+    scratch = tmp_path / "scratch"
+    scratch.mkdir(mode=0o700)
+    tools = frozenset(COPY_TOOLS)
+    async with McpHttpServer(config, tools, scratch, protection=wanted) as server:
+        info = server.info()
+    assert info["delete_protection"] == wanted
+    assert info["surface_sha"] == surfaces.recorded_at(wanted)[tools][1]
 
 
 def test_a_server_built_here_is_at_the_level_that_is_set(cfg, monkeypatch) -> None:

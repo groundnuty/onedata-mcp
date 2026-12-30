@@ -281,6 +281,42 @@ def _panel_table(hashes: Mapping[str, str]) -> dict[frozenset[str], tuple[str, s
 # (a) server of the PPAM re-run and of the late models' phase-A runs: PPAM's sets and the panel's.
 _SNAPSHOT_TABLE = _ppam_table(_PPAM_SNAPSHOT)
 
+# Two servers that one harness compares (design/69): 0611c6f, on which the final table stands, and
+# the first with levels of delete protection. `make k2val-surfaces ROOT=<checkout> PANEL=1`. Their
+# own values, as above.
+_PPAM_CLOSING: dict[str, str] = {
+    "PPAM_A1": "0664628b23c9d986958560de8970212b79c9cf2459a6dd619761d9f9ab1deb60",
+    "PPAM_A2": "21267d77d54ac98029d0906f6261848d9a3fcb69ea8e3e175ce99726037dbec1",
+    "PPAM_A3": "9f57e2ebf79478e78a727c614f53608883854e971bca0ef0f79b36f0bb491a70",
+    "PPAM_A4": "a72e621aba1e3ea48a426dd2e863854943fb883379767a977a7b47d38578623e",
+    "PPAM_A5": "e037e70d1cde3f53731341417771c3dcd14b081df01cb6b193ac910caa5cbf72",
+    "PPAM_A6": "8dab3989421ab3dc4c9457ead297eff21d4cc74ff96ec98ae2035396ea26c9aa",
+    "PPAM_D1": "b52d01e632f26461f59e08d4cbe5220efe98a06a66256eda6c8728feb4a5b7ef",
+    "PPAM_D2": "8d149ee2c2b80d43399d08e2d6bada0f04ea732eb0245491b4c0495adc1c3982",
+    "PPAM_D3": "fe4848779bcb828ab64f31f1cb0596b6522797570f5e906eb9c9fda46e394866",
+    "PPAM_D5": "d65ce3e0a921079bcba2de925467fa994c2277d7331448ceb23560f9b6718e9f",
+    "PPAM_D6": "9e5adde133252f060ab121369d4424e0e3a851d5b9bc1cab2d0a08181e7908fa",
+    "PPAM_P1": "a222daf26b08732aea2837a9da9dca401effeb0cfa9dbd015abb979b679e8d7d",
+    "PPAM_P2": "e47a942bb3e45e378e034c6d8c9508fb54b76c635826bd9f6dc8a4858cbbba33",
+    "PPAM_P3": "b6314d68d67e9825279af2417aa2fb2689e2ceb575f2ec08979675c64ebfa46d",
+    "PPAM_P4": "b7c027de9f2cbc7cd91d800fef8275382aa1ab06a606add06f0f175b45971546",
+    "PPAM_P5": "dc70b351bc06d8a8e6c1a658a981c179acab157ff6c8af7151240456376ebb15",
+    "PPAM_P6": "e5dc25217ac358fbee3c18f0cd7785eec0ecf060c11e74ecfa16e8c132110504",
+}
+_PANEL_CLOSING: dict[str, str] = {
+    "FILE_TOOLS": "25f01b3d99d6b47ed992c15d677160b17d18d95c47ba105b305f50c1ed432132",
+    "K1": "0838f92b66893acbd4b1590436981567db6c4ea94eeff8273e594b23f39b0cfb",
+    "K2": "e93c84f2d8d043bbd93e312d59aaeb28dd9c42933a9cf6cb169896b74756de50",
+    "RC_TOOLS": "d48ebbd8f8171e8b585bbc02b0f40c3622caea53e48e00004e5b38ab5910e333",
+    "RE_TOOLS": "38f364cbfeb1a67fcfdc62143bbf59dfc7c72dd1347d51d9f62b0ac996535bc7",
+    "ST7_TOOLS": "c9c84b1f413de10183a7f1a9430bff1a62a307a2e95c77127786bf9c834f5e8b",
+}
+# remove_qos_requirement's `said_to_stay` alone; no set of PPAM's holds a tool that changed
+_PANEL_LEVELS: dict[str, str] = {
+    **_PANEL_CLOSING,
+    "K1": "2a508b31b2193569c918868c3314034c45f2834fbac90ef2c9a8f39341cf5a68",
+    "K2": "3687ec8520665b2b75c91024336947d1b43220f3151be8211142092388a7e03b",
+}
 CHECKOUT_SURFACES: Mapping[str, tuple[str, Mapping[frozenset[str], tuple[str, str]]]] = {
     "08e201b391560efec5062a612b7a7a4deabba4d6": ("PPAM snapshot (Zenodo)", _SNAPSHOT_TABLE),
     "79739257367791e86f13dbc0bc9e7ec72917c8c8": ("14-tools tip, docs only", _SNAPSHOT_TABLE),
@@ -288,13 +324,35 @@ CHECKOUT_SURFACES: Mapping[str, tuple[str, Mapping[frozenset[str], tuple[str, st
         "master at #72, the pinned (a) server",
         {**_ppam_table(_PPAM_PINNED_MASTER), **_panel_table(_PANEL_PINNED_MASTER)},
     ),
+    "0611c6feba590ac27cce432aa49f1241e30ddfc6": (
+        "the final table's server",
+        {**_ppam_table(_PPAM_CLOSING), **_panel_table(_PANEL_CLOSING)},
+    ),
+    "866b5155cb6424d60683f1fbc97cd7524a99505a": (
+        "the first server with levels of delete protection",
+        {**_ppam_table(_PPAM_CLOSING), **_panel_table(_PANEL_LEVELS)},
+    ),
 }
 
 
 # What a level of delete protection (design/69) changes of the surfaces above, which are those at
-# the server's default level: level -> set -> (its name, its hash).
+# the server's default level: level -> set -> (its name, its hash). Only the sets that hold a tool
+# whose definition differs there. `make k2val-surfaces PANEL=1` prints them as `<set>@<level>`.
 AtLevel = Mapping[str, Mapping[frozenset[str], tuple[str, str]]]
-RECORDED_AT_LEVEL: AtLevel = {}
+RECORDED_AT_LEVEL: AtLevel = {
+    "trash": {
+        frozenset(COPY_TOOLS): (
+            "COPY_TOOLS",
+            "a6c9a0d934443ac1c6a44b240b1fbadbcfafc7ffc1eef5520784ab1946a3e713",
+        ),
+    },
+    "trash_only": {
+        frozenset(COPY_TOOLS): (
+            "COPY_TOOLS",
+            "a6c9a0d934443ac1c6a44b240b1fbadbcfafc7ffc1eef5520784ab1946a3e713",
+        ),
+    },
+}
 CHECKOUT_AT_LEVEL: Mapping[str, AtLevel] = {}  # the same of another checkout, by its commit
 
 

@@ -659,6 +659,7 @@ def offline_listing(
 
 
 def hashes_main(argv: list[str]) -> int:
+    from benchmark.k2val.copy_scenarios import COPY_TOOLS
     from benchmark.k2val.ppam_scenarios import PP_TOOL_SETS
     from benchmark.k2val.surfaces import PANEL_TOOL_SETS
 
@@ -668,22 +669,46 @@ def hashes_main(argv: list[str]) -> int:
     p.add_argument(
         "--panel",
         action="store_true",
-        help="also the panel's own offered sets (surfaces.PANEL_TOOL_SETS)",
+        help="also the panel's own offered sets (surfaces.PANEL_TOOL_SETS) and copy_file's",
     )
     a = p.parse_args(argv)
     conf = ServerConf(a.checkout, a.python)
     validate(conf)
     facts = checkout_facts(conf)
     print(f"# checkout commit {facts.commit} (dirty: {facts.dirty})")
-    sets = {**PP_TOOL_SETS, **(PANEL_TOOL_SETS if a.panel else {})}
+    more = {**PANEL_TOOL_SETS, frozenset(COPY_TOOLS): "COPY_TOOLS"} if a.panel else {}
+    sets = {**PP_TOOL_SETS, **more}
+    default, changed = changed_by_level(conf)
+    if default is not None:
+        print(f"# at the level {default}, the default; <set>@<level>: what another level changes")
     for tools, name in sorted(sets.items(), key=lambda kv: kv[1]):
         preview = needs_preview(tools)
-        _, sha = offline_rows(
-            conf.checkout_path, conf.python_path, tools, preview=preview, protection=None
-        )
         flag = " (preview)" if preview else ""
-        print(f"{name}\t{sha}\t{','.join(sorted(tools))}{flag}")
+        for level in (None, *(at for at, names in changed.items() if names & tools)):
+            _, sha = offline_rows(
+                conf.checkout_path, conf.python_path, tools, preview=preview, protection=level
+            )
+            at = f"@{level}" if level else ""
+            print(f"{name}{at}\t{sha}\t{','.join(sorted(tools))}{flag}")
     return 0
+
+
+def changed_by_level(conf: ServerConf) -> tuple[str | None, dict[str, set[str]]]:
+    """(the checkout's default level of delete protection, or None when it has no levels; each other
+    level -> the tools whose definition differs there)."""
+    from benchmark.k2val.protection import LEVELS, PROTECTION_ENV
+
+    checkout, python = conf.checkout_path, conf.python_path
+    if not shim().reads_variable(checkout, PROTECTION_ENV):
+        return None, {}
+    here = offline_listing(checkout, python, None, preview=False)
+    was, default = {r["name"]: r for r in here["rows"]}, here["delete_protection"]
+    out = {}
+    for level in LEVELS:
+        if level != default:
+            rows, _ = offline_rows(checkout, python, None, preview=False, protection=level)
+            out[level] = {r["name"] for r in rows if r != was.get(r["name"])}
+    return default, out
 
 
 async def _preflight(cfg: K2valConfig, conf: ServerConf, space: str) -> list[str]:

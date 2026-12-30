@@ -121,6 +121,7 @@ What the federation's and the serving side's own logs keep is outside this.
 
 - Every server that the run starts is given the level by name and refuses to start with another. Nothing else of the caller's `ONEDATA_MCP_*` reaches one, so the trash is kept as long as the server keeps it by itself (30 days), and none of a running trial is emptied.
 - `run.json`, each pass in it, every trial's record and every report name the level. A resume at another level is refused, and a CLI leg's scan holds for one level.
+- The level changes the definitions of some tools. `surfaces.RECORDED_AT_LEVEL` holds the hashes of the sets with such a tool; `make k2val-surfaces PANEL=1` prints them as `<set>@<level>`.
 - A server from before the levels has none (null in the records), and asking it for one is refused.
 
 ## Commands

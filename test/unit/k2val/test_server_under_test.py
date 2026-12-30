@@ -29,6 +29,7 @@ from benchmark.k2val.config import (
     parse_config,
     server_conf,
 )
+from benchmark.k2val.copy_scenarios import COPY_TOOLS
 from benchmark.k2val.mcp_http import McpHttpServer, trial_server
 from benchmark.k2val.ppam_scenarios import PP_TOOL_SETS
 from benchmark.k2val.protection import own_default
@@ -416,7 +417,7 @@ def test_the_hashes_command_adds_the_panels_sets_only_on_request(monkeypatch, ca
     assert set(seen) == set(PP_TOOL_SETS)
     seen.clear()
     assert sut.hashes_main(["--checkout", "/x", "--python", "/x/py", "--panel"]) == 0
-    assert set(seen) == set(PP_TOOL_SETS) | set(PANEL_TOOL_SETS)
+    assert set(seen) == set(PP_TOOL_SETS) | set(PANEL_TOOL_SETS) | {frozenset(COPY_TOOLS)}
     names = {line.split("\t")[0] for line in capsys.readouterr().out.splitlines()[1:]}
     assert set(PANEL_TOOL_SETS.values()) <= names
 
