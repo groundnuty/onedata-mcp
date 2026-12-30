@@ -280,6 +280,7 @@ def _panel_table(hashes: Mapping[str, str]) -> dict[frozenset[str], tuple[str, s
 # README.md and USAGE.md only, and serves the same surface. Master at #72, c5a47c4, the pinned
 # (a) server of the PPAM re-run and of the late models' phase-A runs: PPAM's sets and the panel's.
 _SNAPSHOT_TABLE = _ppam_table(_PPAM_SNAPSHOT)
+
 CHECKOUT_SURFACES: Mapping[str, tuple[str, Mapping[frozenset[str], tuple[str, str]]]] = {
     "08e201b391560efec5062a612b7a7a4deabba4d6": ("PPAM snapshot (Zenodo)", _SNAPSHOT_TABLE),
     "79739257367791e86f13dbc0bc9e7ec72917c8c8": ("14-tools tip, docs only", _SNAPSHOT_TABLE),
@@ -288,6 +289,26 @@ CHECKOUT_SURFACES: Mapping[str, tuple[str, Mapping[frozenset[str], tuple[str, st
         {**_ppam_table(_PPAM_PINNED_MASTER), **_panel_table(_PANEL_PINNED_MASTER)},
     ),
 }
+
+
+# What a level of delete protection (design/69) changes of the surfaces above, which are those at
+# the server's default level: level -> set -> (its name, its hash).
+AtLevel = Mapping[str, Mapping[frozenset[str], tuple[str, str]]]
+RECORDED_AT_LEVEL: AtLevel = {}
+CHECKOUT_AT_LEVEL: Mapping[str, AtLevel] = {}  # the same of another checkout, by its commit
+
+
+def recorded_at(
+    level: str | None, commit: str | None = None
+) -> Mapping[frozenset[str], tuple[str, str]]:
+    """The recorded surfaces of this code, or of the checkout at `commit`, at a level of delete
+    protection; None: of a server without levels."""
+    if commit is None:
+        table, at = RECORDED_SURFACES, RECORDED_AT_LEVEL
+    else:
+        table, at = CHECKOUT_SURFACES[commit][1], CHECKOUT_AT_LEVEL.get(commit, {})
+    other = at.get(level or "")
+    return {**table, **other} if other else table
 
 
 def _as_mcp_tool(tool: Any) -> Any:

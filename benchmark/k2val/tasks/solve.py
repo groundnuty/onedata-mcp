@@ -117,6 +117,7 @@ async def prove(
 
 def _parser() -> argparse.ArgumentParser:
     from benchmark.k2val.offer import OFFERS, SCENARIO
+    from benchmark.k2val.protection import add_option
 
     p = argparse.ArgumentParser(prog="python -m benchmark.k2val.run solve", description=__doc__)
     p.add_argument("--config", default="benchmark/k2val/k2val.toml")
@@ -124,6 +125,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--scenarios", default="TASKS", help="tasks: TASKS, PRIVATE, or their ids")
     p.add_argument("--k", type=int, default=1, help="prove them on the values of trials 0 to k-1")
     p.add_argument("--offer", choices=OFFERS, default=SCENARIO)
+    add_option(p)
     p.add_argument("--run-id", default="")
     p.add_argument("--artefact-root", default="")
     p.add_argument("--server-checkout", default="")
@@ -141,9 +143,11 @@ def solve_main(argv: list[str]) -> int:
     from benchmark.k2val.fixtures import FixtureBuilder
     from benchmark.k2val.gate import run_gate, validation_federation_problem
     from benchmark.k2val.offer import tools_for, with_offer, with_own_sets
+    from benchmark.k2val.protection import with_protection
     from benchmark.k2val.run import gate_options, resolve_server, with_server_args
     from benchmark.k2val.runner import RunDeps
     from benchmark.k2val.scenarios import SCENARIOS, parse_scenarios
+    from benchmark.k2val.surfaces import recorded_at
 
     a = _parser().parse_args(argv)
     try:
@@ -158,7 +162,8 @@ def solve_main(argv: list[str]) -> int:
         conf = cfg.models.get(a.models)
         if conf is None or not conf.is_fake or conf.api_id != SOLUTION:
             raise ConfigError(f'--models: a config with backend = "fake", api_id = "{SOLUTION}"')
-        cfg = with_own_sets(with_offer(cfg, a.offer), scenarios)
+        cfg = with_offer(with_protection(cfg, a.delete_protection), a.offer)
+        cfg = with_own_sets(cfg, scenarios)
         configure_environment(cfg)
         secrets = read_federation_secrets(cfg.federation)
         cfg, server = resolve_server(cfg, a)
@@ -189,6 +194,7 @@ def solve_main(argv: list[str]) -> int:
         ),
         app=build_app(),
         adapter_factory=lambda conf, on_cost: ScriptedAdapter(conf),
+        surfaces=recorded_at(cfg.delete_protection),
         server=server,
     )
     say(f"[k2val solve] {[s.id for s in scenarios]} in {conf.space} -> {run_dir}")

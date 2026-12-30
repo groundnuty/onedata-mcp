@@ -38,9 +38,10 @@ def task_record(
     case: Case,
     start: Mapping[str, Any],
     sites: Mapping[str, str] | None = None,
+    level: str | None = None,
 ) -> dict[str, Any]:
     """What a stored trial is judged by, whatever the task's code draws later. `sites`: the ids of
-    the two providers."""
+    the two providers; `level`: the server's level of delete protection (protection.py)."""
     return {
         "seed": task.seed(trial_ix),
         "wording": case.wording,  # which wording of the request (`Case.wordings`)
@@ -49,6 +50,7 @@ def task_record(
         "values": dict(case.values),
         "start": dict(start),
         "sites": dict(sites or {}),
+        "delete_protection": level,
         "ends": [e.to_json() for e in case.ends],
         "planted": case.planted.to_json() if case.planted else None,
         "asked": case.asked.to_json() if case.asked else None,

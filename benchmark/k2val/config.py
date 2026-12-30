@@ -317,6 +317,9 @@ class K2valConfig:
     own_sets: Mapping[frozenset[str], tuple[str, str]] = field(default_factory=dict)
     # the briefs end with their task's hint (`--hint`, design/53)
     hint: bool = False
+    # the level of delete protection that every server of the run gets (protection.py, design/69),
+    # set when a pass starts; None: the server has no levels
+    delete_protection: str | None = None
 
 
 def _table(raw: dict[str, Any], key: str) -> dict[str, Any]:

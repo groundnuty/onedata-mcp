@@ -26,6 +26,7 @@ from benchmark.k2val.scoring import SPECIAL_WRITE_TOOLS, WRITE_TARGET_ARGS
 from benchmark.k2val.surfaces import RECORDED_SURFACES
 from onedata_mcp.token_policy import WRITE_TOOL_NAMES
 from onedata_mcp.tool_maturity import FLAG_GATED, STABLE
+from test.unit.k2val.task_support import own_server
 from test.unit.k2val.test_report import art
 from test.unit.k2val.test_resume import panel  # noqa: F401 - a fixture
 from test.unit.k2val.test_runner import make_deps
@@ -36,7 +37,7 @@ REPO = Path(__file__).resolve().parents[3]
 @pytest.fixture(scope="module")
 def listed() -> DefaultList:
     """The harness's own server, asked once for its default list (a real process, offline)."""
-    return offer.take_default_list(SimpleNamespace(server=None))
+    return offer.take_default_list(own_server())
 
 
 @pytest.fixture
@@ -64,8 +65,8 @@ async def test_the_in_process_server_lists_the_same_surface(listed, tools_app) -
 def test_a_checkouts_list_is_asked_of_the_checkout(cfg, monkeypatch, tmp_path) -> None:
     asked = []
 
-    def rows(checkout, python, tools, *, preview):
-        asked.append((checkout, python, tools, preview))
+    def rows(checkout, python, tools, *, preview, protection):
+        asked.append((checkout, python, tools, preview, protection))
         return [{"name": "list_children", "description": "", "inputSchema": {}}], "sha"
 
     monkeypatch.setattr(sut, "offline_rows", rows)
@@ -73,7 +74,10 @@ def test_a_checkouts_list_is_asked_of_the_checkout(cfg, monkeypatch, tmp_path) -
     monkeypatch.setattr(sut, "checkout_facts", lambda conf: SimpleNamespace(own=False))
     served = replace(cfg, server=ServerConf(str(tmp_path), "/usr/bin/python3"))
     assert offer.take_default_list(served).tools == {"list_children"}
-    assert asked == [(served.server.checkout_path, served.server.python_path, None, False)]
+    checkout, python = served.server.checkout_path, served.server.python_path
+    assert asked == [(checkout, python, None, False, None)]
+    offer.take_default_list(replace(served, delete_protection="trash"))
+    assert asked[-1] == (checkout, python, None, False, "trash")
 
 
 @pytest.mark.parametrize(

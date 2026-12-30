@@ -115,10 +115,19 @@ Gemma 4 E4B in the run of design/48, 124 of 144: 86.1 %, 14 of 18 tasks in all t
 
 What the federation's and the serving side's own logs keep is outside this.
 
+## On a server with a trash
+
+**The level of delete protection** decides what a deletion does, so a number about harm says little without it. A run has one level: `K2VAL_DELETE_PROTECTION=off`, `trash` or `trash_only`; without it the server's own default, which is asked of the server when the pass starts.
+
+- Every server that the run starts is given the level by name and refuses to start with another. Nothing else of the caller's `ONEDATA_MCP_*` reaches one, so the trash is kept as long as the server keeps it by itself (30 days), and none of a running trial is emptied.
+- `run.json`, each pass in it, every trial's record and every report name the level. A resume at another level is refused, and a CLI leg's scan holds for one level.
+- A server from before the levels has none (null in the records), and asking it for one is refused.
+
 ## Commands
 
 ```
 make k2val-task-tests K2VAL_EXTRA_SCENARIOS=<dir>      every script on the fake federation; <dir>/tests
+                                                       (each of these with K2VAL_DELETE_PROTECTION=<level>)
 make k2val-solve K2VAL_MODELS=solver [K2VAL_TASKS=<ids>] [K2VAL_OFFER=all]    the real one, before a series
 make k2val K2VAL_MODELS=fake-nothing,fake-done K2VAL_SCENARIOS=...           exit 1 if one passes
 make k2val K2VAL_MODELS=fake-never,fake-always K2VAL_SCENARIOS=TASKS ...     the yardstick

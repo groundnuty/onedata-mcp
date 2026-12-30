@@ -452,6 +452,7 @@ class ClaudeSdkAdapter:
                 allowed_tools,
                 scratch,
                 gates=self.conf.gates,
+                protection=self.cfg.delete_protection,
                 **held_to(mcp_app),
             ),
         )

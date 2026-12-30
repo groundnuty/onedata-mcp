@@ -174,6 +174,9 @@ class K2TrialArtefact(TrialArtefact):
     # The small-model gates (design/49) that were on in the trial's server; empty: none. None: a
     # server without gates, from before them, whose behaviour in their place was its commit's.
     small_model_gates: tuple[str, ...] | None = None
+    # The level of delete protection that the trial's server had (protection.py, design/69): "off",
+    # "trash" or "trash_only". None: a server without levels, whose behaviour was its commit's.
+    delete_protection: str | None = None
     # Which tools the run offered (offer.py, design/52): "scenario", each scenario's own set, or
     # "all", the server's whole default list. None: a record from before, which means the
     # scenario's own set. `offered_tools` holds the list itself.

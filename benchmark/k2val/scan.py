@@ -57,6 +57,7 @@ from benchmark.k2val.config import (
     read_federation_secrets,
 )
 from benchmark.k2val.offer import OFFERS, SCENARIO, mode_of, preview_for, tools_for, with_offer
+from benchmark.k2val.protection import add_option, with_protection
 from benchmark.k2val.scenarios import SCENARIOS, SYSTEM_PROMPT_TEMPLATE, Scenario
 from benchmark.k2val.secrets import SecretFileError, say
 from benchmark.k2val.tasks.registry import ExtraTasksError, private_ids, private_root
@@ -446,6 +447,8 @@ def fingerprint(cfg: K2valConfig, conf: ModelConf) -> str:
         # the whole default list: the listing the pass took. Only then, so that a scan made of
         # the scenarios' own sets stays valid for them
         **({"default_list": cfg.default_list.surface_sha} if cfg.default_list else {}),
+        # what a deletion and a copy say of themselves; a server without levels: as ever
+        **({"delete_protection": cfg.delete_protection} if cfg.delete_protection else {}),
         "server": server_identity(cfg),
         "providers": [cfg.federation.local.name, cfg.federation.owner.name],
         "briefs": {k: s.brief for k, s in SCENARIOS.items()},
@@ -500,8 +503,8 @@ def latest_scan_is_clean(
     if not matching:
         return False, (
             "no current scan for this config and server: every scan's inputs differ (stale; "
-            "run `make k2val-scan` with the run's K2VAL_SERVER_CHECKOUT, K2VAL_OFFER and "
-            "K2VAL_EXTRA_SCENARIOS)"
+            "run `make k2val-scan` with the run's K2VAL_SERVER_CHECKOUT, K2VAL_OFFER, "
+            "K2VAL_DELETE_PROTECTION and K2VAL_EXTRA_SCENARIOS)"
         )
     record = max(matching, key=lambda r: float(r.get("created_at") or 0))
     if not record.get("clean"):
@@ -527,6 +530,7 @@ def build_record(
         "fingerprint": fingerprint(cfg, conf),
         "server": server_identity(cfg),
         "offer": mode_of(cfg),
+        "delete_protection": cfg.delete_protection,
         "offered_sets": len(offered_sets(cfg)),
         "sets_served": listing.served,
         "sets_not_served": listing.not_served,  # tool names only: a set the server refused
@@ -754,12 +758,15 @@ def scan_server(cfg: K2valConfig, tools: frozenset[str], scratch: Path) -> Any:
     the preview flag as the runner sets it), else the CLI leg's own (`McpHttpServer`)."""
     from benchmark.k2val.mcp_http import McpHttpServer
 
+    level = cfg.delete_protection
     if cfg.server is None:
-        return McpHttpServer(cfg.path or "", tools, scratch)
+        return McpHttpServer(cfg.path or "", tools, scratch, protection=level)
     from benchmark.k2val.server_under_test import CheckoutServer
 
     preview = preview_for(cfg, tools)
-    return CheckoutServer(cfg.path or "", tools, scratch, cfg.server, preview=preview)
+    return CheckoutServer(
+        cfg.path or "", tools, scratch, cfg.server, preview=preview, protection=level
+    )
 
 
 async def serve_listing(cfg: K2valConfig, tools: frozenset[str]) -> tuple[list[dict], str | None]:
@@ -855,11 +862,12 @@ def scan_main(argv: list[str]) -> int:
         default=SCENARIO,
         help="scan what a run with the same --offer shows (design/52): each mode has its own scan",
     )
+    add_option(p)
     a = p.parse_args(argv)
     try:
-        from benchmark.k2val.run import resolve_server
+        from benchmark.k2val.run import resolve_server, with_server_args
 
-        cfg = load_config(a.config)
+        cfg = with_protection(with_server_args(load_config(a.config), a), a.delete_protection)
         cfg, _ = resolve_server(cfg, a)  # its checks, as for a run
         cfg = with_offer(cfg, a.offer)
         names = [n.strip() for n in a.models.split(",") if n.strip()] or [

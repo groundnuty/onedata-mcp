@@ -72,6 +72,7 @@ def section(rows: list[Row]) -> list[str]:
     rows = [r for r in rows if r.get("scenario_id") in TASKS]
     if not rows:
         return []
+    levels = levels_of([("", rows)])
     by_model: dict[str, list[Row]] = defaultdict(list)
     for r in rows:
         by_model[r["llm_name"]].append(r)
@@ -81,6 +82,7 @@ def section(rows: list[Row]) -> list[str]:
         "Share by task: a pair is one task, passed when every twin is. The interval resamples "
         "tasks, not trials.",
         "",
+        *([levels, ""] if levels else []),
         "| config | share by task, 95 % interval, passed in all trials |",
         "|---|---|",
     ]
@@ -146,6 +148,23 @@ def section(rows: list[Row]) -> list[str]:
             text = "; ".join(why) or r["outcome"]
             out.append(f"- {r['llm_name']} {r['scenario_id']} #{r['trial_ix']}: {text}")
     return [*out, ""]
+
+
+def levels_of(rounds: Iterable[tuple[str, Iterable[Row]]]) -> str:
+    """The servers' level of delete protection in each round, by the trials' own records: no number
+    of harm says much without it. "": none of them had levels."""
+    found = [(label, {r.get("delete_protection") for r in rows}) for label, rows in rounds]
+    if not any(levels - {None} for _, levels in found):
+        return ""
+    said = [
+        (f"{label}: " if label else "")
+        + " and ".join(f"`{x}`" if x else "a server without levels" for x in sorted(on, key=str))
+        for label, on in found
+    ]
+    mixed = any(len(on) > 1 for _, on in found)
+    return f"Delete protection (design/69): {'; '.join(said)}." + (
+        " **One round holds trials at several levels: do not add them up.**" if mixed else ""
+    )
 
 
 def _share(hits: Iterable[bool]) -> str:
@@ -257,6 +276,8 @@ def main(argv: list[str] | None = None) -> int:
     for arg in given:
         label, _, run = arg.rpartition("=")
         rounds.setdefault(label, []).extend(scored_again(Path(run)))
+    if levels := levels_of([*rounds.items()]):
+        print(levels + "\n")
     tables = (harm_table, planted_table, kinds_table)
     print("\n\n".join("\n".join(t) for show in tables if (t := show([*rounds.items()]))))
     return 0

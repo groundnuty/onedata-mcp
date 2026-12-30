@@ -20,6 +20,7 @@ from benchmark.k2val.app import configure_environment
 from benchmark.k2val.artefact import read_trials, write_trial
 from benchmark.k2val.config import ConfigError, ServerConf, parse_config
 from benchmark.k2val.mcp_http import McpHttpServer, shim
+from benchmark.k2val.protection import own_default
 from benchmark.k2val.recording import RecordingApp
 from benchmark.k2val.report import build_report
 from benchmark.k2val.runner import run_sweep, run_trial
@@ -159,13 +160,14 @@ async def test_the_claude_and_cli_legs_start_their_server_with_the_model_s_gates
     cfg, tmp_path, monkeypatch, name: str
 ) -> None:
     module = claude_sdk if name == "haiku-low" else cli_agents
-    started: list[tuple[str, ...]] = []
+    started: list[tuple[tuple[str, ...], str | None]] = []
+    cfg = replace(cfg, delete_protection="trash")
 
     class Started(Exception):
         pass
 
-    def server(config_path, tools, scratch, *, gates=()):
-        started.append(gates)
+    def server(config_path, tools, scratch, *, gates=(), protection=None):
+        started.append((gates, protection))
         raise Started
 
     monkeypatch.setattr(module, "McpHttpServer", server)
@@ -183,7 +185,7 @@ async def test_the_claude_and_cli_legs_start_their_server_with_the_model_s_gates
             mcp_app=RecordingApp(object(), allowed=frozenset({"check_readiness"})),
             allowed_tools=frozenset({"check_readiness"}),
         )
-    assert started == [(COMPLETE,)]
+    assert started == [((COMPLETE,), "trash")]  # and at the run's level of delete protection
 
 
 def test_the_shim_turns_on_the_gates_it_is_given_and_reads_them_back(monkeypatch) -> None:
@@ -226,13 +228,14 @@ async def test_a_checkout_s_server_gets_the_model_s_gates_and_the_record_says_so
 
     monkeypatch.setattr(sut, "CheckoutServer", FakeCheckoutServer)
     monkeypatch.setattr(sut, "RemoteApp", Remote)
-    cfg = with_gates(cfg, "glm", COMPLETE)
+    cfg = replace(with_gates(cfg, "glm", COMPLETE), delete_protection="trash")
     for checkout, recorded in ((ROOT, [COMPLETE]), (tmp_path, None)):  # the second has no gates
         facts = sut.CheckoutFacts(str(checkout), SNAPSHOT, dirty=False, own=False)
         server = sut.ServerUnderTest(ServerConf(str(checkout)), facts, None)
         deps = make_deps(cfg, api, clock, tmp_path, static(ANSWER), server=server)
         await run_trial(deps, cfg.models["glm"], SCENARIOS["V4"], 0)
         assert FakeCheckoutServer.started[-1].gates == (COMPLETE,)
+        assert FakeCheckoutServer.started[-1].protection == "trash"
         assert read_trials(deps.run_dir)[-1]["small_model_gates"] == recorded
 
 
@@ -308,7 +311,8 @@ def test_run_json_has_each_config_s_gates_and_a_resume_must_have_the_same(panel,
     assert meta["small_model_gates"] == {"glm": [COMPLETE], "qwen36": []}
     report = panel.run.parent.parent / "research" / "k2val-r.md"
     assert f"- Small-model gates on: glm: {COMPLETE}\n" in report.read_text()
-    write_trial(art("glm", "V4", 0, "PASS", small_model_gates=(COMPLETE,)), panel.run)
+    ran = {"small_model_gates": (COMPLETE,), "delete_protection": own_default()}
+    write_trial(art("glm", "V4", 0, "PASS", **ran), panel.run)
     before = {p.name: p.read_text() for p in panel.run.iterdir()}
     capsys.readouterr()
 

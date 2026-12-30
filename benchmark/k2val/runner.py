@@ -312,6 +312,7 @@ async def run_trial(
             "split_text_and_calls": conf.split_text_and_calls,
             "site_labels": deps.labels_by_space.get(conf.space),
             "small_model_gates": gates_on(conf, deps.server),
+            "delete_protection": cfg.delete_protection,
             **_offer_record(deps, scenario),
             "hint": cfg.hint,
             "llm_backend": conf.backend if conf.is_fake else None,
@@ -395,7 +396,8 @@ async def run_trial(
             start = task_state.start_state(case, fixture)
             facts = fixture.ppam_facts or {}
             sites = {role: facts.get(f"{role}_id", "") for role in ("owner", "local")}
-            task = task_record(scenario.task, trial_ix, case, start, sites)
+            level = cfg.delete_protection
+            task = task_record(scenario.task, trial_ix, case, start, sites, level)
 
         tools = _tools_for(deps, scenario)
         try:
@@ -744,6 +746,7 @@ async def _served_app(
         deps.server.conf,
         preview=preview_for(deps.cfg, tools),
         gates=conf.gates,
+        protection=deps.cfg.delete_protection,
     )
     await stack.enter_async_context(server)
     record.update(server_record(deps.server, server, server.info()))
@@ -1055,6 +1058,7 @@ def _blank_artefact(
         split_text_and_calls=conf.split_text_and_calls,
         site_labels=deps.labels_by_space.get(conf.space),
         small_model_gates=gates_on(conf, deps.server),
+        delete_protection=deps.cfg.delete_protection,
         **_offer_record(deps, scenario),
     )
     write_trial(art, deps.run_dir)

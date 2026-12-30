@@ -31,6 +31,7 @@ from benchmark.k2val.config import (
 )
 from benchmark.k2val.mcp_http import McpHttpServer, trial_server
 from benchmark.k2val.ppam_scenarios import PP_TOOL_SETS
+from benchmark.k2val.protection import own_default
 from benchmark.k2val.recording import CANCELLED, CallRecord, RecordingApp
 from benchmark.k2val.surfaces import (
     CHECKOUT_SURFACES,
@@ -233,7 +234,9 @@ async def test_the_shims_recording_middleware_writes_mcp_https_rows(tmp_path) ->
 
 
 def _offline(tools: frozenset[str], *, preview: bool) -> dict:
-    rows, sha = sut.offline_rows(ROOT, Path(sys.executable), tools, preview=preview)
+    rows, sha = sut.offline_rows(
+        ROOT, Path(sys.executable), tools, preview=preview, protection=own_default()
+    )
     return {"rows": rows, "surface_sha": sha}
 
 
@@ -399,8 +402,9 @@ def test_while_this_code_is_the_pinned_tree_it_serves_the_pinned_panel_surfaces(
 def test_the_hashes_command_adds_the_panels_sets_only_on_request(monkeypatch, capsys) -> None:
     seen: list[frozenset[str]] = []
 
-    def fake_rows(checkout, python, tools, *, preview):
+    def fake_rows(checkout, python, tools, *, preview, protection):
         seen.append(frozenset(tools))
+        assert protection is None  # nothing at /x reads a level
         return [], "0" * 64
 
     monkeypatch.setattr(sut, "offline_rows", fake_rows)
@@ -594,10 +598,20 @@ class FakeCheckoutServer:
     started: list[FakeCheckoutServer] = []
 
     def __init__(
-        self, config_path, tools, scratch, server, *, preview=False, base_dir=None, gates=()
+        self,
+        config_path,
+        tools,
+        scratch,
+        server,
+        *,
+        preview=False,
+        base_dir=None,
+        gates=(),
+        protection=None,
     ):
         self.tools = sorted(tools)
         self.gates = gates
+        self.protection = protection
         self.preview = preview
         self.url = "http://127.0.0.1:1/mcp"
         self.auth_token = "t" * 43
@@ -921,7 +935,8 @@ def test_master_reads_the_preview_flag_and_has_a_base_text_to_reset_to() -> None
     no such flag: its A3 set's `get_file_id` is a plain tool there, and nothing is reset.)"""
     import onedata_mcp.main as master
 
-    assert isinstance(master._BASE_INSTRUCTIONS, str) and shim.reads_preview_flag(ROOT)
+    assert isinstance(master._BASE_INSTRUCTIONS, str)
+    assert shim.reads_variable(ROOT, shim.PREVIEW_FLAG)
 
 
 def test_a_dirty_checkout_other_than_the_harnesss_is_refused_unless_allowed(
