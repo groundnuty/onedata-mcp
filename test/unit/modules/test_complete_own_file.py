@@ -633,6 +633,24 @@ async def test_a_copy_short_of_its_last_newline_is_told_first_and_mended(
 
 
 @pytest.mark.asyncio
+async def test_a_longer_memory_says_whose_the_file_is_but_adds_to_it_no_later(
+    provider: Provider, mcp: FastMCP, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Adding to a file is a write made from memory: no setting lengthens it (design/70)."""
+    monkeypatch.setenv("ONEDATA_MCP_MEMORY", "session")
+    async with Client(mcp) as client:
+        await create(client, SHORT)
+        clock.now += 100 * KEPT_S
+        for content, said in ((SHORT, "exactly this content"), (WHOLE, "with other content")):
+            result = await client.call_tool(
+                "create_file", {"path": PATH, "content": content}, raise_on_error=False
+            )
+            text = result.content[0].text
+            assert result.is_error and "You made it earlier with this tool" in text and said in text
+        assert provider.writes == 0
+
+
+@pytest.mark.asyncio
 async def test_the_note_is_for_a_copy_of_this_session_s_download_only(
     provider: Provider, mcp: FastMCP, clock: Clock
 ) -> None:

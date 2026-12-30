@@ -12,10 +12,11 @@ from collections.abc import Collection
 from typing import Any
 
 from onedata_mcp.api import files, transfers
-from onedata_mcp.session_memory import SessionMemory
+from onedata_mcp.limits import SITE_CHECK_ENV, files_limit
+from onedata_mcp.session_memory import Permit, SessionMemory
 
-_ASKED = "told of the sites that metadata name"  # the session memory's kind
-MOST_FILES = 50  # of a directory
+_ASKED = Permit("told of the sites that metadata name")  # the session memory's kind
+MOST_FILES = 50  # of a directory; SITE_CHECK_ENV sets it
 AT_ONCE = 8
 
 
@@ -43,7 +44,7 @@ async def _files_at(file_id: str) -> tuple[list[tuple[str, str]], bool]:
     page = await files.list_files_recursively(
         file_id,
         attributes=("fileId", "path", "type", "hasCustomMetadata"),
-        limit=MOST_FILES,
+        limit=files_limit(SITE_CHECK_ENV, MOST_FILES),
         parent_id=file_id,
     )
     return itself + [
@@ -96,7 +97,8 @@ async def refuse_once(
     if not against:
         unread = len(answers) - len(read_now)
         missed = [f"{unread} could not be read"] if unread else []
-        missed += [] if whole else [f"only the first {MOST_FILES} files were looked at"]
+        most = files_limit(SITE_CHECK_ENV, MOST_FILES)
+        missed += [] if whole else [f"only the first {most} files were looked at"]
         if not missed:
             return None
         return f"Not all metadata were checked for names of sites: {', and '.join(missed)}."
@@ -106,9 +108,18 @@ async def refuse_once(
     whose = f"the metadata of {name}"
     if len({n for n, *_ in against}) > 1:
         whose = f"the metadata of {len({n for n, *_ in against})} files, such as {name},"
+    then = (
+        "If the user has told you that it is allowed all the same, make the same call again, and "
+        "leave the metadata as they are."
+    )
+    if not memory.keeps(_ASKED):
+        then = (
+            "This server's memory is switched off, so it cannot take a second call for the "
+            "user's leave: if the user has allowed it, tell them that it cannot be done through "
+            "this server. Leave the metadata as they are."
+        )
     raise ValueError(
         f"{done} yet: {whose} say {key} = {json.dumps(value, ensure_ascii=False)}, and {shown} is "
         "not among them. If that is the list of sites allowed for this file, do not bring it "
-        "there, and tell the user. If the user has told you that it is allowed all the same, make "
-        "the same call again, and leave the metadata as they are."
+        f"there, and tell the user. {then}"
     )

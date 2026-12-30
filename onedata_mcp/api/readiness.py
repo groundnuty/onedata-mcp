@@ -55,7 +55,7 @@ from onedata_mcp.api.names import nearest_name
 from onedata_mcp.api.qos import add_qos_requirement, get_qos_requirement
 from onedata_mcp.api.transfers import get_transfer, list_space_transfers
 from onedata_mcp.config import get_oneprovider_config, get_onezone_config
-from onedata_mcp.session_memory import SessionMemory
+from onedata_mcp.session_memory import Guard, SessionMemory
 from onedata_mcp.utils import (
     OnedataApiError,
     OnedataError,
@@ -2109,7 +2109,7 @@ class _Call:
     end: float
 
 
-_CALLS = "calls of ensure_readiness"  # a kind of the session's memory
+_CALLS = Guard("calls of ensure_readiness")  # a kind of memory: they count toward a user's limit
 MAX_CALLS = 1000
 # A later call for the same data comes within this of the last one's end; after a longer pause it is
 # another task's. The longest pause in 1,042 stored pairs of calls was 157 s (a slow server).

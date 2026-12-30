@@ -33,7 +33,7 @@ from typing import Any
 
 from onedata_mcp import tool_call
 from onedata_mcp.api import files, lost_writes
-from onedata_mcp.session_memory import SessionMemory
+from onedata_mcp.session_memory import Guard, SessionMemory
 from onedata_mcp.utils import OnedataApiError, OnedataError
 
 logger = logging.getLogger(__name__)
@@ -57,7 +57,7 @@ METADATA_SHOWN = 200  # characters
 # A refusal holds until so long has passed without another try. Models make their next call after 1
 # to 4 s, 9 in 10 of them within 9 s (stored trials of 18 models); a user who is asked needs longer.
 HOLD_S = 15.0
-SAID_NOTHING = "copy_file gave '' for the file at the target"  # the session memory's kind
+SAID_NOTHING = Guard("copy_file gave '' for the file at the target")  # the memory's kind
 _READS = ("fileId", "type", "path", "size", "hasCustomMetadata", "effQosInheritancePath")
 
 
@@ -359,11 +359,20 @@ def _refuse_what_was_in_the_way(file_id: str, memory: SessionMemory | None) -> N
         return
     call = refused[0]
     if call != "copy":
-        memory.put(files.IN_THE_WAY, file_id, None, now)
+        if memory.get(files.DELETE_ASKED, file_id, now):
+            return
+        memory.put(files.DELETE_ASKED, file_id, True, now)
+        then = "If the user asked to delete or replace it, make the same call again."
+        if not memory.keeps(files.DELETE_ASKED):
+            then = (
+                "This server's memory is switched off, so it cannot take a second call for the "
+                "user's word: if the user asked to delete or replace it, tell them that this call "
+                "did not delete it."
+            )
         raise ValueError(
             f"Nothing was deleted: this file was in the way of your {call}, and you did not make "
             "it. If the user did not speak of this file, the task ends here: tell the user that "
-            "it is in the way. If the user asked to delete or replace it, make the same call again."
+            f"it is in the way. {then}"
         )
     if held_from_before(memory, files.IN_THE_WAY, file_id):
         raise ValueError(

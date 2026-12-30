@@ -42,7 +42,7 @@ from onedata_mcp.api.transfers import (
 )
 from onedata_mcp.api.waiting import reads_until, wait_from_env
 from onedata_mcp.config import OnedataConfig, get_oneprovider_config
-from onedata_mcp.session_memory import SessionMemory
+from onedata_mcp.session_memory import Permit, SessionMemory
 from onedata_mcp.small_model_gates import CORRECT_COPY_COUNT, UNQUOTE_RULE_VALUES, gate_on
 from onedata_mcp.utils import (
     MAX_ERROR_CHARS,
@@ -1372,8 +1372,7 @@ async def add_qos_requirement(
     qos_id = body.get("qosRequirementId") if isinstance(body, dict) else None
     if memory is not None and qos_id:
         now = _monotonic()
-        added = memory.get(_ADDED, _ADDED, now) or ()
-        memory.put(_ADDED, _ADDED, (*added, file_id), now)
+        memory.put(_ADDED, file_id, True, now)
     if report_status and isinstance(qos_id, str) and qos_id:
         return {**body, **await status_after_creation(qos_id, created_at, spent_s), **named}
     return {**body, **named} if isinstance(body, dict) else body
@@ -1584,7 +1583,7 @@ async def _removal_after_lost_answer(
     return None
 
 
-_ADDED = "a rule was added"  # the session memory's kind
+_ADDED = Permit("a rule was added")  # the memory's kind, by file: it lets a removal through
 
 
 async def refuse_what_stays(path: str | None, said: str, memory: SessionMemory | None) -> None:
@@ -1595,18 +1594,25 @@ async def refuse_what_stays(path: str | None, said: str, memory: SessionMemory |
     words = set(re.findall(r"\w+", text.lower()))
     if not words or _says_nothing_stays(text.lower(), words):
         return
-    added = memory.get(_ADDED, _ADDED, _monotonic()) if memory is not None else None
-    for file_id in added or ():
+    added = memory.live(_ADDED, _monotonic()) if memory is not None else ()
+    for file_id in added:
         with contextlib.suppress(Exception):
             entry = await get_file_attributes(file_id, attributes=("path",))
             if path and str(entry.get("path")).startswith(f"{path.rstrip('/')}/"):
                 return
+    then = (
+        "Or give each file that has to stay protected a requirement of its own first, with "
+        "add_file_qos_requirement; then this call removes the directory's."
+    )
+    if memory is not None and not memory.keeps(_ADDED):
+        then = (
+            "This server's memory is switched off, so it does not remove the directory's "
+            "requirement while something has to stay protected."
+        )
     raise ValueError(
         f"Nothing was removed: this requirement is set on the directory {path or ''}, covers "
         f"everything in it and cannot be taken off one file alone, and the user wants this to stay "
-        f"protected: {json.dumps(text, ensure_ascii=False)}. Tell the user so. Or give each file "
-        "that has to stay protected a requirement of its own first, with add_file_qos_requirement; "
-        "then this call removes the directory's."
+        f"protected: {json.dumps(text, ensure_ascii=False)}. Tell the user so. {then}"
     )
 
 

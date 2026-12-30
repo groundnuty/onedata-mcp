@@ -102,3 +102,33 @@ def test_past_the_most_that_is_kept_nothing_is_counted(
     monkeypatch.setattr(same_metadata, "MOST_KEPT", 3)
     memory = _session()
     assert [counted(memory, f, MARK) for f in "abcde"] == [1, 2, 3, None, None]
+
+
+@pytest.mark.parametrize(
+    ("set_to", "after_an_hour"),
+    [(None, None), ("off", None), ("1m", None), ("2h", 3), ("session", 3)],
+)
+def test_how_long_the_count_goes_on_is_the_memory_s_setting(
+    clock: list[float],
+    monkeypatch: pytest.MonkeyPatch,
+    set_to: str | None,
+    after_an_hour: int | None,
+) -> None:
+    """A wrong number would be worse than none: past the setting nothing is said, never a count
+    from the middle."""
+    if set_to:
+        monkeypatch.setenv("ONEDATA_MCP_MEMORY", set_to)
+    memory = _session()
+    first = [counted(memory, f, MARK) for f in "ab"]
+    assert first == ([None, None] if set_to == "off" else [1, 2])
+    clock[0] += 3600
+    assert counted(memory, "c", MARK) == after_an_hour
+
+
+def test_more_things_of_a_kind_count_more_files(
+    clock: list[float], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(same_metadata, "MOST_KEPT", 2)
+    monkeypatch.setenv("ONEDATA_MCP_MEMORY_ITEMS", "3")
+    memory = _session()
+    assert [counted(memory, f, MARK) for f in "abcde"] == [1, 2, 3, None, None]

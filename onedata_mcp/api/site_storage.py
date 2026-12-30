@@ -42,6 +42,7 @@ from onedata_mcp.api.transfers import (
     get_transfer,
 )
 from onedata_mcp.config import get_oneprovider_config
+from onedata_mcp.limits import FREE_ENV, files_limit
 from onedata_mcp.utils import OnedataApiError, OnedataError, bound_message, redact_endpoints
 
 TOOL = "free_storage_at_site"
@@ -49,7 +50,7 @@ CALL_S = lost_writes.CALL_S  # a call is over within this: clients give one 60 s
 CHECK_S = 15.0  # for the check of every file before anything is asked for
 # Files of one directory in one call: each costs a request before and one after, 40 ms as measured
 # with 16 at once. So 200 take 16 s of the call beside an eviction's 21.
-MAX_FILES = 200
+MAX_FILES = 200  # in one call; FREE_ENV sets it, and CHECK_S still bounds the check of them
 LIST_PAGE = 200
 CONCURRENCY = 16
 POLL_S = 1.0
@@ -249,14 +250,16 @@ def _call(file_arg: str, site: str) -> str:
 
 async def _files_in(path: str, directory_id: str, here: _Site) -> list[_File]:
     """Every regular file under the directory, at any depth; refused when there are more than
-    MAX_FILES, or when some cannot be seen: Onedata would try those too."""
+    MAX_FILES (or what FREE_ENV says), or when some cannot be seen: Onedata would try those
+    too."""
     files: list[_File] = []
     token: str | None = None
+    most = files_limit(FREE_ENV, MAX_FILES)
     while True:
         page = await list_files_recursively(
             path,
             attributes=["fileId", "path", "type", "size"],
-            limit=min(LIST_PAGE, MAX_FILES + 1 - len(files)),
+            limit=min(LIST_PAGE, most + 1 - len(files)),
             token=token,
             parent_id=directory_id,
         )
@@ -270,7 +273,7 @@ async def _files_in(path: str, directory_id: str, here: _Site) -> list[_File]:
             for f in page.get("files") or []
             if f.get("type", "REG") == "REG"
         ]
-        if len(files) > MAX_FILES:
+        if len(files) > most:
             raise _refused(_too_many(path, files, here))
         token = page.get("nextPageToken")
         if not token or page.get("isLast"):
@@ -287,7 +290,8 @@ def _too_many(path: str, files: Sequence[_File], here: _Site) -> str:
         else "one file at a time: it has no subdirectory among them"
     )
     return (
-        f"{_shown(path)} holds more than {MAX_FILES} files, the most that one call can check. "
+        f"{_shown(path)} holds more than {files_limit(FREE_ENV, MAX_FILES)} files, the most that "
+        "one call can check. "
         f"Make the call for {way}."
     )
 

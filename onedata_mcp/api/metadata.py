@@ -14,11 +14,12 @@ import re
 from typing import Any
 
 from onedata_mcp.api.files import get_file_metadata, list_files_recursively
+from onedata_mcp.limits import SEARCH_ENV, files_limit
 from onedata_mcp.tool_call import offers
 
 DEFAULT_MAX_DEPTH = 5
 DEFAULT_MAX_RESULTS = 50
-MAX_FILES_VISITED = 1000  # hard cap regardless of caller-supplied bounds
+MAX_FILES_VISITED = 1000  # hard cap regardless of caller-supplied bounds; SEARCH_ENV sets it
 LIST_PAGE_LIMIT = 100  # max per request to list_files_recursively
 
 
@@ -402,10 +403,11 @@ async def query_by_metadata(
     next_token: str | None = None
     first_page = True
 
-    while files_visited < MAX_FILES_VISITED and len(matches) < max_results:
+    most = files_limit(SEARCH_ENV, MAX_FILES_VISITED)
+    while files_visited < most and len(matches) < max_results:
         page_limit = min(
             LIST_PAGE_LIMIT,
-            MAX_FILES_VISITED - files_visited,
+            most - files_visited,
         )
         absolute = _as_absolute(space_name, path_parts, trailing) if first_page else None
         try:
@@ -476,7 +478,7 @@ async def query_by_metadata(
         if not next_token or page.get("isLast"):
             break
 
-    if files_visited >= MAX_FILES_VISITED:
+    if files_visited >= most:
         truncated = True
 
     result: dict[str, Any] = {

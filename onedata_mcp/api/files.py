@@ -21,7 +21,7 @@ from onedata_mcp.api.names import miscopied_name
 from onedata_mcp.api.spaces import _space_ids_of_provider_listing, list_user_spaces
 from onedata_mcp.config import get_oneprovider_config
 from onedata_mcp.inputs import call_shown
-from onedata_mcp.session_memory import SessionMemory
+from onedata_mcp.session_memory import KEPT_S, Guard, Permit, SessionMemory
 from onedata_mcp.small_model_gates import COMPLETE_OWN_FILE, gate_on
 from onedata_mcp.utils import (
     OnedataApiError,
@@ -1739,7 +1739,7 @@ OWN_FILE_MAX_BYTES = 1_000_000  # read back and compared; the longest second wri
 COMPLETE_TIMEOUT_S = 30.0
 _MADE, _READ, _READ_BUT_NEWLINE = "made", "read", "read, but its last newline"  # memory's kinds
 _WRITTEN = "written"  # by a made file's id, the hash of the content written
-_AIMED = "aimed at"  # a path, or the id of what is there, that a call was to make, copy or move to
+_AIMED = Guard("aimed at")  # a path, or the id there, that a call was to make, copy or move to
 _being_completed: set[str] = set()  # ids of the files that a call is adding to now
 
 
@@ -1849,7 +1849,8 @@ async def complete_own_file(
     content. So the file is read again afterwards, and only the whole content is a success."""
     if memory is None or len(data) > OWN_FILE_MAX_BYTES or not gate_on(COMPLETE_OWN_FILE):
         return None
-    file_id = memory.get(_MADE, path.strip("/"), _monotonic())
+    # a write made from memory: of a file made no longer ago than the default keeps, whatever is set
+    file_id = memory.get(_MADE, path.strip("/"), _monotonic(), within=KEPT_S)
     if file_id is None or file_id in _being_completed:
         return None
     _being_completed.add(file_id)
@@ -3006,7 +3007,12 @@ async def _entry_at(path: str) -> dict[str, Any] | None:
     return await get_file_attributes(file_id, attributes=_ENTRY_READS)
 
 
-IN_THE_WAY = "was in the way of a call, and the session did not make it"  # the memory's kind
+IN_THE_WAY = Guard("was in the way of a call, and the session did not make it")  # memory's kind
+
+
+# delete_file said once that such a file was in the way: the same call again then goes through, for
+# as long as a permit lasts
+DELETE_ASKED = Permit("delete_file was refused for a file in the way")
 
 
 def _in_the_way(memory: SessionMemory | None, file_id: Any, call: str) -> None:
@@ -3014,8 +3020,11 @@ def _in_the_way(memory: SessionMemory | None, file_id: Any, call: str) -> None:
     does not take the file away at once (design/69). The first such call is the one remembered."""
     if memory is not None and isinstance(file_id, str):
         now = _monotonic()
-        first = memory.get(IN_THE_WAY, file_id, now)
+        asked = memory.get(DELETE_ASKED, file_id, now)  # then this is a new matter
+        first = None if asked else memory.get(IN_THE_WAY, file_id, now)
         memory.put(IN_THE_WAY, file_id, (first[0] if first else call, now), now)
+        if asked:
+            memory.put(DELETE_ASKED, file_id, None, now)
 
 
 def _of_another(memory: SessionMemory | None, path: str, there: dict[str, Any]) -> bool:

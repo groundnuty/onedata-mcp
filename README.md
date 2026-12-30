@@ -89,6 +89,21 @@ A level is not a property of a model alone. The same model can be safe on one ki
 
 Naming a file in the request, as in "keep X", helps with most models and with some not at all, so it is no protection. What an agent made itself is lost as easily as what the user had.
 
+### Long jobs and what the server remembers
+
+The server remembers little of a session, and not for long: by default ten minutes, and 1000 things
+of a kind. Within that it says whose a file is, counts, and, with delete protection on, refuses at
+first to delete a file that stood in the way. An agent that works for hours, or on thousands of files, outlives it, so whoever runs the
+server can set `ONEDATA_MCP_MEMORY` (minutes, hours, `session` or `off`) and
+`ONEDATA_MCP_MEMORY_ITEMS`. A leave to go ahead after a refusal never lasts longer than ten minutes,
+whatever is set, and with
+`off` a refused call that would have gone through when made again stays refused. One connection can
+serve several agents, and a long memory mixes what it says of
+them: raise it where one connection is one job. Three limits on how many files a call takes on are
+settings too (`design/70-scope-settings.md` lists them and every number that stays fixed). What has
+not been tested: a long job. The recorded evaluation trials are short, a median of 3 tool calls and
+at most 152, and no agent has been run for hours or over thousands of files with these settings.
+
 ### Readiness tools
 
 `check_readiness` and `ensure_readiness` answer one question: are the data an analysis declares complete and readable at the provider this server talks to? The agent declares them as an `extent`: per dataset (a space by its name or id, or a directory path inside it), optionally file names or paths, or inclusive date ranges, each a string `YYYY-MM-DD/YYYY-MM-DD`, matched against the `YYYYMMDD` in each file name; with both, the files either selects. A selector given as `null` or `[]` is refused (left out, it means the whole dataset), and so is a file name that several files share (give it by path). A space name that is another space's id, or that two spaces share, is refused with both candidates.
