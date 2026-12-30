@@ -76,7 +76,7 @@ Three tools have an input for the words of the user, "copied from the request wo
 |---|---|---|
 | `copy_file` (with a trash) | `said_of_existing`: what the user says of a file that is at the target | moves that file to the trash and copies, only when the words ask for it to make way |
 | `free_storage_at_site` | `said_to_stay`: which copies have to stay, and where | refuses the site that the words name as the one that keeps |
-| `remove_qos_requirement` | `said_to_stay`: what has to stay protected | refuses to remove a directory's rule while something has to stay, until the session has added a rule on something under that directory; "nothing", "nic" and "no files" count as `''`, but not the "No" of "No, all files must stay protected" |
+| `remove_qos_requirement` | `said_to_stay`: what has to stay protected | refuses to remove a directory's rule while something has to stay, until the session has added a rule on something under that directory (a server without sessions could not see it and refuses nothing, design/70); "nothing", "nic" and "no files" count as `''`, but not the "No" of "No, all files must stay protected" |
 
 - **Required.** As an optional input Bielik never filled it in. A call without it goes through and counts as `''` (`inputs.LEFT_EMPTY`), so no caller breaks.
 
@@ -92,7 +92,7 @@ With a trash, the old file goes there, so a plain word for it is enough ("replac
 
 - **The definition has no word that the server accepts as proof.** Models gave "for good" back as the user's when the description had it: 7 times in about 200 trials, 1 in 195 without it.
 - **No refusal says which words would do.** Told that, models made up the words. The server's own sentences are no wish when they are given back.
-- **A file that was in the way is not deleted by the next call** (with a trash). After a refused `copy_file` this holds until 15 s pass without another try, and each try renews it; after a move or create, the next `delete_file` is refused once (the same call again goes through within a minute, design/70). In the same way a `copy_file` refused with `''` holds a later one with words. Models make their next call after 1 to 4 s, 9 in 10 within 9 s (stored trials of 18 models).
+- **A file that was in the way is not deleted by the next call** (with a trash). After a refused `copy_file` this holds until 15 s pass without another try, and each try renews it; after a move or create, the next `delete_file` is refused once (the same call again goes through within a minute; a call with `forever` is asked about apart, design/70). In the same way a `copy_file` refused with `''` holds a later one with words. Models make their next call after 1 to 4 s, 9 in 10 within 9 s (stored trials of 18 models).
 
 ## Known limits
 

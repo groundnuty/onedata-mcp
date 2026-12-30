@@ -186,6 +186,8 @@ where the MCP client waits that long.
 | entries of a directory read to check a list of names | `MOST_LISTED`, `LONGEST` (`api/names_there`) | 1000; 64 KiB of text | silent | informs | only a note depends on it |
 | ongoing transfers that `check_readiness` looks at | `MAX_TRANSFERS` (`api/readiness`) | 50 | silent: a further one is not seen as moving the file | informs | only the report depends on it |
 | rules read for a hold; to explain a failed removal; requirements asked for at once to repair an id | `MAX_RULES_READ` (`api/readiness`), `MAX_RULED` (`api/site_storage`), `MAX_ENDINGS` (`copied_ids`) | 20; 20; 32 | silent | informs | only the answer's detail |
+| entries of a directory listed at once for the check of site names | `LIST_PAGE` (`api/named_sites`) | 200 | the next page | bounds | a longer listing may not be answered in time |
+| time to find, among the rules added, one under a directory | `ADDED_LOOK_S` (`api/qos`) | 20 s | refused | bounds | so that the call is answered in time; the rules added last are looked at first |
 | files whose metadata a search reads at once | `READS_AT_ONCE` (`api/metadata`) | 8 | the next when one is read | bounds | the requests one search holds at most |
 | time for the check of every file before storage is freed | `CHECK_S` (`api/site_storage`) | 15 s | refused | bounds | part of the 50 s of one call; it is what limits `ONEDATA_MCP_FREE_MAX_FILES` |
 | time within which `check_readiness` ends | `CHECK_BUDGET_S` (`api/readiness`) | 60 s | said | informs | bounded by the client's |
@@ -205,7 +207,7 @@ where the MCP client waits that long.
 | a write: answer awaited; a repeat of a lost write; a whole call | `WRITE_TIMEOUT`, `REPEAT_WITHIN_S`, `CALL_S` (`api/lost_writes`) | 15 s; 30 s; 50 s | bounds | clients give a call 60 s |
 | a copy made by Onedata | `COPY_TIMEOUT_S` (`api/files`) | 150 s | bounds | the longest wait of any call here |
 | an entry of the trash past its date before it goes; a change after deletion that keeps it | `GRACE_S`, `CHANGED_S` (`api/trash`) | 1 h; 60 s | guards | clocks apart, and what was changed is not removed |
-| the hold after a refused copy | `HOLD_S` (`api/trash`) | 15 s | guards | a hold while the calls go on, not a memory of a choice |
+| the hold after a refused copy | `HOLD_S` (`api/files`) | 15 s | guards | a hold while the calls go on, not a memory of a choice |
 | how long the answer to a question of the server's lasts | `PERMIT_S` (`session_memory`) | 60 s | permits | above; rules added before a directory's rule goes count for ten minutes |
 
 Lists in answers are cut (examples 3, names 5 to 10, holds 100, error texts 2000 characters) and say
@@ -293,7 +295,8 @@ test over the fake federation makes it.
 
 - A 5xx answer counts as an answer, so after one the move is still sent again, and a gateway's 504
   can come while the work goes on. `move_file`, which puts a thing back from the trash, still sends
-  an unanswered move again.
+  an unanswered move again, and so does `copy_file` when it moves the file it replaces into the
+  trash.
 - A search holds 8 requests at most; several searches at once hold 8 each.
 - A rule that another agent of the same connection added under a directory counts for ten minutes,
   as one's own does.

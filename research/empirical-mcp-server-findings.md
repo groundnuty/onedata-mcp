@@ -12636,8 +12636,8 @@ it is not known, that the provider may still be at work, not to delete again, an
 be.
 
 **Open:** a 5xx is an answer, so after one the move is still sent again, and a gateway's 504 can come
-while the work goes on. `move_file`, which puts a thing back from the trash, sends an unanswered
-move again as before.
+while the work goes on. `move_file`, which puts a thing back from the trash, and `copy_file`'s move of
+the file it replaces send an unanswered move again as before.
 
 **Decision:** Fixed (design/70); NOT VERIFIED with a model.
 
