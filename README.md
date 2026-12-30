@@ -63,6 +63,30 @@ The classification lives in [`onedata_mcp/tool_maturity.py`](onedata_mcp/tool_ma
 
 `free_storage_at_site` checks first that another site holds all of every file, and refuses the call when one would be lost. It takes up to 200 files in one directory, waits until the copies are gone and answers within 50 s. The token's user needs the space privilege `space_schedule_eviction` ([`design/64-free-storage-at-site.md`](design/64-free-storage-at-site.md)). `delete_file` is the other thing: it removes a file at every site.
 
+### Delete protection
+
+A model that deletes may delete what you did not mean. Whoever runs the server chooses how much is kept:
+
+| `ONEDATA_MCP_DELETE_PROTECTION` | What `delete_file` does |
+|---|---|
+| `off` (default) | removes for good, at every site; there is no trash |
+| `trash` | moves to `/<space>/.mcp-trash`, from where one `move_file` call puts it back; with `forever` it removes for good |
+| `trash_only` | moves to the trash; no call removes anything for good on request |
+
+`ONEDATA_MCP_TRASH_KEEP` says how long the trash keeps something: `<n>h` or `<n>d` from `1h` on, or `never`; `30d` by default. The server has no daemon: after a later deletion in the same space it removes what is past its date, and only folders that it made itself and that hold nothing but what was deleted, unchanged since. With `never` it removes nothing. What lies in the trash takes up its storage until then, or until the user removes it in Onedata.
+
+Both settings are read as the server starts, and an unknown value stops it. **The protection is a setting of this server, not of the space:** another server on the same space, or one at `off`, removes whatever its token allows ([`design/69-the-users-own-words.md`](design/69-the-users-own-words.md)).
+
+**Which level.**
+
+- `trash_only` when a model's mistake must not cost data. Storage is freed when the server empties what is past its date, or when you empty the trash in Onedata.
+- `trash` when your agent makes temporary files that it has to remove for good, and you accept that it may now and then remove for good something you did not ask it to. In this project's tests some small models did.
+- `off` when you confirm every deletion yourself, or what the agent works on can be had again.
+
+A level is not a property of a model alone. The same model can be safe on one kind of request and not on another: it depends on how the request is worded, what the data are, which tools are offered and how long the task is. Begin with `trash_only`, and loosen it once you have watched the agent at your own tasks.
+
+Naming a file in the request, as in "keep X", helps with most models and with some not at all, so it is no protection. What an agent made itself is lost as easily as what the user had.
+
 ### Readiness tools
 
 `check_readiness` and `ensure_readiness` answer one question: are the data an analysis declares complete and readable at the provider this server talks to? The agent declares them as an `extent`: per dataset (a space by its name or id, or a directory path inside it), optionally file names or paths, or inclusive date ranges, each a string `YYYY-MM-DD/YYYY-MM-DD`, matched against the `YYYYMMDD` in each file name; with both, the files either selects. A selector given as `null` or `[]` is refused (left out, it means the whole dataset), and so is a file name that several files share (give it by path). A space name that is another space's id, or that two spaces share, is refused with both candidates.

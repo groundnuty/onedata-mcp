@@ -13,6 +13,7 @@ from fastmcp import Client, FastMCP
 from pytest_httpx import HTTPXMock
 
 from onedata_mcp.api import lost_writes, site_storage
+from onedata_mcp.inputs import InputNames
 from onedata_mcp.modules import files as file_tools
 from onedata_mcp.modules import qos as qos_tools
 from onedata_mcp.modules import transfers as transfer_tools
@@ -621,14 +622,25 @@ async def test_the_surface(app: FastMCP) -> None:
 
 
 @pytest.mark.asyncio
-async def test_delete_file_says_that_it_acts_at_every_site() -> None:
+@pytest.mark.parametrize(
+    ("level", "then"),
+    [
+        ("off", "It is removed for good: there is no trash, and it cannot be brought back."),
+        ("trash_only", "It goes to /<space_name>/.mcp-trash, from where it can be put back."),
+    ],
+)
+async def test_delete_file_says_that_it_acts_at_every_site(
+    monkeypatch: pytest.MonkeyPatch, level: str, then: str
+) -> None:
     """To the letter as it was probed (M-202): this tool must not be on a list without it. With
     "at every site" alone, or without, small models gave "delete all copies" to this one."""
+    monkeypatch.setenv("ONEDATA_MCP_DELETE_PROTECTION", level)
     app = FastMCP(name="files")
+    app.add_middleware(InputNames())
     file_tools.register_module(app)
     async with Client(app) as client:
         tool = next(t for t in await client.list_tools() if t.name == "delete_file")
     assert tool.description == (
         "Delete a given file or directory (recursively) by id or path: every copy of it, at every "
-        "site."
+        f"site. {then}"
     )

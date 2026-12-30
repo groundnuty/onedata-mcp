@@ -14,6 +14,8 @@ On quotes in a placement rule being left out (M-152):
 
 So a behaviour that does something other than what was literally sent, and that suits some models and not all, is finished work behind a named switch, off by default. Names read as ids stay on for every model (the operator).
 
+**Not a gate:** how much is kept of what a model deletes changes published definitions, and is a setting of its own, `ONEDATA_MCP_DELETE_PROTECTION` ([design/69](69-the-users-own-words.md), section 1).
+
 ## The mechanism
 
 `ONEDATA_MCP_SMALL_MODEL_GATES=CompleteOwnFile=true,UnquoteRuleValues=true`, the form of the kubelet's `--feature-gates`. The table is in `onedata_mcp/small_model_gates.py`:

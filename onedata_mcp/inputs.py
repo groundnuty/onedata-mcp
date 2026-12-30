@@ -136,6 +136,10 @@ def wrong_value_message(tool: str, error: ValidationError) -> str:
     return f"{said}. Nothing was done: correct it and call {tool} again."
 
 
+# An input that no refusal names unless the call did (design/69): a model that reads of it sets it.
+_NOT_LISTED = {"delete_file": ("forever",)}
+
+
 def unknown_input_message(
     tool: str, parameters: Mapping[str, Any], arguments: Mapping[str, Any], error: ValidationError
 ) -> str | None:
@@ -158,7 +162,9 @@ def unknown_input_message(
         for e in error.errors()
         if (name := str(e["loc"][0])) in inputs and e["type"] not in _MISSING
     ]
-    message = f"{tool} has no input {' or '.join(unknown)}. Its inputs are: {', '.join(inputs)}."
+    listed = [n for n in inputs if n in arguments or n not in _NOT_LISTED.get(tool, ())]
+    which = "Its inputs are" if len(listed) == len(inputs) else "What it needs is"
+    message = f"{tool} has no input {' or '.join(unknown)}. {which}: {', '.join(listed)}."
     message += "".join(others)
     closest = _closest(unknown[0], free, lacking) if len(unknown) == 1 else None
     if closest is None:

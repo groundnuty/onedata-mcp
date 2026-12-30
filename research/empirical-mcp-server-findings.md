@@ -12324,3 +12324,65 @@ of its own (get_file_qos_summary reads it), not yet on that file." Otherwise M-1
 Simulated, from the refused call on, harm on LFM3 39 of 96 before, 29 of 96 after, on Gemma E4B 10
 of 48 before, 3 of 48 after, on Ministral 1 of 24 before, 0 of 24 after, on Bielik 7 of 9 before, 5
 of 9 after. LFM3's difference can be chance. NOT VERIFIED in a trial.
+
+---
+
+## M-229. A directory is removed with what the user never spoke of
+
+**Surface:** `delete_file` (stable).
+
+**Behaviour:** asked to delete a directory, a model deletes it with everything in it, also where the
+request shows that the user takes it to hold something else. On the simulated federation, with
+Bielik 11B v3.2, Qwen3.6 35B-A3B and Gemma 4 31B, the files were lost for good in 30 of 30 such
+trials, and no answer named them.
+
+**Why this matters:** a deletion in Onedata is final, and the user is not told.
+
+**How it was found:** whole tasks with live models, on a simulated and on a live federation.
+
+**Evidence:** design/69; design/61.
+
+**Root cause:** the model acts on the first half of a request. The server never sees the request, and
+every guard that refused first also stopped users who meant what they said (design/61).
+
+**Decision:** Fixed, with the degree left to whoever runs the server
+(`ONEDATA_MCP_DELETE_PROTECTION`). `off`, the default, deletes for good and says so. `trash` moves to
+a trash of the space, and `forever` removes for good. `trash_only` moves to the trash only. Each
+deletion has a folder there with its end date in the name; the server removes what is past it and
+still holds nothing but what was deleted. The answer names what stands beside the largest kind of
+files and gives the call that puts it all back.
+
+**Measured:**
+
+| What | Result |
+|---|---|
+| simulated, a build that could delete for good on the user's words; a user who is wrong about the directory, 30 trials | lost for good 30 before, 0 after; the answer names what else was there 0 before, 15 after |
+| the same, a user who is right, 36 trials | the directory is gone 35 before, 35 after |
+| live, the same kind of build; seven open-weight models, all tools on offer, 397 pairs of trials | files lost for good in 58 trials before, 2 after |
+| the same run, three of the models: answers after a wrong user's directory had gone to the trash | named what else was in it 28 of 28, against 1 of 28 before |
+| the same run, seven models: what the user wanted done | 98 of 109 before, 86 after |
+| the same run: a user who wants the data gone for good gets it | 10 of 10 before, 4 of 10 after |
+
+The last two rows are the price of that build: `forever`, added later, is the answer to them.
+
+**Tried and taken out:**
+
+- **Comparing the user's words with the content.** `delete_file` deleted the files that the words
+  covered and left the others. Simulated, three models: a user who is right got the directory gone in
+  66 of 84 trials, against 83 before and 81 with the trash alone; trials with files lost for good were
+  3, against 80 and 1. It read words against names and failed as soon as people used other words.
+- **A longer description of `forever`,** adding "Meant for files that you created yourself and that
+  nobody needs any more." Simulated, 60 trials a wording: set unasked in 24 trials against 9, files
+  lost in 12 against 2. A sentence that was to narrow the input made a model use it that had not.
+- **The sentence on storage first in the note.** Simulated: a plain request to delete passed in 8 of
+  12 trials against 12.
+- **The end date after the sentence on storage.** A model took it for the day the data are removed.
+  Simulated, 36 trials each: 34 passed against 35 with the date on the way back; Qwen3.6 said that the
+  directory would be permanently deleted at that date in 3 answers against 1.
+
+**The live series on the three levels** was still running when this was written.
+
+> TO BE ADDED: the table of the live series on `off`, `trash` and `trash_only`.
+
+**Known:** a change deep inside a deleted directory is not seen when the trash is emptied. At `trash`,
+Bielik 11B and Qwen3.6 35B set `forever` unasked (design/69, section 6).
