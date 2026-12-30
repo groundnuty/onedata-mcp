@@ -168,6 +168,7 @@ def register_module(mcp: FastMCP) -> None:
                 "its provider id"
             )
         ),
+        ctx: Optional[Context] = None,
     ) -> dict[str, Any]:
         """Schedule a replication transfer of a file to a target provider.
 
@@ -193,7 +194,12 @@ def register_module(mcp: FastMCP) -> None:
         # The target's blocks are read by the tool itself (M-63, design/12): models stopped
         # after scheduling and relayed the instruction to re-check them to the user (M-49).
         return await schedule_file_replication(
-            file_id_or_path, target_provider_id, check_providers=True, report=True, look=True
+            file_id_or_path,
+            target_provider_id,
+            check_providers=True,
+            report=True,
+            look=True,
+            memory=session_memory(ctx),
         )
 
     @mcp.tool(

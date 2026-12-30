@@ -301,7 +301,7 @@ async def test_a_rule_onedata_reads_and_can_meet_is_never_refused_or_checked(
     assert '"qosRequirementId":"q1"' in (await _answer(expression, replicas_num=copies))
     assert space.sent == [(expression, copies)]
     evaluated = [request for request in space.asked if "evaluate" in request]
-    assert len(evaluated) == 1  # the count of its storages, once
+    assert len(evaluated) == 2  # the count of its storages, and their sites (design/69)
 
 
 @pytest.mark.asyncio
@@ -702,9 +702,9 @@ async def test_a_value_that_is_no_storage_is_refused_before_the_rule_is_made(
 @pytest.mark.parametrize(
     ("expression", "copies", "evaluations"),
     [
-        ("storageId=st-0", 1, 1),  # counted before the rule, not after it too
-        ("storageId=st-0 | storageId=st-1", 2, 1),
-        ("storageId=EU | geo=EU", 2, 1),  # it can be met as it is
+        ("storageId=st-0", 1, 2),  # counted, and asked for its sites; not after the rule too
+        ("storageId=st-0 | storageId=st-1", 2, 2),
+        ("storageId=EU | geo=EU", 2, 2),  # it can be met as it is
     ],
 )
 async def test_a_storages_id_makes_the_rule_as_before(

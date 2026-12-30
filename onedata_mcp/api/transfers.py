@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from onedata_mcp import tool_call
-from onedata_mcp.api import lost_writes
+from onedata_mcp.api import lost_writes, named_sites
 from onedata_mcp.api.files import (
     MiscopiedFileId,
     _file_id_for,
@@ -43,6 +43,7 @@ from onedata_mcp.api.names import nearest_name
 from onedata_mcp.api.spaces import resolve_space_id_or_name
 from onedata_mcp.api.waiting import reads_until, wait_from_env
 from onedata_mcp.config import get_oneprovider_config
+from onedata_mcp.session_memory import SessionMemory
 from onedata_mcp.tool_call import own_repeats
 from onedata_mcp.utils import (
     MAX_ERROR_CHARS,
@@ -1493,6 +1494,7 @@ async def schedule_file_replication(
     check_providers: bool = False,
     report: bool = False,
     look: bool = False,
+    memory: SessionMemory | None = None,
 ) -> dict[str, Any]:
     """Schedule a replication transfer of a file to a target provider.
 
@@ -1538,9 +1540,12 @@ async def schedule_file_replication(
     file_arg, target = file_id_or_path.strip(), target_provider_id.strip()
     _check_replication_args(file_arg, target)
     file_id = await _file_id_of(file_arg)  # the shared resolver for a path (issue #33)
-    read_as = None
+    read_as = unchecked = None
     if check_providers:
         target, read_as = await _target_provider(file_arg, file_id, target)
+        unchecked = await named_sites.refuse_once(
+            file_id, [target], memory, done="Nothing was copied"
+        )
     since, start = _wall() - CLOCKS_APART_S, None
     asked_at = _monotonic()
     try:
@@ -1562,4 +1567,5 @@ async def schedule_file_replication(
     if not isinstance(scheduled, dict):
         return scheduled
     answer = await report_target(file_id, target, start) if report else {"note": SCHEDULED_NOTE}
-    return {**scheduled, **answer, **({"read_as": read_as} if read_as else {})}
+    said = {"read_as": read_as, "sites_not_checked": unchecked}
+    return {**scheduled, **answer, **{k: v for k, v in said.items() if v}}

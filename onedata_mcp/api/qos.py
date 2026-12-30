@@ -26,7 +26,7 @@ from collections.abc import Callable, Sequence
 from typing import Any
 
 from onedata_mcp import tool_call
-from onedata_mcp.api import graph_sync, lost_writes
+from onedata_mcp.api import graph_sync, lost_writes, named_sites
 from onedata_mcp.api.files import (
     _file_id_for,
     _file_id_parts,
@@ -1333,6 +1333,7 @@ async def add_qos_requirement(
         matching = await _matching_storages(file_id, expression, config)
         if matching is not None and matching < replicas_num:
             await _refuse_unmet(file_id, expression, replicas_num, matching, config)
+        named |= await _sites_checked(file_id, expression, replicas_num, memory)
         spent_s = _monotonic() - began
     rule = {"expression": expression, "replicasNum": replicas_num, "fileId": file_id}
     file = file_id_or_path if look else None
@@ -1349,9 +1350,10 @@ async def add_qos_requirement(
         only_quotes = plain and found is not None and found >= replicas_num
         if only_quotes and gate_on(UNQUOTE_RULE_VALUES):
             rule["expression"] = plain
+            named = await _sites_checked(file_id, plain, replicas_num, memory)
             created_at = _monotonic()
             body = await _add(rule, config, file)
-            named = {"read_as": read_as(plain, names, unquoted=replicas_num)}
+            named["read_as"] = read_as(plain, names, unquoted=replicas_num)
         else:
             if only_quotes:
                 call = _UNQUOTED_CALL.format(text=plain, copies=replicas_num)
@@ -1375,6 +1377,19 @@ async def add_qos_requirement(
     if report_status and isinstance(qos_id, str) and qos_id:
         return {**body, **await status_after_creation(qos_id, created_at, spent_s), **named}
     return {**body, **named} if isinstance(body, dict) else body
+
+
+async def _sites_checked(
+    file_id: str, expression: str, copies: int, memory: SessionMemory | None
+) -> dict[str, str]:
+    """Before a rule brings data to other sites: the sites that the files' metadata name
+    (`named_sites`). What could not be checked, for the answer."""
+    if memory is None or not (at := await providers_matching(file_id, expression)):
+        return {}
+    unchecked = await named_sites.refuse_once(
+        file_id, at, memory, done="No QoS requirement was added", copies=copies
+    )
+    return {"sites_not_checked": unchecked} if unchecked else {}
 
 
 async def get_qos_requirement(qos_id: str, *, copied_id: bool = False) -> dict[str, Any]:

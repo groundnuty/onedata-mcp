@@ -957,7 +957,8 @@ async def test_the_tool_refuses_and_a_later_right_rule_goes_through(
         'value. With it, the call is: expression="geo=EU", replicas_num=2.'
     )
     assert added.structured_content["status"] == "fulfilled"
-    assert _requests(httpx_mock)[:4] == [EVALUATION, EVALUATION, EVALUATION, CREATION]
+    # the last of the four asks for the sites of the rule that is added (design/69)
+    assert _requests(httpx_mock)[:5] == [*[EVALUATION] * 4, CREATION]
     assert len(provider.connections) == 1
 
 

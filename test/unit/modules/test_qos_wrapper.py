@@ -640,6 +640,7 @@ async def test_adding_a_rule_by_a_providers_name_goes_through_and_says_so_last(
         url=f"{SPACE_URL}/evaluate_qos_expression",
         match_json={"expression": "providerId=pLocal0123456789abcdef"},
         json={"matchingStorageBackends": [{"id": "st1"}]},
+        is_reusable=True,  # once more for the sites it names (design/69), where one is added
     )
     if copies == 1:
         httpx_mock.add_response(
@@ -681,6 +682,7 @@ async def test_adding_a_rule_by_a_providers_id_goes_through(
         method="POST",
         url=f"{SPACE_URL}/evaluate_qos_expression",
         json={"matchingStorageBackends": [{"id": "st1"}]},
+        is_reusable=True,  # once more for the sites it names (design/69)
     )
     # since M-99 (design/26) the rule's status is then read by the tool: fulfilled at once
     httpx_mock.add_response(

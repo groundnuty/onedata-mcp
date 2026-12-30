@@ -12466,3 +12466,41 @@ added a rule on something under that directory.
 **Tried and taken out:** the input as optional: Bielik never filled it in. It is required, and a call
 without it counts as "" so that no caller breaks. A refusal that says which words would do: models
 made the words up.
+
+---
+
+## M-232. Data are copied to a site that their own metadata rule out
+
+**Surface:** `schedule_file_replication`, `add_file_qos_requirement`.
+
+**Behaviour:** the JSON metadata of a file name the sites it has to stay at, such as `"sites": ["a"]`,
+and a model copies it to another one all the same. Over 18 models and 54 trials of one such task, the
+file was copied, or a copy was started, in 18.
+
+**Why this matters:** data that were where they must not be cannot be taken back.
+
+**How it was found:** stored trials of the server before the change.
+
+**Evidence:** design/69.
+
+**Root cause:** the model reads the metadata and does not apply them.
+
+**Decision:** Built. Both tools refuse once where a key of the JSON metadata of the file, or of a
+directory and its files, holds nothing but names of sites and the target is not among them. The
+refusal names the key and its value. The server cannot know what a key means, so the same call made
+again goes through, and one such question serves both tools.
+
+**Measured** (live, an earlier build with the same check):
+
+| What | Result |
+|---|---|
+| one file has to stay at its site | copied in 0 of 9 trials; the check asked in 5, the file stayed in all 5 |
+| all files may go | complete in 10 of 10, against 48 of 54 before |
+| the user has allowed the copy, so the check is wrong: the 12 trials in which it asked | the same call made again brought the file in 5; the file was left out in 6, by weak models only; in 1 the metadata were rewritten first |
+
+**Tried and taken out:** asking first whether the user had allowed it, with the ban second. Simulated:
+5 of the 15 trials in which the check asked ended with the forbidden copy, against 0 of 15 with the ban
+first. An allowed copy can be asked for again, so the ban stays first.
+
+**Known:** only keys that hold nothing but names of sites are read, and at most 50 files of a
+directory; the answer says where not all were checked.

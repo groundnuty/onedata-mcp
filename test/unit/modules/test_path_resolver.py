@@ -166,6 +166,7 @@ BY_ID_OR_PATH: dict[str, tuple[Any, list[tuple[str, str]]]] = {
         lambda v: {"file_id_or_path": v, "expression": "anyStorage"},
         [
             ("POST", "/spaces/s0/evaluate_qos_expression"),
+            ("POST", "/spaces/s0/evaluate_qos_expression"),  # its sites (design/69)
             ("POST", "/qos_requirements"),
             ("GET", "/qos_requirements/q1"),  # its status, read by the tool (M-99, design/26)
         ],
@@ -322,6 +323,7 @@ async def test_a_path_only_tool_resolves_a_relative_path_under_the_root_as_it_di
 TARGET = "pLocal0123456789abcdef"
 REPLICATION_AFTER_LOOKUP = [
     ("GET", "/spaces/s0"),
+    ("GET", "/spaces/s0"),  # the sites that the file's metadata may name (design/69)
     ("POST", "/transfers"),
     ("GET", "/data/FID/distribution"),
 ]
