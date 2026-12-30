@@ -765,6 +765,12 @@ def test_extract_strips_the_tarball_top_directory(tmp_path: Path) -> None:
             "ONEDATA_MCP_LIVE_FILES",
             "ONEDATA_MCP_LIVE_FILES_SPACE",
         ),
+        (
+            "protection-live",
+            "test/live/test_delete_protection_live.py",
+            "ONEDATA_MCP_LIVE_PROTECTION",
+            "ONEDATA_MCP_LIVE_PROTECTION_SPACE",
+        ),
     ],
 )
 def test_a_live_test_runs_in_the_live_space_with_the_token_in_the_environment_only(

@@ -29,6 +29,7 @@
         valfed-readiness-live \
         valfed-qos-live valfed-transfer-live test-transfer-live \
         test-files-live valfed-files-live \
+        test-protection-live valfed-protection-live \
         conformance inspect-smoke \
         report report-latest rescore \
         show-grid show-grid-rate show-headline show-trial inspect-fail list-runs \
@@ -52,6 +53,7 @@ help:
 	@echo "    test-qos-live      remove_qos_requirement against the LOCAL Compose federation only"
 	@echo "    test-transfer-live schedule_file_replication against the LOCAL Compose federation only"
 	@echo "    test-files-live    get_file_attributes, list_children, create_directory, copy_file, LOCAL only"
+	@echo "    test-protection-live  the levels of delete protection (design/69), LOCAL only"
 	@echo ""
 	@echo "  Federation provisioning  (run once per panel-LLM addition)"
 	@echo "    spaces-create      create per-LLM Onedata spaces (idempotent)"
@@ -175,6 +177,7 @@ help:
 	@echo "    valfed-transfer-live  the gated live test of schedule_file_replication and"
 	@echo "                       free_storage_at_site, in omcp-live"
 	@echo "    valfed-files-live  the gated live test of the three file tools, in omcp-live"
+	@echo "    valfed-protection-live  the gated live test of delete protection, in omcp-live"
 	@echo ""
 	@echo "  MCP-protocol validation  (paper-grade artifacts)"
 	@echo "    conformance        run modelcontextprotocol/conformance suite 0.1.16 (pinned)"
@@ -251,6 +254,12 @@ test-transfer-live:
 # *.datahub.test. Needs the usual ONEDATA_* variables and ONEDATA_MCP_LIVE_FILES_SPACE.
 test-files-live:
 	ONEDATA_MCP_LIVE_FILES=1 uv run pytest test/live/test_files_live.py -v -s
+
+# Live test of the three levels of delete protection and of emptying the trash (design/69). It
+# writes and deletes files, and refuses any host but 127.0.0.1, localhost or *.datahub.test.
+# Needs the usual ONEDATA_* variables and ONEDATA_MCP_LIVE_PROTECTION_SPACE.
+test-protection-live:
+	ONEDATA_MCP_LIVE_PROTECTION=1 uv run pytest test/live/test_delete_protection_live.py -v -s
 
 lint:
 	uv run ruff check benchmark/ onedata_mcp/ test/ --fix
@@ -815,6 +824,9 @@ valfed-transfer-live:
 
 valfed-files-live:
 	$(VALFED) files-live
+
+valfed-protection-live:
+	$(VALFED) protection-live
 
 # ---------------------------------------------------------------------------
 # MCP-protocol validation
