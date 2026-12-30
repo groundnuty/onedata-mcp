@@ -13,6 +13,11 @@ still meets.
 - A rule added elsewhere no longer extends an earlier leave to remove a directory's rule.
 - A permit that had to make room no longer ends what the session can say that it did not do.
 - A deletion's move that got no answer is not sent a second time.
+- The leave to delete a file that was in the way is for the call that was refused: a call with
+  `forever` is asked about apart.
+- A server without sessions no longer refuses to remove a directory's rule because of what the user
+  says has to stay: the rules added first could not be seen by the call that follows, so the call
+  could never go through. It asks nothing there, as with its other questions.
 - The search by metadata reads 8 files at once and ends after 45 s. Before, one after another and
   without a time limit.
 
@@ -37,7 +42,7 @@ The server remembers three sorts of things, and the settings move them different
 |---|---|---|---|---|
 | informs | says something: whose file it is, a count, a page token read as another | follows it | follows it | not kept |
 | guards | what a refusal rests on | follows it | stays at ten minutes and 1000 | as unset |
-| permits | the answer to a question of the server's own, which lets the refused call through | stays at one minute | follows it (a minute is the shortest) | as unset |
+| permits | the answer to a question of the server's own, which lets the refused call through | stays at one minute | follows it (a minute is the shortest); their number stays 1000 | as unset |
 
 So no value of the setting makes the server give up a refusal sooner, or let a call through later,
 than by default.
@@ -143,8 +148,8 @@ answer says so), *silent*. The column "Sort": `informs`, `guards` and `permits` 
 | how long the trash keeps | `DEFAULT_KEEP`, at most `MOST_KEEP` (`api/trash`) | 30 days, at most 36,500 | emptied by a later deletion | bounds | `ONEDATA_MCP_TRASH_KEEP`, had |
 
 A raised value costs requests and time, and none above its unset value has been run against a live
-federation. The site check reads 8 files at once. The check before storage is freed still has to end
-within 15 s: a larger number than can be checked in that time is refused all the same.
+federation. The site check lists a directory 200 entries at a time and reads 8 files at once. The
+check before storage is freed still has to end within 15 s: a larger number than can be checked in that time is refused all the same.
 
 ### The search by metadata
 
@@ -284,9 +289,16 @@ directory will be. Before, the server sent the same move a second time, and if t
 either, said that nothing was deleted and to make the same call once more. This was not met live; a
 test over the fake federation makes it.
 
-**Known limits.** A 5xx answer counts as an answer, so after one the move is still sent again, and a
-gateway's 504 can come while the work goes on. `move_file`, which puts a thing back from the trash,
-still sends an unanswered move again.
+**Known limits.**
+
+- A 5xx answer counts as an answer, so after one the move is still sent again, and a gateway's 504
+  can come while the work goes on. `move_file`, which puts a thing back from the trash, still sends
+  an unanswered move again.
+- A search holds 8 requests at most; several searches at once hold 8 each.
+- A rule that another agent of the same connection added under a directory counts for ten minutes,
+  as one's own does.
+- A file whose metadata cannot be read is passed over by the check of site names, and the answer says
+  that not all were checked.
 
 Emptying, at level `trash`, one file deleted:
 

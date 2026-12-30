@@ -8,9 +8,9 @@ from __future__ import annotations
 import pytest
 from fastmcp import Client, FastMCP
 
-from onedata_mcp.api import qos
+from onedata_mcp.api import qos, trash
 from onedata_mcp.session_memory import KEPT_S, PERMIT_S
-from test.unit.api.said_support import Fed, app, clock, done, fed, refused
+from test.unit.api.said_support import Fed, app, app_at, clock, done, fed, refused
 
 __all__ = ["app", "clock", "fed"]  # the fixtures
 
@@ -228,3 +228,61 @@ async def test_the_time_counts_from_the_last_rule_added_under_the_directory(
         words = {"qos_id": on_dir, "said_to_stay": "the file a.dat"}
         await done(client, "remove_qos_requirement", **words)
     assert on_dir not in fed.rules
+
+
+# --- what an outside review found (design/70) -----------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_without_a_session_a_directorys_rule_is_not_held(fed: Fed, app: FastMCP) -> None:
+    """The rule added first could not be seen by the call that follows: nothing is refused, as with
+    the server's other questions."""
+    on_dir = _directory_rule(fed)
+    await app.call_tool("remove_qos_requirement", {"qos_id": on_dir, "said_to_stay": "a.dat"})
+    assert on_dir not in fed.rules
+
+
+@pytest.mark.asyncio
+async def test_the_rules_added_last_are_looked_at_first(fed: Fed, app: FastMCP) -> None:
+    on_dir = _directory_rule(fed)
+    others = [fed.file(f"/sp/other/{n}.dat").fid for n in range(5)]
+    words = {"qos_id": on_dir, "said_to_stay": "the file a.dat"}
+    add = {"expression": "anyStorage"}
+    async with Client(app) as client:
+        for n in range(5):
+            await done(
+                client, "add_file_qos_requirement", file_id_or_path=f"/sp/other/{n}.dat", **add
+            )
+        await done(client, "add_file_qos_requirement", file_id_or_path=PATH, **add)
+        fed.requests.clear()
+        await done(client, "remove_qos_requirement", **words)
+    assert not [p for _, _, p in fed.requests if any(fid in p for fid in others)]
+
+
+@pytest.mark.asyncio
+async def test_a_leave_to_delete_is_for_the_call_that_was_refused(
+    fed: Fed, clock: list[float]
+) -> None:
+    """A refused delete into the trash gives no leave to delete for good."""
+    fid = fed.file(PATH, b"theirs").fid
+    async with Client(app_at(trash.TRASH_LEVEL)) as client:
+        await _in_the_way(client, *IN_THE_WAY[0])
+        for_good = {"file_id_or_path": PATH, "forever": True}
+        said = await refused(client, "delete_file", **for_good)
+        assert said.endswith(f"{AGAIN}.") and fed.path_of(fed.nodes[fid]) == PATH
+        await done(client, "delete_file", **for_good)
+    assert fed.find(PATH) is None
+
+
+@pytest.mark.asyncio
+async def test_a_copys_mark_that_has_lapsed_is_not_blamed_for_a_later_call(
+    fed: Fed, app: FastMCP, clock: list[float], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ONEDATA_MCP_MEMORY", "session")
+    fed.file(PATH, b"theirs")
+    fed.file("/sp/d/src.dat", b"mine")
+    async with Client(app) as client:
+        await refused(client, "copy_file", src_path="/sp/d/src.dat", dst_path=PATH)
+        clock[0] += 3600
+        said = await _in_the_way(client, *IN_THE_WAY[0])
+        assert "in the way of your create_file call" in said

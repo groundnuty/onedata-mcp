@@ -17,6 +17,8 @@ import time
 from collections.abc import AsyncGenerator
 from typing import Any
 
+import anyio
+
 from onedata_mcp.api.files import get_file_metadata, list_files_recursively
 from onedata_mcp.limits import SEARCH_ENV, SEARCH_TIME_ENV, limit_of
 from onedata_mcp.tool_call import offers
@@ -384,7 +386,8 @@ async def _read_in_order(
     finally:
         for task in reads.values():
             task.cancel()
-        await asyncio.gather(*reads.values(), return_exceptions=True)
+        with anyio.CancelScope(shield=True):  # a cancelled call waits for its reads to end too
+            await asyncio.gather(*reads.values(), return_exceptions=True)
 
 
 async def query_by_metadata(

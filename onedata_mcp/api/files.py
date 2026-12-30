@@ -2726,6 +2726,8 @@ async def move_file(
     look: bool = False,
     memory: SessionMemory | None = None,
     resend: bool = True,
+    answer_id: bool = True,
+    on_send: Callable[[], None] | None = None,
 ) -> str:
     """Atomically move/rename a file or directory within a single space.
 
@@ -2752,6 +2754,9 @@ async def move_file(
         resend: with `look`, a move whose answer is lost and that is not seen made is sent once
             more. False: not where no answer came, since the provider may still be at work on the
             first. A 5xx is an answer, and after one the move is sent again all the same.
+        answer_id: False where the caller has no use for the id, which is then not looked up, and
+            the answer is "".
+        on_send: called before the move is sent, so the caller knows whether a failure came before.
 
     Returns: fileId of the moved entity at the destination.
 
@@ -2800,6 +2805,8 @@ async def move_file(
             ) as client:
                 return await client.put(cdmi_url, headers=headers, json=body)
 
+        if on_send:
+            on_send()
         try:
             response = await read_twice_if_unanswered("PUT", cdmi_path, put)
         except Exception as exc:
@@ -2829,6 +2836,8 @@ async def move_file(
 
     # CDMI move returns no fileId; fetch it via the standard lookup. The move was accepted
     # (2xx), so a failed lookup gets its own message (`_moved_but`), never the lookup's hint.
+    if not answer_id:
+        return ""
     try:
         return await get_file_id(dst_path)
     except FileNotFoundError as e:
@@ -3013,6 +3022,9 @@ async def _entry_at(path: str) -> dict[str, Any] | None:
 
 
 IN_THE_WAY = Guard("was in the way of a call, and the session did not make it")  # memory's kind
+# A refusal holds until so long has passed without another try. Models make their next call after 1
+# to 4 s, 9 in 10 of them within 9 s (stored trials of 18 models); a user who is asked needs longer.
+HOLD_S = 15.0
 
 
 # delete_file said once that such a file was in the way: the same call again then goes through, for
@@ -3025,11 +3037,14 @@ def _in_the_way(memory: SessionMemory | None, file_id: Any, call: str) -> None:
     does not take the file away at once (design/69). The first such call is the one remembered."""
     if memory is not None and isinstance(file_id, str):
         now = _monotonic()
-        asked = memory.get(DELETE_ASKED, file_id, now)  # then this is a new matter
+        keys = [(file_id, False), (file_id, True)]  # without `forever` and with it
+        asked = [k for k in keys if memory.get(DELETE_ASKED, k, now)]  # then this is a new matter
         first = None if asked else memory.get(IN_THE_WAY, file_id, now)
+        if first and first[0] == "copy" and call != "copy" and now - first[1] >= HOLD_S:
+            first = None  # the copy's hold is over: this is another call's matter
         memory.put(IN_THE_WAY, file_id, (first[0] if first else call, now), now)
-        if asked:
-            memory.put(DELETE_ASKED, file_id, None, now)
+        for key in asked:
+            memory.put(DELETE_ASKED, key, None, now)
 
 
 def _of_another(memory: SessionMemory | None, path: str, there: dict[str, Any]) -> bool:

@@ -179,6 +179,4 @@ async def test_a_session_that_ends_leaves_no_read_at_work(provider: Provider) ->
     with anyio.move_on_after(0.5) as scope:
         await search()
     assert scope.cancelled_caught
-    for _ in range(20):
-        await asyncio.sleep(0)
     assert provider.at_work == 0 and len(asyncio.all_tasks()) == before

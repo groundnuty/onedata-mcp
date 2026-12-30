@@ -114,7 +114,7 @@ class SessionMemory:
     def _items(self, kind: str) -> int:
         given = self.settings.items or MAX_KEPT
         if isinstance(kind, Permit):
-            return min(given, MAX_KEPT)
+            return MAX_KEPT  # a question's answer is not crowded out by a lower setting
         return max(given, MAX_KEPT) if isinstance(kind, Guard) else given
 
     def begin(self, at: float) -> None:

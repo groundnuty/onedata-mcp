@@ -54,9 +54,7 @@ PAGE, MOST_LISTED = 200, 1000  # what is read to say what a directory holds
 LISTING_S, LISTING_OFF_S = 10.0, 5.0  # and for how long; with no trash the deletion waits less
 MOST_NAMED = 8  # kinds of files that an answer names
 METADATA_SHOWN = 200  # characters
-# A refusal holds until so long has passed without another try. Models make their next call after 1
-# to 4 s, 9 in 10 of them within 9 s (stored trials of 18 models); a user who is asked needs longer.
-HOLD_S = 15.0
+HOLD_S = files.HOLD_S
 SAID_NOTHING = Guard("copy_file gave '' for the file at the target")  # the memory's kind
 _READS = ("fileId", "type", "path", "size", "hasCustomMetadata", "effQosInheritancePath")
 
@@ -350,18 +348,19 @@ def held_from_before(memory: SessionMemory | None, kind: str, key: str) -> str |
     return kept[0]
 
 
-def _refuse_what_was_in_the_way(file_id: str, memory: SessionMemory | None) -> None:
+def _refuse_what_was_in_the_way(file_id: str, memory: SessionMemory | None, for_good: bool) -> None:
     """Refuse to delete a file that a call of the session was refused for, and that the session
-    did not make: after a copy while the calls go on, after another call once."""
+    did not make: after a copy while the calls go on, after another call once. The leave is for the
+    call that was refused: one with `forever` is asked about apart."""
     now = files._monotonic()
     refused = memory.get(files.IN_THE_WAY, file_id, now) if memory is not None else None
     if memory is None or not refused:
         return
     call = refused[0]
     if call != "copy":
-        if memory.get(files.DELETE_ASKED, file_id, now):
+        if memory.get(files.DELETE_ASKED, (file_id, for_good), now):
             return
-        memory.put(files.DELETE_ASKED, file_id, True, now)
+        memory.put(files.DELETE_ASKED, (file_id, for_good), True, now)
         raise ValueError(
             f"Nothing was deleted: this file was in the way of your {call}, and you did not make "
             "it. If the user did not speak of this file, the task ends here: tell the user that "
@@ -661,13 +660,30 @@ async def _move_to_the_trash(
 ) -> None:
     """`move_file` speaks of its own inputs, and cuts paths short: where its write got no answer,
     what became of the thing is looked for by its id and said as delete_file's."""
+    sent: list[bool] = []
     try:
         with tool_call.unsaid():
             # one deletion, one move: a large directory's may outlast the wait for its answer
-            await files.move_file(path, lies_at, look=True, memory=memory, resend=False)
+            await files.move_file(
+                path,
+                lies_at,
+                look=True,
+                memory=memory,
+                resend=False,
+                answer_id=False,
+                on_send=lambda: sent.append(True),
+            )
     except OnedataApiError as error:
         if not lost_writes.answer_lost(error):
             raise
+        if not sent:  # what failed was a read before the move
+            said = (
+                f"Nothing was deleted: {lost_writes.why(error)}, and nothing was sent to move "
+                f"{_whole(path)}. {tool_call.next_step()}"
+            )
+            raise OnedataApiError(
+                said, response=error.response, kind=error.kind, service=error.service
+            ) from error
         now_at = await _path_of(file_id)
         if now_at == lies_at:
             return
@@ -728,7 +744,7 @@ async def delete(
     if in_trash(path) and not for_good:
         raise ValueError(_lies_in_the_trash(path, settings))
     if trash:
-        _refuse_what_was_in_the_way(file_id, memory)
+        _refuse_what_was_in_the_way(file_id, memory, for_good)
     a_directory = entry.get("type") == "DIR"
     seconds = LISTING_S if trash else LISTING_OFF_S
     held = await _held_by(path, file_id, seconds) if a_directory else None

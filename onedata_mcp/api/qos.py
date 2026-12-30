@@ -1584,22 +1584,26 @@ async def _removal_after_lost_answer(
 
 
 _ADDED = Step("a rule was added")  # the memory's kind, by file: it lets a removal through
+ADDED_LOOK_S = 20.0  # to find one of them under a directory, so that the call is answered in time
 
 
 async def refuse_what_stays(path: str | None, said: str, memory: SessionMemory | None) -> None:
     """Refuse to remove a directory's rule while the user's words name something that has to stay
     protected (design/69), until the session has added a rule on something under that directory:
-    what stays may then have its own."""
+    what stays may then have its own. Without a session's memory the added rule could not be seen
+    by the call after it, and nothing is refused."""
     text = said.strip()
     words = set(re.findall(r"\w+", text.lower()))
-    if not words or _says_nothing_stays(text.lower(), words):
+    if memory is None or not words or _says_nothing_stays(text.lower(), words):
         return
-    added = memory.live(_ADDED, _monotonic()) if memory is not None else ()
-    for file_id in added:
-        with contextlib.suppress(Exception):
-            entry = await get_file_attributes(file_id, attributes=("path",))
-            if path and str(entry.get("path")).startswith(f"{path.rstrip('/')}/"):
-                return
+    # the last rules added are the likeliest to be under this directory
+    with contextlib.suppress(TimeoutError):
+        async with asyncio.timeout(ADDED_LOOK_S):
+            for file_id in reversed(memory.live(_ADDED, _monotonic())):
+                with contextlib.suppress(Exception):
+                    entry = await get_file_attributes(file_id, attributes=("path",))
+                    if path and str(entry.get("path")).startswith(f"{path.rstrip('/')}/"):
+                        return
     raise ValueError(
         f"Nothing was removed: this requirement is set on the directory {path or ''}, covers "
         f"everything in it and cannot be taken off one file alone, and the user wants this to stay "

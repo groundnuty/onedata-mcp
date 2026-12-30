@@ -228,8 +228,8 @@ def test_fewer_things_than_by_default_takes_nothing_from_a_guard() -> None:
     assert memory.get(TOLD, MAX_KEPT - 3, 1.0) is None
     assert memory.get(TOLD, MAX_KEPT - 2, 1.0) == MAX_KEPT - 2
     assert memory.get(GUARD, 0, 1.0) == 0
-    # fewer permits too: what is not remembered lets nothing through
-    assert memory.live(PERMIT, 1.0) == [MAX_KEPT - 2, MAX_KEPT - 1]
+    # nor from a permit: with two agents on one connection a small number would let neither through
+    assert memory.get(PERMIT, 0, 1.0) == 0
     assert memory.whole(2.0)  # what was dropped, no guard is made of
 
 

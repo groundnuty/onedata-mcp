@@ -12640,3 +12640,29 @@ while the work goes on. `move_file`, which puts a thing back from the trash, sen
 move again as before.
 
 **Decision:** Fixed (design/70); NOT VERIFIED with a model.
+
+## M-238. A leave given in one conversation let another conversation's call through
+
+**Surface:** `schedule_file_replication` and `add_file_qos_requirement` (the question of sites that
+metadata name); `delete_file` of a file that was in the way.
+
+**Behaviour:** the server asks once, and the same call made again goes through. The leave was kept
+for 600 s. In a scripted long run over one connection the question was asked in one conversation, and
+173 s later another conversation made the same call and was let through unasked.
+
+**Why this matters:** data went to a site that the metadata do not name without anybody in that
+conversation being asked.
+
+**How it was found:** a scripted long run with several conversations over one connection.
+
+**Evidence:** design/70; `test/unit/api/test_memory_permits.py`.
+
+**Root cause:** a session is a connection, not a conversation, and the leave outlived the repeat it
+was meant for. A model repeats a call within seconds (9 in 10 within 9 s in stored trials).
+
+**Fixed:** the leave lasts 60 s, whatever the memory is set to; a later call is asked about once
+more. Rules added before a directory's rule is removed count for 600 s from the last one, since an
+agent may wait for the new copies. Within the 60 s another conversation of the connection still goes
+through.
+
+**Decision:** Fixed (design/70); NOT VERIFIED with a model.
