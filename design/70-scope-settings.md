@@ -3,7 +3,20 @@
 The question: does the server still help when an agent works for hours on thousands of small files?
 What it remembers was kept for fixed times and numbers, and several calls take on a fixed number of
 files. This says which of those are now settings, which stay fixed and why, and what a long job
-still meets. Unset, every setting is the value from before.
+still meets.
+
+## What differs with nothing set
+
+- The answer to a question of the server's own (the site question, a file that was in the way) lasts
+  a minute. Before, the site question's lasted ten minutes, and `delete_file` of a file that was in
+  the way went through ever after once it had been refused.
+- A rule added elsewhere no longer extends an earlier leave to remove a directory's rule.
+- A permit that had to make room no longer ends what the session can say that it did not do.
+- A deletion's move that got no answer is not sent a second time.
+- The search by metadata reads 8 files at once and ends after 45 s. Before, one after another and
+  without a time limit.
+
+Every other setting, unset, is the value from before.
 
 ## Session memory
 
@@ -108,8 +121,8 @@ memory changes them.
 
 "Past it": *refused* (nothing is done, the answer says why), *said* (part is done or read, and the
 answer says so), *silent*. The column "Sort": `informs`, `guards` and `permits` are the sorts above;
-`bounds` only limits what one call takes on or how long it takes. None of the fixed numbers permits
-anything.
+`bounds` only limits what one call takes on or how long it takes. Of the fixed numbers only
+`PERMIT_S` has to do with what lets a call through.
 
 ### Settings
 
@@ -168,6 +181,7 @@ where the MCP client waits that long.
 | entries of a directory read to check a list of names | `MOST_LISTED`, `LONGEST` (`api/names_there`) | 1000; 64 KiB of text | silent | informs | only a note depends on it |
 | ongoing transfers that `check_readiness` looks at | `MAX_TRANSFERS` (`api/readiness`) | 50 | silent: a further one is not seen as moving the file | informs | only the report depends on it |
 | rules read for a hold; to explain a failed removal; requirements asked for at once to repair an id | `MAX_RULES_READ` (`api/readiness`), `MAX_RULED` (`api/site_storage`), `MAX_ENDINGS` (`copied_ids`) | 20; 20; 32 | silent | informs | only the answer's detail |
+| files whose metadata a search reads at once | `READS_AT_ONCE` (`api/metadata`) | 8 | the next when one is read | bounds | the requests one search holds at most |
 | time for the check of every file before storage is freed | `CHECK_S` (`api/site_storage`) | 15 s | refused | bounds | part of the 50 s of one call; it is what limits `ONEDATA_MCP_FREE_MAX_FILES` |
 | time within which `check_readiness` ends | `CHECK_BUDGET_S` (`api/readiness`) | 60 s | said | informs | bounded by the client's |
 | pause after which a wait counts as another task's | `WAIT_KEPT_S` (`api/readiness`) | 200 s | silent: earlier calls are not added | guards | the longest pause stored between two calls of one task was 157 s |
@@ -187,6 +201,7 @@ where the MCP client waits that long.
 | a copy made by Onedata | `COPY_TIMEOUT_S` (`api/files`) | 150 s | bounds | the longest wait of any call here |
 | an entry of the trash past its date before it goes; a change after deletion that keeps it | `GRACE_S`, `CHANGED_S` (`api/trash`) | 1 h; 60 s | guards | clocks apart, and what was changed is not removed |
 | the hold after a refused copy | `HOLD_S` (`api/trash`) | 15 s | guards | a hold while the calls go on, not a memory of a choice |
+| how long the answer to a question of the server's lasts | `PERMIT_S` (`session_memory`) | 60 s | permits | above; rules added before a directory's rule goes count for ten minutes |
 
 Lists in answers are cut (examples 3, names 5 to 10, holds 100, error texts 2000 characters) and say
 how many more there are or end in an ellipsis; none of that bounds what is done.

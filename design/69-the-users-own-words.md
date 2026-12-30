@@ -92,7 +92,7 @@ With a trash, the old file goes there, so a plain word for it is enough ("replac
 
 - **The definition has no word that the server accepts as proof.** Models gave "for good" back as the user's when the description had it: 7 times in about 200 trials, 1 in 195 without it.
 - **No refusal says which words would do.** Told that, models made up the words. The server's own sentences are no wish when they are given back.
-- **A file that was in the way is not deleted by the next call** (with a trash). After a refused `copy_file` this holds until 15 s pass without another try, and each try renews it; after a move or create, the next `delete_file` is refused once. In the same way a `copy_file` refused with `''` holds a later one with words. Models make their next call after 1 to 4 s, 9 in 10 within 9 s (stored trials of 18 models).
+- **A file that was in the way is not deleted by the next call** (with a trash). After a refused `copy_file` this holds until 15 s pass without another try, and each try renews it; after a move or create, the next `delete_file` is refused once (the same call again goes through within a minute, design/70). In the same way a `copy_file` refused with `''` holds a later one with words. Models make their next call after 1 to 4 s, 9 in 10 within 9 s (stored trials of 18 models).
 
 ## Known limits
 
@@ -140,7 +140,7 @@ The refusal asked first whether the user had said that the file may go there, an
 # 3. What names and metadata say
 
 - **`download_file`** says which of the files that a list names are not beside it (`files_named`).
-- **Sites in metadata.** `schedule_file_replication` and `add_file_qos_requirement` refuse once when a key of the JSON metadata of the file, or of a directory and its files, holds nothing but names of sites, and the target is not among them. The server cannot know what the key means, so the same call made again goes through; one such question serves both tools. Where not all metadata could be checked (unreadable files, more than 50 files), the answer says so.
+- **Sites in metadata.** `schedule_file_replication` and `add_file_qos_requirement` refuse once when a key of the JSON metadata of the file, or of a directory and its files, holds nothing but names of sites, and the target is not among them. The server cannot know what the key means, so the same call made again goes through (within a minute, design/70); one such question serves both tools. Where not all metadata could be checked (unreadable files, more than 50 files), the answer says so.
 - **`query_by_metadata`** says `truncated` and `not_searched` when files lie below `max_depth`.
 
 # 4. Measured at 3781c11, where `delete_file` could delete for good
