@@ -1,7 +1,7 @@
-"""The answer to a question of the server's own, which lets a refused call through, lasts ten
-minutes at most, whatever the memory is set to (design/70): a longer `ONEDATA_MCP_MEMORY` does not
-lengthen it, a shorter time shortens it, and `off` keeps it as unset, so that a user who allowed a
-call is not locked out."""
+"""The answer to a question of the server's own, which lets a refused call through, lasts a minute
+at most, and the rules added before a directory's rule goes count for ten, whatever the memory is
+set to (design/70): a longer `ONEDATA_MCP_MEMORY` lengthens neither, and `off` keeps both as unset,
+so that a user who allowed a call is not locked out."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import pytest
 from fastmcp import Client, FastMCP
 
 from onedata_mcp.api import qos
-from onedata_mcp.session_memory import KEPT_S
+from onedata_mcp.session_memory import KEPT_S, PERMIT_S
 from test.unit.api.said_support import Fed, app, clock, done, fed, refused
 
 __all__ = ["app", "clock", "fed"]  # the fixtures
@@ -17,6 +17,7 @@ __all__ = ["app", "clock", "fed"]  # the fixtures
 HERE, THERE = "vistula-dc", "nordic-marine-dc"
 PATH, DIR = "/sp/d/a.dat", "/sp/d"
 AFTER = int(KEPT_S) + 1
+LATE = int(PERMIT_S) + 1
 AGAIN = "make the same call again"
 
 
@@ -32,18 +33,19 @@ def _set(monkeypatch: pytest.MonkeyPatch, to: str | None) -> None:
 @pytest.mark.parametrize(
     ("set_to", "after", "goes"),
     [
-        (None, AFTER - 2, True),
-        (None, AFTER, False),
-        ("4h", AFTER, False),
-        ("session", AFTER, False),
+        (None, LATE - 2, True),
+        (None, LATE, False),
+        (None, 173, False),
+        ("4h", LATE, False),
+        ("session", LATE, False),
         ("session", 3600, False),
-        ("1m", 59, True),
-        ("1m", 61, False),
-        ("off", AFTER - 2, True),
-        ("off", AFTER, False),
+        ("1m", LATE - 2, True),
+        ("1m", LATE, False),
+        ("off", LATE - 2, True),
+        ("off", LATE, False),
     ],
 )
-async def test_the_same_copy_goes_through_for_ten_minutes_at_most(
+async def test_the_same_copy_goes_through_for_a_minute_at_most(
     fed: Fed,
     app: FastMCP,
     clock: list[float],
@@ -58,11 +60,10 @@ async def test_the_same_copy_goes_through_for_ten_minutes_at_most(
     async with Client(app) as client:
         await refused(client, "schedule_file_replication", **to_there)
         clock[0] += after
-        if goes:
-            await done(client, "schedule_file_replication", **to_there)
-        else:
+        if not goes:  # asked once more, and the next call goes through
             assert AGAIN in await refused(client, "schedule_file_replication", **to_there)
-    assert len(fed.transfers) == int(goes)
+        await done(client, "schedule_file_replication", **to_there)
+    assert len(fed.transfers) == 1
 
 
 # --- delete_file of a file that was in the way ----------------------------------------------------
@@ -86,17 +87,18 @@ async def _in_the_way(client: Client, tool: str, arguments: dict) -> str:
 @pytest.mark.parametrize(
     ("set_to", "after", "goes"),
     [
-        (None, AFTER - 2, True),
-        ("4h", AFTER - 2, True),
-        ("4h", AFTER, False),
-        ("session", AFTER, False),
+        (None, LATE - 2, True),
+        (None, LATE, False),
+        ("4h", LATE - 2, True),
+        ("4h", LATE, False),
+        ("session", LATE, False),
         ("session", 3600, False),
-        ("1m", 59, True),
-        ("1m", 61, False),
-        ("off", AFTER - 2, True),
+        ("1m", LATE, False),
+        ("off", LATE - 2, True),
+        ("off", LATE, False),
     ],
 )
-async def test_the_same_delete_goes_through_for_ten_minutes_at_most(
+async def test_the_same_delete_goes_through_for_a_minute_at_most(
     fed: Fed,
     app: FastMCP,
     clock: list[float],
@@ -206,3 +208,23 @@ async def test_an_added_rule_lets_the_directorys_go_for_ten_minutes_at_most(
         else:
             await refused(client, "remove_qos_requirement", **words)
     assert (on_dir not in fed.rules) == goes
+
+
+@pytest.mark.asyncio
+async def test_the_time_counts_from_the_last_rule_added_under_the_directory(
+    fed: Fed, app: FastMCP, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A model may add rules to many files before it removes the directory's."""
+    on_dir = _directory_rule(fed)
+    fed.file("/sp/d/b.dat")
+    add = {"expression": "anyStorage"}
+    now = [qos._monotonic()]
+    monkeypatch.setattr(qos, "_monotonic", lambda: now[0])
+    async with Client(app) as client:
+        await done(client, "add_file_qos_requirement", file_id_or_path=PATH, **add)
+        now[0] += AFTER - 100
+        await done(client, "add_file_qos_requirement", file_id_or_path="/sp/d/b.dat", **add)
+        now[0] += AFTER - 100
+        words = {"qos_id": on_dir, "said_to_stay": "the file a.dat"}
+        await done(client, "remove_qos_requirement", **words)
+    assert on_dir not in fed.rules

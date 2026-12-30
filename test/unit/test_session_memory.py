@@ -151,6 +151,7 @@ def test_each_kind_is_bounded_apart_and_its_oldest_goes_first() -> None:
 # --- the settings (design/70) ---------------------------------------------------------------------
 
 TOLD, GUARD, PERMIT = "told", sm.Guard("a refusal rests on it"), sm.Permit("lets a call through")
+STEP = sm.Step("was asked for and done")
 
 
 @pytest.mark.parametrize(
@@ -190,15 +191,16 @@ def test_the_settings_are_read_from_the_environment(monkeypatch: pytest.MonkeyPa
 @pytest.mark.parametrize("seconds", [None, 0.0, 60.0, 7200.0, float("inf")])
 def test_no_setting_shortens_a_guard_or_lengthens_a_permit(seconds: float | None) -> None:
     memory = SessionMemory(sm.Settings(seconds, None))
-    memory.put(GUARD, "a", 1, 0.0)
-    memory.put(PERMIT, "a", 1, 0.0)
+    for kind in (GUARD, PERMIT, STEP):
+        memory.put(kind, "a", 1, 0.0)
     assert memory.get(GUARD, "a", KEPT_S) == 1
     longer = seconds is not None and seconds > KEPT_S
     assert (memory.get(GUARD, "a", KEPT_S + 1) == 1) == longer
-    permit_s = min(seconds or KEPT_S, KEPT_S)  # `off` answers the server's questions all the same
-    assert memory.get(PERMIT, "a", permit_s) == 1
-    assert memory.get(PERMIT, "a", permit_s + 1) is None
-    assert memory.live(PERMIT, permit_s + 1) == []
+    for kind, at_most in ((PERMIT, sm.PERMIT_S), (STEP, KEPT_S)):
+        kept_s = min(seconds or at_most, at_most)  # `off` answers the server's questions too
+        assert memory.get(kind, "a", kept_s) == 1
+        assert memory.get(kind, "a", kept_s + 1) is None
+        assert memory.live(kind, kept_s + 1) == []
 
 
 @pytest.mark.parametrize("seconds", [0.0, 60.0, 7200.0, float("inf")])
@@ -281,8 +283,9 @@ def test_the_kinds_of_the_server_are_marked(set_to: str) -> None:
 
     for kind in (files._AIMED, files.IN_THE_WAY, trash.SAID_NOTHING, readiness._CALLS):
         assert isinstance(kind, sm.Guard), kind
-    for kind in (named_sites._ASKED, qos._ADDED, files.DELETE_ASKED):
-        assert isinstance(kind, sm.Permit), kind
+    for kind in (named_sites._ASKED, files.DELETE_ASKED):
+        assert isinstance(kind, sm.Permit) and kind.at_most == sm.PERMIT_S == 60, kind
+    assert isinstance(qos._ADDED, sm.Step) and qos._ADDED.at_most == KEPT_S
     memory = SessionMemory(sm.settings({sm.MEMORY_ENV: set_to}))
     memory.put(files.IN_THE_WAY, "f", ("copy", 0.0), 0.0)
     memory.put(named_sites._ASKED, "f", True, 0.0)

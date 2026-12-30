@@ -95,15 +95,17 @@ The server remembers little of a session, and not for long: by default ten minut
 of a kind. Within that it says whose a file is, counts, and, with delete protection on, refuses at
 first to delete a file that stood in the way. An agent that works for hours, or on thousands of
 files, outlives it, so whoever runs the server can set `ONEDATA_MCP_MEMORY` (minutes, hours,
-`session` or `off`) and `ONEDATA_MCP_MEMORY_ITEMS`. A leave to go ahead after a refusal never lasts
-longer than ten minutes, whatever is set. With `off` the server keeps no notes on what was done; it
-still asks its own questions and takes the answer. One connection can serve several agents, and a
-long memory mixes what it says of them: raise it where one connection is one job. Three limits on
-how many files a call takes on are settings too, and so is how long a search by metadata goes on
-before it answers with what it has read (45 s by default) (`design/70-scope-settings.md` lists them
-and every number that stays fixed). What has not been tested: a long job. The recorded evaluation
-trials are short, a median of 3 tool calls and at most 152, and no agent has been run for hours or
-over thousands of files with these settings.
+`session` or `off`) and `ONEDATA_MCP_MEMORY_ITEMS`. A leave to go ahead after a refusal lasts one
+minute, whatever is set (ten where the refusal asked for rules to be added first). With `off` the
+server keeps no notes on what was done; it still asks its own questions and takes the answer.
+`ONEDATA_MCP_COUNT_MARKED=off` stops the count of files given the same metadata, which is of the
+whole session. One connection can serve several agents, and a long memory mixes what it says of
+them: raise it where one connection is one job. Three limits on how many files a call takes on are
+settings too, and so is how long a search by metadata goes on before it answers with what it has
+read (45 s by default) (`design/70-scope-settings.md` lists them and every number that stays fixed).
+What has not been tested: a long job. The recorded evaluation trials are short, a median of 3 tool
+calls and at most 152, and no agent has been run for hours or over thousands of files with these
+settings.
 
 ### Readiness tools
 

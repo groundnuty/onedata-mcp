@@ -4,7 +4,7 @@ import sys
 
 from fastmcp import FastMCP
 
-from onedata_mcp import limits, session_memory
+from onedata_mcp import limits, same_metadata, session_memory
 from onedata_mcp.api import trash
 from onedata_mcp.config import get_node_names
 from onedata_mcp.experimental import experimental_enabled
@@ -94,6 +94,8 @@ def _create_onedata_mcp_server() -> FastMCP:
         os.environ.get(session_memory.MEMORY_ENV, "").strip() or "10m (default)",
         remembered.items or session_memory.MAX_KEPT,
     )
+    if not same_metadata.count_marked():
+        logger.info("Files marked alike are not counted")
     if given := limits.check():
         logger.info("Limits set: %s", ", ".join(f"{k}={v}" for k, v in given.items()))
 

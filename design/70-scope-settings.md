@@ -11,6 +11,7 @@ still meets. Unset, every setting is the value from before.
 |---|---|---|
 | `ONEDATA_MCP_MEMORY` | `<n>m`, `<n>h`, `session` (as long as the connection), `off` (nothing that only informs; the server's own questions are still asked and can be answered) | `10m` |
 | `ONEDATA_MCP_MEMORY_ITEMS` | 1 to 100,000 things of one kind | 1000 |
+| `ONEDATA_MCP_COUNT_MARKED` | `on`, `off` (the files given the same metadata are not counted) | `on` |
 
 A value that cannot be read stops the server at the start. A server without sessions (stateless
 HTTP) has no memory whatever is set.
@@ -23,7 +24,7 @@ The server remembers three sorts of things, and the settings move them different
 |---|---|---|---|---|
 | informs | says something: whose file it is, a count, a page token read as another | follows it | follows it | not kept |
 | guards | what a refusal rests on | follows it | stays at ten minutes and 1000 | as unset |
-| permits | the answer to a question of the server's own, which lets the refused call through | stays at ten minutes | follows it | as unset |
+| permits | the answer to a question of the server's own, which lets the refused call through | stays at one minute | follows it (a minute is the shortest) | as unset |
 
 So no value of the setting makes the server give up a refusal sooner, or let a call through later,
 than by default.
@@ -39,9 +40,18 @@ than by default.
 | paths that a call was to make, copy or move to | guard | without them the server would call the session's own file another's |
 | a file that stood in the way of a call | guard | `delete_file` refuses it first (delete protection on) |
 | an empty `said_of_existing` of `copy_file` | guard | holds 15 s after the last refusal |
-| the question of sites that a file's metadata name | permit | the same call again goes through |
-| a file in the way, once `delete_file` has refused it | permit | the same call again goes through; a new refusal for the file takes it away |
-| rules added, which let a directory's rule go although something has to stay | permit | by file: a rule added elsewhere renews nothing |
+| the question of sites that a file's metadata name | permit, 1 min | the same call again goes through |
+| a file in the way, once `delete_file` has refused it | permit, 1 min | the same call again goes through; a new refusal for the file takes it away |
+| rules added, which let a directory's rule go although something has to stay | permit, 10 min | from the last rule added under the directory; one added elsewhere renews nothing |
+
+**How long a permit lasts.** A model makes the same call again within seconds (9 in 10 within 9 s
+in stored trials), so the leave that follows a question is kept for one minute. A longer one was
+harmful: in a scripted long run the question of sites was asked once, and 173 s later another
+conversation on the same connection made the same call and went through unasked. A user who answers
+later than a minute is asked once more, which costs one call. Rules added are not such an answer but
+the step that the refusal asked for, and they keep ten minutes, counted from the last one under the
+directory: an agent may add rules to many files, and then wait for the new copies before it removes
+the directory's rule. With one minute such a job would be refused and told to add rules again.
 
 A hold after a copy (a file in the way of `copy_file`, an empty `said_of_existing`) ends 15 s after
 the last refusal, whatever is set.
@@ -49,12 +59,11 @@ the last refusal, whatever is set.
 **`off` means: no notes on what was done.** The server no longer says whose a created file is,
 completes none, counts nothing, repairs no page token, and does not notice that a call failed before,
 so it does not tell the agent to stop at the second failure. It still asks its own questions, and
-takes the answer for at most ten minutes, as unset: without that a user who had allowed a call could
-never get it made. That holds for the question of sites that metadata name, for `delete_file` of a
-file that stood in the way, and for a directory's rule after rules were added under it. What those
-rest on is kept too, and the server still says what follows from it: that an earlier call of yours
-put a file there, and how long calls have waited. A shorter time, such as `1m`, shortens a permit;
-`off` does not. A server without sessions is different: it asks nothing.
+takes the answer as unset: without that a user who had allowed a call could never get it made. That
+holds for the question of sites that metadata name, for `delete_file` of a file that stood in the
+way, and for a directory's rule after rules were added under it. What those rest on is kept too, and
+the server still says what follows from it: that an earlier call of yours put a file there, and how
+long calls have waited. A server without sessions is different: it asks nothing.
 
 ### What "nothing was forgotten" means
 
@@ -75,9 +84,19 @@ So for a job of hours on thousands of files both settings have to be raised.
 The memory belongs to one connection, and one connection can serve several agents (a proxy,
 agents side by side, streamable HTTP through a gateway). What informs then mixes them: one is told
 that it made a file that another made, the count of files with the same metadata adds theirs
-together, and their waiting adds up against one limit. The permits stay at ten minutes because a
-leave given to one conversation must not reach another an hour later. Raise the memory where one
-connection is one job.
+together, and their waiting adds up against one limit. The permits stay short because a leave given
+to one conversation must not reach another later. Raise the memory where one connection is one job.
+
+**The count of files marked alike** is one of those: `set_file_metadata` says, from the second file
+on, that this is the nth file in this session with the same value. The number is of the whole
+session. In a long job over one connection, the first file of a second batch is "the 20th file in
+this session", and a small model may take that for the count of its batch. Turn it off with
+`ONEDATA_MCP_COUNT_MARKED=off` where one connection carries several batches. One connection for
+each conversation makes the number right as well.
+
+**From a scripted long run** (60 files over one connection, several conversations, no crash): nothing
+that was remembered helped a later conversation. What the server remembers of a session's own files
+is of use where the agent is restarted and goes on over the same connection.
 
 ### What does not depend on it
 
@@ -183,12 +202,12 @@ with a note.
 **Chosen: nothing changes.** Where a job moves a whole directory, it makes one call for it, and
 whoever runs the server raises the number of files checked. What goes through unasked: the files past
 that number, files added between the question and the repeat, and the same call of another
-conversation of the connection within the ten minutes.
+conversation of the connection within the minute.
 
 **The next step, if somebody needs it, not built:** a setting of the server's,
 `ONEDATA_MCP_SITE_QUESTION` = `file` (as now, unset) or `directory`. With `directory`, an answered
 question holds for the files of the same directory whose metadata say the same under the same key,
-for the same sites, until ten minutes pass without one of them. What would go through: such files
+for the same sites, until a minute passes without one of them. What would go through: such files
 that the user did not mean, such files added later, and another conversation of the connection inside
 that time. Whoever runs the server takes that on knowingly; unset, nothing changes.
 

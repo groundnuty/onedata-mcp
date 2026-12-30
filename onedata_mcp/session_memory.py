@@ -12,8 +12,9 @@ How long and how many are settings (`ONEDATA_MCP_MEMORY`, `ONEDATA_MCP_MEMORY_IT
 design/70). What only informs follows them. One rule holds whatever is set: no value shortens a
 guard or lengthens a permit. A `Guard` kind, what a refusal rests on, is kept at least as long and
 as many as by default. A `Permit` kind, the answer to a question of the server's own, which lets the
-call through, is kept at most as long and as many as by default, and less where less is set; `off`
-keeps it as by default, since a question that cannot be answered locks the user out."""
+call through, is kept for a minute (`PERMIT_S`) at most; a `Step` that a refusal asked for, done,
+for ten. Neither is kept longer or in greater number than that, both less where less is set, and
+`off` keeps them as by default, since a question that cannot be answered locks the user out."""
 
 from __future__ import annotations
 
@@ -44,8 +45,24 @@ class Guard(str):
     """A kind of memory that a refusal rests on."""
 
 
+# What answers a question of the server's own, so that the same call goes through, is kept so long.
+# A model repeats a call within seconds (9 in 10 within 9 s, `trash.HOLD_S`), and a leave kept
+# longer reached another conversation of the connection: in a scripted long run the same call was
+# let through unasked 173 s after the question. A user who answers later is asked once more.
+PERMIT_S = 60.0
+
+
 class Permit(str):
     """A kind of memory that answers a question of the server's: it lets a refused call through."""
+
+    at_most = PERMIT_S
+
+
+class Step(Permit):
+    """A step that a refusal asked for, done: a rule added. It counts from the last one, for as long
+    as anything is kept by default: an agent may wait for the new copies before it goes on."""
+
+    at_most = KEPT_S
 
 
 @dataclass(frozen=True)
@@ -91,7 +108,7 @@ class SessionMemory:
     def _seconds(self, kind: str) -> float:
         told = KEPT_S if self.settings.seconds is None else self.settings.seconds
         if isinstance(kind, Permit):
-            return min(told or KEPT_S, KEPT_S)  # `off`: the question is still answered
+            return min(told or kind.at_most, kind.at_most)  # `off`: it is still answered
         return max(told, KEPT_S) if isinstance(kind, Guard) else told
 
     def _items(self, kind: str) -> int:

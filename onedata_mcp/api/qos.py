@@ -42,7 +42,7 @@ from onedata_mcp.api.transfers import (
 )
 from onedata_mcp.api.waiting import reads_until, wait_from_env
 from onedata_mcp.config import OnedataConfig, get_oneprovider_config
-from onedata_mcp.session_memory import Permit, SessionMemory
+from onedata_mcp.session_memory import SessionMemory, Step
 from onedata_mcp.small_model_gates import CORRECT_COPY_COUNT, UNQUOTE_RULE_VALUES, gate_on
 from onedata_mcp.utils import (
     MAX_ERROR_CHARS,
@@ -1583,7 +1583,7 @@ async def _removal_after_lost_answer(
     return None
 
 
-_ADDED = Permit("a rule was added")  # the memory's kind, by file: it lets a removal through
+_ADDED = Step("a rule was added")  # the memory's kind, by file: it lets a removal through
 
 
 async def refuse_what_stays(path: str | None, said: str, memory: SessionMemory | None) -> None:

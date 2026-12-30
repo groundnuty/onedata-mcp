@@ -102,7 +102,7 @@ async def refuse_once(
         if not missed:
             return None
         return f"Not all metadata were checked for names of sites: {', and '.join(missed)}."
-    memory.put(_ASKED, about, True, now)
+    memory.put(_ASKED, about, True, files._monotonic())  # from the question, not the check
     name, key, value, named = against[0]
     shown = " and ".join(n or pid for n, pid in providers if pid in set(targets) - named)
     whose = f"the metadata of {name}"

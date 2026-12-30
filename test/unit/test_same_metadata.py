@@ -125,6 +125,29 @@ def test_how_long_the_count_goes_on_is_the_memory_s_setting(
     assert counted(memory, "c", MARK) == after_an_hour
 
 
+@pytest.mark.parametrize(
+    ("set_to", "counts"), [(None, [1, 2]), ("on", [1, 2]), (" OFF ", [None, None])]
+)
+def test_the_count_can_be_turned_off(
+    clock: list[float],
+    monkeypatch: pytest.MonkeyPatch,
+    set_to: str | None,
+    counts: list[int | None],
+) -> None:
+    if set_to:
+        monkeypatch.setenv(same_metadata.COUNT_ENV, set_to)
+    memory = _session()
+    assert [counted(memory, f, MARK) for f in "ab"] == counts
+
+
+def test_a_value_that_is_neither_stops_the_server(monkeypatch: pytest.MonkeyPatch) -> None:
+    from onedata_mcp import main
+
+    monkeypatch.setenv(same_metadata.COUNT_ENV, "no")
+    with pytest.raises(ValueError, match="ONEDATA_MCP_COUNT_MARKED must be on or off; it is 'no'"):
+        main._create_onedata_mcp_server()
+
+
 def test_more_things_of_a_kind_count_more_files(
     clock: list[float], monkeypatch: pytest.MonkeyPatch
 ) -> None:
