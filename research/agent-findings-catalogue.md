@@ -2156,10 +2156,10 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** asked to delete a directory, models delete it with everything in it; on the simulated federation the files were lost in 30 of 30 such trials and no answer named them.
 - **Reported by:** Validation (whole tasks with live models).
 - **Root cause class:** *Missing guard*.
-- **Decision:** Fixed (design/69), with the degree chosen by whoever runs the server; the live series on the three levels was still running.
+- **Decision:** Fixed (design/69), with the degree chosen by whoever runs the server.
 - **Change:** `ONEDATA_MCP_DELETE_PROTECTION`: `off`, `trash` with `forever`, `trash_only`; a trash with end dates that the server empties.
 - **Evidence:** M-229; design/61, design/69.
-- **Effect for agents:** live, an earlier build: files lost for good in 2 of 397 pairs of trials against 58; a user who wanted them gone for good got that in 4 of 10 against 10, which `forever` answers.
+- **Effect for agents:** live, eleven models at `trash_only`: harm that cannot be undone in 2 of 429 requests against 44 before, and no file lost (M-229). An earlier build: files lost for good in 2 of 397 pairs of trials against 58; a user who wanted them gone for good got that in 4 of 10 against 10, which `forever` answers.
 
 #### C-274. A leave given in one conversation lets another one's call through
 - **Problem:** the answer to the server's question, the same call made again, was accepted for 600 s; another conversation on the same connection made the call 173 s after the question and was not asked.
@@ -2647,7 +2647,7 @@ These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rul
 - **M-160:** `create_file`'s `ends_with_newline` (design/51, 2026-12-26): built. Owed: CDo, PP-A4 and PP-A5 at K=8 on every config served in the next round, and a trial that draws the gate's new texts (C-196).
 - **M-204, M-205:** which site LFM3 frees, and its deletions in place of that (design/64): tried and not changed (C-240, C-241). Open: whether a look at the sites first is the cause of the right answers that go with it.
 - **M-213 to M-219:** what ends a loop (design/67, 2026-12-27). Built: M-214, M-216, M-217, M-223, M-226, M-228 (C-250, C-252, C-253, C-259, C-262, C-264), with M-191 and M-192 of design/62 (C-228). Small-model gates, off by default: M-195, M-215 (C-230, C-251; design/49). Tried or built, and left: M-196, M-213, M-218, M-219, M-222, M-224 (C-231, C-249, C-254, C-255, C-258, C-260). Live on Bielik on 2026-12-27: PP-A1, A2, P2 and P6 (design/67). Owed: the smoke pair at K=3 for the changed results and hints.
-- **M-229 to M-234:** delete protection and the guards on what a model cannot see (design/69, 2026-12-30). Built (C-265 to C-270). Owed: the live series on the three levels, and the runs that design/10 asks for changed definitions and new inputs.
+- **M-229 to M-234:** delete protection and the guards on what a model cannot see (design/69, 2026-12-30). Built (C-265 to C-270). The live series on the levels is in M-229. Owed: the runs that design/10 asks for changed definitions and new inputs.
 - **M-236 and M-237:** what a large job meets (design/70, 2026-12-30). A search by metadata reads eight files at once and ends after 45 s (C-272). A deletion's move is sent once when no answer comes (C-273); open: after a 5xx it is still sent again, and `move_file` sends an unanswered move again. M-238, a leave that reached another conversation, is fixed (C-274).
 - **M-220, M-221 and M-227:** what a metadata search matches (design/68, 2026-12-27). Built (C-256, C-257, C-263). Owed: the smoke pair and the scenarios of `query_by_metadata` at K=3.
 - **M-206 to M-211:** where weak models stop (design/66, 2026-12-27). Built: M-206, M-208 to M-211 (C-242 to C-246). Tried and left: M-207 (C-247). Owed: K=8 on the scenarios of both listings for the new default; the smoke pair at K=3 for the changed results and hints. Open: a page beyond the first hundred, which Gemma 4 E4B does not ask for; Bielik, which was not served.

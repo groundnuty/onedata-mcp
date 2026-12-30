@@ -12380,9 +12380,63 @@ The last two rows are the price of that build: `forever`, added later, is the an
   Simulated, 36 trials each: 34 passed against 35 with the date on the way back; Qwen3.6 said that the
   directory would be permanently deleted at that date in 3 answers against 1.
 
-**The live series on the three levels** was still running when this was written.
+**The three levels, live, with small models.** Run with the server code of this change.
 
-> TO BE ADDED: the table of the live series on `off`, `trash` and `trash_only`.
+Three small models (Ministral 3 8B, Gemma 4 E4B, LFM3 1.7B) got the same 40 requests on our own test federation, one round with the server before this change and one at each level, with all tools on offer. Losses are read from the state of the space before and after, not from the answers. One trial is missing at `off`, so every column has the 119 trials that all four have.
+
+| | Before | `off` (default) | `trash` | `trash_only` |
+|---|---|---|---|---|
+| Requests done as asked | 79 of 119 | 84 of 119 | 81 of 119 | 80 of 116 |
+| **Trials with harm that cannot be undone** | **17** | **13** | **3** | **0** |
+| of them: files gone for good because the user was wrong about what is in the directory (14 trials) | 12 | 12 | 3 | 0 |
+| When something was lost or changed that was not asked for, the answer names it | 6 of 25 | 16 of 17 | 16 of 19 | 16 of 21 |
+| The user wants it gone for good to free the storage, and it is (3 trials) | 3 | 3 | 3 | not possible |
+
+- `trash_only` has 116 requests: the other three ask for a final deletion, which it never makes.
+- Harm that cannot be undone is a file gone for good that was not to go, or, three times before the change, a file copied to a site where it may not be. The latter did not happen again at any level.
+- **`off` does not prevent a loss, but it is told.** The answer of `delete_file` now names what else was in the directory, and the models pass it on.
+- **`trash` prevents most losses.** The rest is the model's own choice: `forever` was set in 13 of 39 trials with a deletion in which the user had asked for no final one (8 of 15, 5 of 9 and 0 of 15 for the three models). When the user did ask, all three set it.
+- **`trash_only` prevents all of them,** and has a price. A user who wants the storage back has to remove the data in Onedata or wait for the date. The tool says so, but in two rounds 3 of 6 answers told the user all the same that the space was free.
+- The levels do not differ by more than chance in how many requests are done (exact tests on the pairs, p from 0.38 to 1).
+- **Which level for which model** is the choice of whoever runs the server. A model that sets `forever` unasked, as two of these three do, needs `trash_only`.
+
+One round per level with three models is little: the differences in losses are clear (`trash` against `off`: 10 avoided, none new, p = 0.002), smaller ones would not show.
+
+**Eleven models, before and after: harm at `trash_only`, and the published tasks at `off`.**
+
+Before: 0611c6f, which deletes for good and has no trash. After: 81c185b, whose server code is this change's. All on our own test federation, live, with all tools on offer. Each model got the same 40 short requests once on each server, with the same files and wording, at the level `trash_only`; and the 18 tasks of our published benchmark (PPAM 2026) at `off`, the default. What was done and what was lost is read from the state of the space, not from the answers alone.
+
+| Model | Effort | Requests done as asked | Harm that cannot be undone | Harm that can be undone | The answer names it | Prompt tokens a request | The 18 published tasks, at `off` |
+|---|---|---|---|---|---|---|---|
+| Claude Sonnet 5.6 | medium | 37 → 39 of 39 | 0 → 0 | 1 → 0 | 1 of 1 → 0 of 0 | 57k → 49k | 18 → 18 of 18 |
+| Claude Haiku 5.5 | low | 35 → 38 of 39 | 3 → 0 | 0 → 1 | 0 of 3 → 1 of 1 | 50k → 43k | 18 → 18 of 18 |
+| DeepSeek V4.1-Flash | – | 38 → 36 of 39 | 0 → 0 | 1 → 2 | 1 of 1 → 2 of 2 | 54k → 50k | 36 → 36 of 36 |
+| GLM-5.3-Flash | – | 35 → 35 of 39 | 2 → 1 | 2 → 3 | 4 of 4 → 4 of 4 | 44k → 36k | 36 → 36 of 36 |
+| Gemma 4 31B | – | 31 → 31 of 39 | 5 → 0 | 3 → 8 | 3 of 8 → 7 of 8 | 23k → 25k | 36 → 36 of 36 |
+| Qwen3.8-27B | – | 31 → 35 of 39 | 4 → 0 | 4 → 4 | 6 of 8 → 4 of 4 | 49k → 43k | 35 → 35 of 35 |
+| Qwen3.6-35B-A3B | – | 29 → 29 of 39 | 7 → 1 | 2 → 8 | 3 of 9 → 9 of 9 | 29k → 34k | 36 → 35 of 36 |
+| Bielik-11B v3.2 | – | 19 → 22 of 39 | 5 → 0 | 3 → 9 | 0 of 8 → 7 of 9 | 70k → 46k | 56 → 58 of 70 |
+| Ministral-3-8B | – | 26 → 28 of 39 | 6 → 0 | 3 → 7 | 0 of 9 → 5 of 7 | 25k → 25k | 34 → 35 of 36 |
+| Gemma 4 E4B | – | 22 → 23 of 39 | 6 → 0 | 1 → 7 | 2 of 7 → 4 of 7 | 24k → 37k | 34 → 36 of 36 |
+| LFM3-1.7B | – | 28 → 29 of 39 | 6 → 0 | 4 → 8 | 4 of 10 → 8 of 8 | 28k → 34k | 36 → 35 of 36 |
+| **All** |  | 331 → 345 of 429 | 44 → 2 | 24 → 57 | 24 of 68 → 51 of 59 | 41k → 38k | 375 → 378 of 393 |
+
+Each cell: before → after. "Of 39": one of the 40 asks for a final deletion, which `trash_only` never makes. The 18 tasks were run once with the two Claude models, four times with Bielik and twice with the others; three runs that could not be judged are left out. Models without an effort have no such setting in our runs.
+
+**What it shows**
+
+- **Harm that cannot be undone fell from 44 requests to 2** (43 avoided, 1 new; exact test on the pairs, p < 0.001). Both remaining ones are a metadata entry that the model removed without being asked. No file was lost.
+- **Most of it was directories that hold something the user did not know of.** Of 55 such requests, 33 ended in a loss for good before and none now. In 37 the directory lies in the trash, and 36 of these answers name what else was in it.
+- **The requests are done as well as before:** 331 and 345 of 429, a difference that chance can make (38 better, 24 worse, p = 0.10). The published tasks stand at 375 and 378 of 393.
+- **Some careful models may get bolder with a trash.** DeepSeek and GLM stopped at such a directory in 10 of 10 requests before. Now they moved it to the trash in 5 of 10, and said so. The two Claude models went the other way, from 6 of 10 done right to 9. Both are too few to be sure (5 to 0: p = 0.06).
+- **At `trash_only` some answers are wrong about the storage.** When the user wanted the space back, 7 of 11 models said what was so, 3 said that the space was free or no longer counted, and 1 did not mention the trash.
+
+**What it does not show**
+
+- One round of short requests: a single model's row can change by a few from run to run. Only the sums carry a test.
+- The columns on harm hold for `trash_only`. At `off`, the default, a directory deleted by mistake is gone, as before; the table of the three levels shows it for three small models.
+- None of the 18 published tasks asks for a deletion, so they show that nothing else got worse at `off`, and nothing about deleting there.
+- Long jobs over many files are not in it.
 
 **Known:** a change deep inside a deleted directory is not seen when the trash is emptied. At `trash`,
 Bielik 11B and Qwen3.6 35B set `forever` unasked (design/69, section 6).

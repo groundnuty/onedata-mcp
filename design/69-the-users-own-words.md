@@ -1,6 +1,6 @@
 # The user's own words, levels of delete protection, and what names and metadata say
 
-Status: built 2026-12-30. Unit tests run on a fake federation. The three levels, the dates, the way back and the emptying were run by a script on the project's own federation (Onedata 25.0, `test/live/test_delete_protection_live.py`). Whole tasks with live models ran on a simulated federation (sections 4 to 6). How models do with this server on a live federation is NOT VERIFIED here.
+Status: built 2026-12-30. Unit tests run on a fake federation. The three levels, the dates, the way back and the emptying were run by a script on the project's own federation (Onedata 25.0, `test/live/test_delete_protection_live.py`). Whole tasks with live models ran on a simulated federation (sections 4 to 6). How models did with this server on a live federation, at the three levels and before and after, is in the findings log (M-229).
 
 A model that deletes, frees or replaces something acts on the first half of a request and passes over its limits: "it only holds my temporary files", "the copies at B have to stay". The server never sees the request, so it could not help, and every guard tried before (design/61) also stopped users who meant what they said.
 
