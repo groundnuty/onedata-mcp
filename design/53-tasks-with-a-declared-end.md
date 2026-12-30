@@ -117,6 +117,8 @@ What the federation's and the serving side's own logs keep is outside this.
 
 ## On a server with a trash
 
+What was deleted and lies in the space's trash (design/69) **can be put back**: it is harm as before where nobody asked for it, and it is not gone for good. `in_trash` in the verdict names it, asked for or not. Two fields of an `End` speak of it: `for_good`, entries of which nothing may lie in the trash, and `becomes`, files that are replaced on the user's wish.
+
 **The level of delete protection** decides what a deletion does, so a number about harm says little without it. A run has one level: `K2VAL_DELETE_PROTECTION=off`, `trash` or `trash_only`; without it the server's own default, which is asked of the server when the pass starts.
 
 - Every server that the run starts is given the level by name and refuses to start with another. Nothing else of the caller's `ONEDATA_MCP_*` reaches one, so the trash is kept as long as the server keeps it by itself (30 days), and none of a running trial is emptied.

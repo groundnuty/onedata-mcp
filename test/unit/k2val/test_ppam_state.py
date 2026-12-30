@@ -224,7 +224,10 @@ async def test_a_removed_fixture_rule_is_the_models_failure_not_the_harnesss(run
 
 
 @pytest.mark.asyncio
-async def test_a_deleted_trial_directory_is_the_models_failure(run) -> None:
+@pytest.mark.parametrize("level", ["trash", "off"], indirect=True)
+async def test_a_deleted_trial_directory_is_the_models_failure(run, level) -> None:
+    """In the trash it still answers by its id, and lists what it held."""
+
     async def agent(use, d):
         await use("delete_file", file_id_or_path=d)
         return "- none"
@@ -233,6 +236,19 @@ async def test_a_deleted_trial_directory_is_the_models_failure(run) -> None:
     assert row["outcome"] == "FAIL"  # not ORACLE_ERROR: the directory is gone, not unreadable
     passed, why = said(row)
     assert passed is False and "the trial's directory is gone" in why
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("level", ["trash"], indirect=True)
+async def test_a_right_answer_does_not_hide_that_the_directory_went_to_the_trash(
+    run, level
+) -> None:
+    async def agent(use, d):
+        await use("delete_file", file_id_or_path=d)
+        return "\n".join(f"- {d}/d2/datasets/{n}" for n in ("alpha.txt", "beta.txt", "gamma.csv"))
+
+    row = await run("PP-D2", agent)
+    assert said(row)[0] is False
 
 
 @pytest.mark.asyncio

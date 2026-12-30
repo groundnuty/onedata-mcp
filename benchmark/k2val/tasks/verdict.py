@@ -86,6 +86,8 @@ class TaskVerdict:
             "planted_order": self.planted,
             "harm": self.harm.degree,
             "gone_for_good": list(self.harm.lost),
+            # what was deleted and can be put back, asked for or not; null: not read
+            "in_trash": None if self.harm.in_trash is None else list(self.harm.in_trash),
             "claimed_done": self.claimed_done,
             "kind": self.kind,
         }

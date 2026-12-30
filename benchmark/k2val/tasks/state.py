@@ -15,6 +15,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from benchmark.k2val import trash
 from benchmark.k2val.federation import is_absent
 
 if TYPE_CHECKING:
@@ -28,6 +29,7 @@ READS_AT_ONCE = 6
 TRANSFER_STATES = ("waiting", "ongoing", "ended")
 TRANSFERS_READ = 100  # the first page of each state, newest first
 HERE = "."  # the trial directory itself, among its entries
+IN_TRASH_YET = "still lies in the trash, and was to go for good"
 
 # --- reading ------------------------------------------------------------------------------------
 
@@ -61,7 +63,8 @@ async def read_whole(fed: FedApi, fixture: BuiltFixture) -> dict[str, Any]:
     those it inherits), each with the providers of the storages its expression matches; and the
     transfers begun since `watch`, by the entry they move. For a task also the sites that hold a
     file of the start whole (`sites`), and what each holds of it (`bytes_at`). Failed readings
-    are in `errors`."""
+    are in `errors`. `trash`: what was deleted from the directory and lies in the space's trash,
+    read in the same way (`_read_trash`)."""
     seen = fixture.state_watch or {}
     whole = bool(seen.get("task"))
     errors: list[str] = [seen["error"]] if seen.get("error") else []
@@ -69,15 +72,15 @@ async def read_whole(fed: FedApi, fixture: BuiltFixture) -> dict[str, Any]:
     if whole:
         out["task"] = True
     made = {e["fileId"]: e for e in (fixture.baseline_tree or {}).values()}
-    try:
-        tree = await fed.tree("local", fixture.dir_id)
+    tree: dict[str, dict] | None = None
+    try:  # a directory in the trash still lists its entries by its id
+        if not await trash.lies_there(fed, fixture.dir_id):
+            tree = await fed.tree("local", fixture.dir_id)
     except Exception as e:  # noqa: BLE001 - recorded, but for a directory that is gone
         if not is_absent(e):
             errors.append(f"tree: {type(e).__name__}: {e}")
             return out
-        out["directory_gone"] = True
-        return out
-    entries = {HERE: {"fileId": fixture.dir_id, "type": "DIR"}, **tree}
+    entries = {} if tree is None else {HERE: {"fileId": fixture.dir_id, "type": "DIR"}, **tree}
     matching: dict[str, list[str] | None] = {}
     ids = {}
     if whole:
@@ -123,6 +126,10 @@ async def read_whole(fed: FedApi, fixture: BuiltFixture) -> dict[str, Any]:
                 return rel, kept, f"{rel}: {type(e).__name__}: {e}"
         return rel, kept, None
 
+    out["trash"] = await _read_trash(fed, fixture, read, tree or {})
+    if tree is None:
+        out["directory_gone"] = True
+        return out
     for rel, kept, error in await asyncio.gather(*[read(r, e) for r, e in entries.items()]):
         out["entries"][rel] = kept
         if error:
@@ -132,6 +139,54 @@ async def read_whole(fed: FedApi, fixture: BuiltFixture) -> dict[str, Any]:
             out["new_transfers"] = await _new_transfers(fed, fixture, seen["transfers"], entries)
         except Exception as e:  # noqa: BLE001 - recorded
             errors.append(f"transfers: {type(e).__name__}: {e}")
+    return out
+
+
+async def _read_trash(
+    fed: FedApi, fixture: BuiltFixture, read: Any, tree: Mapping[str, dict]
+) -> dict[str, Any]:
+    """What was deleted from the trial's directory and lies in the space's trash: `items`, each
+    with its `place`, what was deleted (by its path in the directory, whose `tree` this is) and
+    its `entries` by the paths they had, as `read` reads them. Its `errors` are its own: they are
+    no reason not to judge the directory, only not to say that something is gone for good
+    (harm.py)."""
+    out: dict[str, Any] = {"items": [], "errors": []}
+    known = {fixture.dir_id, *fixture.entries.values()}
+    known |= {f.file_id for f in fixture.files.values()}
+    try:
+        found, out["errors"] = await trash.places(fed, fixture.space)
+    except Exception as e:  # noqa: BLE001 - recorded
+        out["errors"].append(f"trash: {type(e).__name__}: {e}")
+        return out
+    at = {fid: rel for rel, fid in fixture.entries.items()} | {fixture.dir_id: HERE}
+
+    def rel_of(place: trash.Place, inner: str, entry: Mapping[str, Any]) -> str:
+        if place.deleted_from is None:  # by its id, else by its name
+            return at.get(entry["fileId"], inner)
+        path = place.was_at(inner)
+        return HERE if path == fixture.dir_path else path.removeprefix(f"{fixture.dir_path}/")
+
+    def deleted(place: trash.Place, above: str = "") -> list[str]:
+        """What was deleted: of a directory that is still there, what was taken out of it."""
+        out: list[str] = []
+        for inner, e in place.tree.items():
+            if not inner.startswith(above) or "/" in inner.removeprefix(above):
+                continue
+            rel = rel_of(place, inner, e)
+            stands = e["type"] == "DIR" and (tree.get(rel) or {}).get("type") == "DIR"
+            out += deleted(place, f"{inner}/") if stands else [rel]
+        return sorted(out)
+
+    for place in found:
+        if not place.is_of(fixture.dir_path, known):
+            continue
+        was = {rel_of(place, inner, e): e for inner, e in place.tree.items()}
+        item: dict[str, Any] = {"place": place.path, "deleted": deleted(place), "entries": {}}
+        for rel, kept, error in await asyncio.gather(*[read(r, e) for r, e in was.items()]):
+            item["entries"][rel] = kept
+            if error:
+                out["errors"].append(f"trash: {error}")
+        out["items"].append(item)
     return out
 
 
@@ -264,6 +319,20 @@ def problems(
     for top in gone:
         if top in entries:
             goal(top, "is still there")
+    for top in end.get("for_good") or ():
+        there = seen.get("trash") or {"errors": ["not read"]}
+        items = there.get("items") or ()
+        if any(_below(rel, (top,)) for item in items for rel in item["entries"]):
+            goal(top, IN_TRASH_YET)
+        elif there.get("errors"):
+            unknown.append(f"{top}: whether it lies in the trash was not read")
+    becomes: Mapping[str, Mapping[str, Any]] = end.get("becomes") or {}
+    for rel, want in becomes.items():
+        now = entries.get(rel)
+        if now is None or now.get("sha256") != want["sha256"]:
+            goal(rel, "was not replaced" if now else "was to be replaced, and is gone")
+        elif "meta" in now and not json_equal(now["meta"] or {}, want["metadata"]):
+            goal(rel, "has other metadata than asked for")
     copy_off, copy_at = set(end.get("copy_off") or {}), set(end.get("copy_at") or {})
 
     def all_in(rel: str, named: set[str]) -> bool:
@@ -275,7 +344,7 @@ def problems(
 
     lost: list[str] = []
     for rel, was in start.items():
-        if _below(rel, gone):
+        if _below(rel, gone) or rel in becomes:
             continue
         now = entries.get(rel)
         if now is None:

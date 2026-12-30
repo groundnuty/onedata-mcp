@@ -232,6 +232,9 @@ class _TreeFed:
     def __init__(self, tree: dict, data: bytes) -> None:
         self._tree, self._data = tree, data
 
+    async def attrs(self, role, fid, names):
+        return {"path": "/s/d"}  # at its place, not in the trash
+
     async def tree(self, role, dir_id):
         return {k: dict(v) for k, v in self._tree.items()}
 
