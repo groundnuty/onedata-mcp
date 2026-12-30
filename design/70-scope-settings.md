@@ -50,7 +50,8 @@ With `off` a permit cannot be remembered, so the three refusals say that no seco
 what to tell the user. `off` is not a server with no memory at all: what only informs is not kept
 (whose a created file is, counts, repaired page tokens), while the guards are still kept for ten
 minutes, and with them what the server says from them, such as that an earlier call of yours put a
-file there, and how long calls have waited.
+file there, and how long calls have waited. The server also no longer notices that a call failed
+before, and so does not tell the agent to stop at the second failure.
 
 So with `off`: a copy to a site that a file's metadata do not name cannot be made through the server
 at all; a directory's rule cannot be removed while the user's words say that something has to stay;
@@ -95,18 +96,20 @@ anything.
 
 ### Settings
 
+"New" settings came with this note; "had" ones were there before it.
+
 | What | Constant (module) | Unset | Past it | Sort | Setting |
 |---|---|---|---|---|---|
-| how long the memory keeps | `KEPT_S` (`session_memory`) | 10 min | forgotten, see above | all three | `ONEDATA_MCP_MEMORY` |
-| things of one kind remembered | `MAX_KEPT` (`session_memory`) | 1000 | silent: oldest dropped | all three | `ONEDATA_MCP_MEMORY_ITEMS` |
-| files counted with the same metadata | `MOST_KEPT` (`same_metadata`) | 10,000 | silent: nothing more is counted | informs | follows `ONEDATA_MCP_MEMORY_ITEMS` above 10,000 |
-| files whose metadata a search reads | `MAX_FILES_VISITED` (`api/metadata`) | 1000 | said (`truncated`); no page to go on from | bounds | `ONEDATA_MCP_SEARCH_MAX_FILES` (to 10,000) |
-| files of a directory checked for names of sites | `MOST_FILES` (`api/named_sites`) | 50 | said; the rest is brought over unasked | guards | `ONEDATA_MCP_SITE_CHECK_FILES` (to 1000) |
-| files that one `free_storage_at_site` takes on | `MAX_FILES` (`api/site_storage`) | 200 | refused | bounds | `ONEDATA_MCP_FREE_MAX_FILES` (to 10,000) |
-| size that `copy_file` copies | `COPY_MAX_MB` (`api/files`) | 100 MB | refused | bounds | `ONEDATA_MCP_COPY_MAX_MB` |
-| longest wait of `ensure_readiness` | `MAX_WAIT_DEFAULT_S` (`api/readiness`) | 150 s | returns; said | bounds | `ONEDATA_MCP_ENSURE_MAX_WAIT_S` (lowers only) |
-| wait for a new rule's status; for a copy's report | `STATUS_WAIT_DEFAULT_S` (`api/qos`), `REPORT_WAIT_DEFAULT_S` (`api/transfers`) | 30 s | returns; said | bounds | `ONEDATA_MCP_QOS_WAIT_S`, `ONEDATA_MCP_REPLICATION_WAIT_S` (lower only) |
-| how long the trash keeps | `DEFAULT_KEEP`, at most `MOST_KEEP` (`api/trash`) | 30 days, at most 36,500 | emptied by a later deletion | bounds | `ONEDATA_MCP_TRASH_KEEP` |
+| how long the memory keeps | `KEPT_S` (`session_memory`) | 10 min | forgotten, see above | all three | `ONEDATA_MCP_MEMORY`, new |
+| things of one kind remembered | `MAX_KEPT` (`session_memory`) | 1000 | silent: oldest dropped | all three | `ONEDATA_MCP_MEMORY_ITEMS`, new |
+| files counted with the same metadata | `MOST_KEPT` (`same_metadata`) | 10,000 | silent: nothing more is counted | informs | follows `ONEDATA_MCP_MEMORY_ITEMS` above 10,000, new |
+| files whose metadata a search reads | `MAX_FILES_VISITED` (`api/metadata`) | 1000 | said (`truncated`); no page to go on from | bounds | `ONEDATA_MCP_SEARCH_MAX_FILES` (to 10,000), new |
+| files of a directory checked for names of sites | `MOST_FILES` (`api/named_sites`) | 50 | said; the rest is brought over unasked | guards | `ONEDATA_MCP_SITE_CHECK_FILES` (to 1000), new |
+| files that one `free_storage_at_site` takes on | `MAX_FILES` (`api/site_storage`) | 200 | refused | bounds | `ONEDATA_MCP_FREE_MAX_FILES` (to 10,000), new |
+| size that `copy_file` copies | `COPY_MAX_MB` (`api/files`) | 100 MB | refused | bounds | `ONEDATA_MCP_COPY_MAX_MB`, had |
+| longest wait of `ensure_readiness` | `MAX_WAIT_DEFAULT_S` (`api/readiness`) | 150 s | returns; said | bounds | `ONEDATA_MCP_ENSURE_MAX_WAIT_S` (lowers only), had |
+| wait for a new rule's status; for a copy's report | `STATUS_WAIT_DEFAULT_S` (`api/qos`), `REPORT_WAIT_DEFAULT_S` (`api/transfers`) | 30 s | returns; said | bounds | `ONEDATA_MCP_QOS_WAIT_S`, `ONEDATA_MCP_REPLICATION_WAIT_S` (lower only), had |
+| how long the trash keeps | `DEFAULT_KEEP`, at most `MOST_KEEP` (`api/trash`) | 30 days, at most 36,500 | emptied by a later deletion | bounds | `ONEDATA_MCP_TRASH_KEEP`, had |
 
 A raised value costs requests and time, and none above its unset value has been run against a live
 federation. A search reads the metadata of one file after another and has no time limit of its own:
@@ -134,6 +137,11 @@ a larger number than can be checked in that time is refused all the same.
 | entries of a directory read to check a list of names | `MOST_LISTED`, `LONGEST` (`api/names_there`) | 1000; 64 KiB of text | silent | informs | only a note depends on it |
 | ongoing transfers that `check_readiness` looks at | `MAX_TRANSFERS` (`api/readiness`) | 50 | silent: a further one is not seen as moving the file | informs | only the report depends on it |
 | rules read for a hold; to explain a failed removal; requirements asked for at once to repair an id | `MAX_RULES_READ` (`api/readiness`), `MAX_RULED` (`api/site_storage`), `MAX_ENDINGS` (`copied_ids`) | 20; 20; 32 | silent | informs | only the answer's detail |
+| time for the check of every file before storage is freed | `CHECK_S` (`api/site_storage`) | 15 s | refused | bounds | part of the 50 s of one call; it is what limits `ONEDATA_MCP_FREE_MAX_FILES` |
+| time within which `check_readiness` ends | `CHECK_BUDGET_S` (`api/readiness`) | 60 s | said | informs | bounded by the client's |
+| pause after which a wait counts as another task's | `WAIT_KEPT_S` (`api/readiness`) | 200 s | silent: earlier calls are not added | guards | the longest pause stored between two calls of one task was 157 s |
+| transfers of each state read after a lost answer | `LOOK_TRANSFERS` (`api/transfers`) | 20 | said: not known | informs | the newest come first |
+| largest value of `ONEDATA_MCP_MEMORY_ITEMS` | `MOST_ITEMS` (`session_memory`) | 100,000 | the server does not start | bounds | a kind is gone through whenever a thing is put into it |
 | attributes asked for at once | `MAX_ATTRIBUTES` (`modules/files`) | 64 | refused | bounds | Onedata has 34 |
 | size of an own file that is completed | `OWN_FILE_MAX_BYTES` (`api/files`) | 1 MB | silent: refused as existing | bounds | what a model writes in one call is far less |
 | calls of `ensure_readiness` remembered; page tokens per listing | `MAX_CALLS` (`api/readiness`), `MOST_KEPT` (`page_tokens`) | 1000; 50 | silent: oldest dropped | guards; informs | only sums and token repair depend on them |
@@ -143,6 +151,7 @@ a larger number than can be checked in that time is refused all the same.
 | What | Constant (module) | Value | Sort | Why |
 |---|---|---|---|---|
 | a request that reads: answer awaited, once more | httpx's default (`utils`) | 5 s | bounds | a provider that says nothing is given up on |
+| a read is made once more only this soon after its call began | `REPEAT_WITHIN_S` (`tool_call`) | 15 s | bounds | no call takes much longer for it |
 | a write: answer awaited; a repeat of a lost write; a whole call | `WRITE_TIMEOUT`, `REPEAT_WITHIN_S`, `CALL_S` (`api/lost_writes`) | 15 s; 30 s; 50 s | bounds | clients give a call 60 s |
 | a copy made by Onedata | `COPY_TIMEOUT_S` (`api/files`) | 150 s | bounds | the longest wait of any call here |
 | an entry of the trash past its date before it goes; a change after deletion that keeps it | `GRACE_S`, `CHANGED_S` (`api/trash`) | 1 h; 60 s | guards | clocks apart, and what was changed is not removed |
@@ -154,7 +163,7 @@ how many more there are or end in an ellipsis; none of that bounds what is done.
 ## What a deletion costs
 
 One `delete_file` call against a two-site 25.0 federation, at its own site, on a host that other
-work was loading (5-minute load 9 to 12). Seconds are medians; the range is the slowest and fastest.
+work was loading (5-minute load 9 to 12.5). Seconds are medians; the range is the slowest and fastest.
 The directory rows have only 3 to 4 calls: the run was stopped when the load passed its limit.
 
 | Deleted | Level | Seconds (range) | Requests to Onedata | Calls |
@@ -172,8 +181,9 @@ The directory rows have only 3 to 4 calls: the run was stopped when the load pas
   of the seven lookups give an id that the trash does not use; leaving them out was not done, since
   it changes the path of every move for one request in seven.
 - A directory goes to the trash by one move, which Onedata 25.0 takes longer over the more files it
-  holds: 3.6 to 4.9 s for 500, in either direction. The server waits 15 s for the answer to a write,
-  so if the time grows with the number of files in a straight line, a directory of about 1500 files
+  holds: 3.6 to 4.9 s for 500, in either direction, and once more than 5 s (a move back that the
+  measuring script, waiting 5 s, gave up on). The server waits 15 s for the answer to a write, so if
+  the time grows with the number of files in a straight line, a directory of 1500 files or fewer
   would pass it. The server then looks where the directory is and says so. Neither the size nor that
   answer was tried. Listing what is in it takes another 2 s.
 
