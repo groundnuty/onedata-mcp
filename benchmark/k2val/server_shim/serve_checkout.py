@@ -2,7 +2,7 @@
 
     <checkout>/.venv/bin/python -I serve_checkout.py --config <k2val.toml> --checkout <checkout> \\
         --tools a,b --record FILE --info FILE --auth-token-file FILE --refused-log FILE \\
-        [--parent-pid N] [--base-dir DIR] [--preview] [--gates A,B]
+        [--parent-pid N] [--base-dir DIR] [--preview] [--gates A,B] [--delete-protection LEVEL]
 
 Run by the checkout's own Python, from a scratch directory, by `server_under_test.CheckoutServer`
 (design/21, "The server under test"). It imports NOTHING from the panel (`benchmark`): the
@@ -35,6 +35,8 @@ What it does, in order:
    `--preview` (a tool master registers only under the preview flag, such as `get_file_id`). With
    `--gates`, `ONEDATA_MCP_SMALL_MODEL_GATES` turns those small-model gates on (design/49); a
    checkout from before the gates would ignore it, and is refused once imported.
+   `--delete-protection` sets `ONEDATA_MCP_DELETE_PROTECTION` (design/69), and the imported server
+   must say that it has this level; one that has levels is refused when none is given.
 5. Makes `dotenv.load_dotenv` a no-op, imports the checkout's `onedata_mcp.main`, checks that it
    is the checkout's, and with `--preview` resets the server's instructions to its base text, so
    that the flag adds the tool and nothing else. A checkout that reads the flag but has no base
@@ -84,6 +86,7 @@ MIN_AUTH_TOKEN_LENGTH = 32
 PR_SET_PDEATHSIG = 1
 PREVIEW_FLAG = "ONEDATA_MCP_EXPERIMENTAL"
 GATES_ENV = "ONEDATA_MCP_SMALL_MODEL_GATES"
+PROTECTION_ENV = "ONEDATA_MCP_DELETE_PROTECTION"
 # Exit codes: the harness reports them as harness errors.
 EXIT_ERROR = 1  # anything unexpected (its traceback is printed, masked)
 EXIT_CONFIG = 2
@@ -391,7 +394,34 @@ def served_gates(gates: str) -> list[str] | None:
     return on
 
 
-def set_environment(fed: dict[str, str], tools: list[str], preview: bool, gates: str = "") -> None:
+def protection_level() -> str | None:
+    """The level of delete protection that the imported server says it has (design/69); None when it
+    has no levels (a checkout from before them). A level that it does not know is refused."""
+    try:
+        from onedata_mcp.api.trash import delete_protection
+    except ImportError:
+        return None
+    try:
+        return delete_protection()
+    except ValueError as e:
+        raise ShimError(f"the server refuses its level of delete protection: {e}") from None
+
+
+def served_protection(level: str) -> str | None:
+    """`protection_level`, refused unless it is the one asked for: the trial's record names it. So
+    is a server with levels that was given none: whoever starts it has to know its level."""
+    has = protection_level()
+    if has != (level or None):
+        raise ShimError(
+            f"asked for {f'the level {level!r}' if level else 'no level'} of delete protection, "
+            + ("the server has no levels" if has is None else f"the server has {has!r}")
+        )
+    return has
+
+
+def set_environment(
+    fed: dict[str, str], tools: list[str], preview: bool, gates: str = "", protection: str = ""
+) -> None:
     """This process's environment: the allow-listed variables, then the server's own."""
     kept = allowed_env(os.environ)
     os.environ.clear()
@@ -403,15 +433,17 @@ def set_environment(fed: dict[str, str], tools: list[str], preview: bool, gates:
         os.environ[PREVIEW_FLAG] = "1"
     if gates:
         set_gates(gates)
+    if protection:
+        os.environ[PROTECTION_ENV] = protection
     os.environ["MCP_TRANSPORT"] = "http"
     os.environ["MCP_HOST"] = HOST
 
 
-def reads_preview_flag(checkout: Path) -> bool:
-    """Whether any of the checkout's server modules reads the preview flag."""
+def reads_variable(checkout: Path, name: str) -> bool:
+    """Whether any of the checkout's server modules reads this variable of the environment."""
     for module in (checkout / "onedata_mcp").rglob("*.py"):
         with contextlib.suppress(OSError):
-            if PREVIEW_FLAG in module.read_text(encoding="utf-8"):
+            if name in module.read_text(encoding="utf-8"):
                 return True
     return False
 
@@ -426,7 +458,7 @@ def reset_instructions(main_module, checkout: Path, preview: bool) -> bool | Non
     if isinstance(base, str):
         main_module.mcp.instructions = base
         return True
-    if reads_preview_flag(checkout):
+    if reads_variable(checkout, PREVIEW_FLAG):
         raise ShimError(
             f"the checkout reads {PREVIEW_FLAG} but its main module has no _BASE_INSTRUCTIONS to "
             "reset the instructions to: the preview flag would change them",
@@ -688,6 +720,12 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--parent-pid", type=int, default=0)
     p.add_argument("--preview", action="store_true")
     p.add_argument("--gates", default="", help="small-model gates to turn on, comma-separated")
+    p.add_argument(
+        "--delete-protection",
+        default="",
+        help="the server's level of delete protection (design/69); with --offline-rows, empty: "
+        "the server's default",
+    )
     p.add_argument("--base-dir", default="", help="where a relative token path is read from")
     p.add_argument(
         "--offline-rows",
@@ -725,11 +763,11 @@ def offline_rows(args: argparse.Namespace) -> list[dict]:
     if args.default_list:
         if wanted or args.preview:
             raise ShimError("--default-list takes no --tools and no --preview")
-        set_environment(dummy, [], False)
+        set_environment(dummy, [], False, protection=args.delete_protection)
         del os.environ["ONEDATA_MCP_TOOLS"]  # no selection: the server's own list
         main_module, _ = import_server(checkout, False)
         return asyncio.run(listing_rows(main_module.mcp))
-    set_environment(dummy, wanted, args.preview)
+    set_environment(dummy, wanted, args.preview, protection=args.delete_protection)
     main_module, _ = import_server(checkout, args.preview)
 
     async def rows() -> list[dict]:
@@ -755,12 +793,13 @@ def prepare(args: argparse.Namespace):
     scrub_output()
     origin = locate_server(checkout)
     check_dotenv(checkout, given / "onedata_mcp", origin.parent)
-    set_environment(fed, wanted, args.preview, args.gates)
+    set_environment(fed, wanted, args.preview, args.gates, args.delete_protection)
     sock = bind_loopback()
     port = sock.getsockname()[1]
     os.environ["MCP_PORT"] = str(port)  # what the checkout's DNS-rebinding guard allows
     main_module, reset = import_server(checkout, args.preview)
     gates = served_gates(args.gates)
+    protection = served_protection(args.delete_protection)
     mcp = main_module.mcp
 
     async def names_and_rows() -> tuple[list[str], list[dict]]:
@@ -788,6 +827,7 @@ def prepare(args: argparse.Namespace):
         ),
         "audit_record": _audit_hooks() is not None,
         "small_model_gates": gates,
+        "delete_protection": protection,
         "port": port,
         "pid": os.getpid(),
     }
@@ -805,7 +845,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.offline_rows:
             rows = offline_rows(args)
-            print(json.dumps({"rows": rows, "surface_sha": rows_sha(rows)}))
+            level = args.delete_protection
+            level = served_protection(level) if level else protection_level()
+            listing = {"rows": rows, "surface_sha": rows_sha(rows), "delete_protection": level}
+            print(json.dumps(listing))
             return 0
         if not (args.config and args.record and args.info and args.auth_token_file):
             raise ShimError("serving needs --config, --record, --info and --auth-token-file")

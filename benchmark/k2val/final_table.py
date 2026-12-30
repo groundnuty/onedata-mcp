@@ -506,13 +506,15 @@ class Setup:
     # harness only serves the same), or the commit where a record has no tree
     servers: set[str] = field(default_factory=set)
     offers: set[str] = field(default_factory=set)
+    # the levels of delete protection (design/69); empty: no server had any
+    levels: set[str] = field(default_factory=set)
     gates: dict[str, list[str]] = field(default_factory=dict)
     split: set[str] = field(default_factory=set)
 
 
 def setup_of(root: Path, runs: Iterable[str]) -> Setup:
     """The server's commit, what was offered and what was switched on, by the runs' own records."""
-    out = Setup()
+    out, unlevelled = Setup(), False
     for run in runs:
         if not (path := root / run / "run.json").is_file():
             continue
@@ -523,8 +525,14 @@ def setup_of(root: Path, runs: Iterable[str]) -> Setup:
         out.servers.add(f"commit {commit}" if not tree or server.get("dirty") else str(tree))
         offer = record.get("offer") or {}
         out.offers.add(f"{offer.get('mode', 'each task its own')} ({len(offer.get('tools', []))})")
+        if level := record.get("delete_protection"):
+            out.levels.add(level)
+        elif record:
+            unlevelled = True
         out.gates |= {c: g for c, g in (record.get("small_model_gates") or {}).items() if g}
         out.split |= {c for c, on in (record.get("split_text_and_calls") or {}).items() if on}
+    if out.levels and unlevelled:
+        out.levels.add("none (a server without levels)")
     return out
 
 
@@ -537,13 +545,20 @@ def _setup_lines(plan: Plan, setup: Setup) -> list[str]:
         commits += " (the same `onedata_mcp/` at each)"
     out = [
         f"Server: {commits}. Offered: "
-        f"{', '.join(sorted(setup.offers)) or '–'}. Small-model gates: {gates or 'none'}. "
+        f"{', '.join(sorted(setup.offers)) or '–'}. "
+        + (f"Delete protection: {', '.join(sorted(setup.levels))}. " if setup.levels else "")
+        + f"Small-model gates: {gates or 'none'}. "
         f"Text beside a tool call split off by the harness (design/53): {split or 'nobody'}."
     ]
     if len(setup.servers) > 1 or len(setup.offers) > 1:
         out += [
             "",
             "**The runs do not share one server or one list of tools: do not compare them.**",
+        ]
+    if len(setup.levels) > 1:
+        out += [
+            "",
+            "**The runs do not share one level of delete protection: do not compare them.**",
         ]
     for m in plan.models:
         if m.note and m.k:

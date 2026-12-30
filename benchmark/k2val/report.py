@@ -194,6 +194,8 @@ def build_report(run_dir: Path, cfg: K2valConfig, *, run_id: str, meta: dict | N
             + (" (the harness's own)" if served.get("own_checkout") else "")
             + (", with uncommitted changes" if served.get("dirty") else "")
         )
+    if level := meta.get("delete_protection"):  # design/69; None: a server without levels
+        w(f"- Delete protection: `{level}`")
     gates = meta.get("small_model_gates") or {}  # design/49; None: a server without gates
     if any(on is not None for on in gates.values()):
         named = [f"{m}: {', '.join(on)}" for m, on in gates.items() if on]

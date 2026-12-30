@@ -22,6 +22,7 @@ from benchmark.k2val import server_under_test as sut
 from benchmark.k2val.config import ServerConf
 from benchmark.k2val.copy_scenarios import COPY_TOOLS
 from benchmark.k2val.mcp_http import McpHttpError, McpHttpServer
+from benchmark.k2val.protection import own_default
 from benchmark.k2val.surfaces import RECORDED_SURFACES
 from onedata_mcp.small_model_gates import GATES_ENV
 from onedata_mcp.tool_call import NOTHING, ONCE_MORE
@@ -29,6 +30,7 @@ from test.unit.k2val.conftest import TOKEN_LOCAL, raw_config
 
 ROOT = Path(__file__).resolve().parents[3]
 SECRET = "tok-" + "e2e-s3cr3t" * 3
+LEVEL = own_default()  # of delete protection: a server with levels refuses to start without one
 NOWHERE = "https://127.0.0.1:9"  # passes the host guard; nothing listens there
 A3_SET = frozenset({"get_file_id", "list_user_spaces", "move_file", "set_file_metadata"})
 ACCEPT = {"Accept": "application/json, text/event-stream"}
@@ -83,6 +85,7 @@ def _checkout_server(tmp_path: Path, tools=A3_SET, *, preview=True, name="scratc
         preview=preview,
         base_dir=tmp_path,
         gates=gates,
+        protection=LEVEL,
     )
 
 
@@ -229,7 +232,7 @@ def test_the_offline_listing_runs_isolated_from_the_callers_environment(
 ) -> None:
     planted, marker = _planted(tmp_path)
     monkeypatch.setenv("PYTHONPATH", str(planted))
-    rows, sha = sut.offline_rows(ROOT, Path(sys.executable), A3_SET, preview=True)
+    rows, sha = sut.offline_rows(ROOT, Path(sys.executable), A3_SET, preview=True, protection=LEVEL)
     assert sha == RECORDED_SURFACES[A3_SET][1] and not marker.exists()
 
 
@@ -255,6 +258,7 @@ def test_the_server_dies_with_its_parent(tmp_path) -> None:
         str(info),
         "--auth-token-file",
         str(token),
+        *(["--delete-protection", LEVEL] if LEVEL else []),
     ]
     parent = tmp_path / "parent.py"
     parent.write_text(
@@ -303,7 +307,8 @@ async def test_the_harnesss_own_server_requires_the_token_too(
         raw["federation"][site]["host"] = NOWHERE
     config = tmp_path / "k2val.toml"
     config.write_text(_toml(raw))
-    server = McpHttpServer(config, frozenset({"list_user_spaces"}), _scratch(tmp_path))
+    tools = frozenset({"list_user_spaces"})
+    server = McpHttpServer(config, tools, _scratch(tmp_path), protection=LEVEL)
     async with server:
         assert server.info()["port"] == server.port
         assert server.info()["small_model_gates"] == []
@@ -337,7 +342,7 @@ async def test_the_harnesss_own_server_serves_a_preview_set_as_a_checkouts_serve
     config = tmp_path / "k2val.toml"
     config.write_text(_toml(raw))
     gates = ("CompleteOwnFile", "UnquoteRuleValues")
-    server = McpHttpServer(config, offered, _scratch(tmp_path), gates=gates)
+    server = McpHttpServer(config, offered, _scratch(tmp_path), gates=gates, protection=LEVEL)
     async with server:
         info = server.info()
         assert info["small_model_gates"] == list(gates)  # design/49; the surface is the same
@@ -367,6 +372,7 @@ async def test_the_scan_lists_a_checkouts_server_as_a_trial_is_served(tmp_path) 
         path=_shim_config(tmp_path),
         server=ServerConf(str(ROOT), sys.executable),
         default_list=None,
+        delete_protection=LEVEL,
     )
     definitions, instructions = await serve_listing(cfg, A3_SET)
 
@@ -389,7 +395,7 @@ async def test_the_whole_default_list_is_served_as_the_server_gave_it(
     from benchmark.k2val.scan import serve_listing
 
     server = ServerConf(str(ROOT), sys.executable) if checkout else None
-    listed = take_default_list(SimpleNamespace(server=server))
+    listed = take_default_list(SimpleNamespace(server=server, delete_protection=LEVEL))
     path = _shim_config(tmp_path)
     if not checkout:  # the leg's own server reads the whole panel config
         raw = raw_config(secret_files)
@@ -397,7 +403,7 @@ async def test_the_whole_default_list_is_served_as_the_server_gave_it(
             raw["federation"][site]["host"] = NOWHERE
         path = tmp_path / "own.toml"
         path.write_text(_toml(raw))
-    cfg = SimpleNamespace(path=path, server=server, default_list=listed)
+    cfg = SimpleNamespace(path=path, server=server, default_list=listed, delete_protection=LEVEL)
     definitions, _ = await serve_listing(cfg, listed.tools)
     assert {d["name"]: d["description"] for d in definitions} == {
         r["name"]: r["description"] for r in listed.rows
@@ -407,7 +413,7 @@ async def test_the_whole_default_list_is_served_as_the_server_gave_it(
     for sha, starts in ((listed.surface_sha, True), ("0" * 64, False)):
         scratch = tmp_path / sha[:8]
         scratch.mkdir()
-        own = McpHttpServer(cfg.path, listed.tools, scratch, surface_sha=sha)
+        own = McpHttpServer(cfg.path, listed.tools, scratch, surface_sha=sha, protection=LEVEL)
         if starts:
             async with own:
                 assert own.info()["surface_sha"] == sha
@@ -430,7 +436,7 @@ async def test_the_scan_lists_the_harnesss_own_server_and_records_a_refused_set(
         raw["federation"][site]["host"] = NOWHERE
     config = tmp_path / "k2val.toml"
     config.write_text(_toml(raw))
-    cfg = SimpleNamespace(path=config, server=None)
+    cfg = SimpleNamespace(path=config, server=None, delete_protection=LEVEL)
 
     import onedata_mcp.main as master
 

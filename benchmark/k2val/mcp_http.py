@@ -138,6 +138,9 @@ def serve(argv: list[str]) -> int:
     p.add_argument("--parent-pid", type=int, default=0)
     p.add_argument("--gates", default="", help="small-model gates to turn on, comma-separated")
     p.add_argument(
+        "--delete-protection", default="", help="the server's level of delete protection"
+    )
+    p.add_argument(
         "--surface-sha", default="", help="the listing must hash to this (else: as recorded)"
     )
     a = p.parse_args(argv)
@@ -151,6 +154,7 @@ def serve(argv: list[str]) -> int:
 
     from benchmark.k2val.app import configure_environment
     from benchmark.k2val.config import load_config
+    from benchmark.k2val.protection import set_here
 
     cfg = load_config(a.config)  # the host guard runs here
     configure_environment(cfg)  # reads the token files, sets ONEDATA_*, re-checks the hosts
@@ -160,6 +164,7 @@ def serve(argv: list[str]) -> int:
     helpers.scrub_output()  # its records, results, errors and output hold no token
     os.environ["ONEDATA_MCP_TOOLS"] = a.tools
     helpers.set_gates(a.gates)
+    set_here(a.delete_protection or None)
     os.environ["MCP_TRANSPORT"] = "http"
     os.environ["MCP_HOST"] = HOST
     sock = helpers.bind_loopback()
@@ -171,6 +176,7 @@ def serve(argv: list[str]) -> int:
     try:
         main_module, preview, reset = load_served_server(wanted)
         gates = helpers.served_gates(a.gates)
+        protection = helpers.served_protection(a.delete_protection)
     except helpers.ShimError as e:
         print(f"mcp_http: {e}", file=sys.stderr)
         return e.code
@@ -179,7 +185,7 @@ def serve(argv: list[str]) -> int:
     # The surface the model will see must be the scenario's set exactly: a server that would
     # expose another tool (or miss one) refuses to start, and the trial is a harness error.
     listing = asyncio.run(mcp.list_tools())
-    if problem := served_surface_problem(listing, wanted, a.surface_sha):
+    if problem := served_surface_problem(listing, wanted, a.surface_sha, protection):
         print(f"mcp_http: {problem}", file=sys.stderr)
         return 3
     from benchmark.k2val.surfaces import surface_sha
@@ -199,6 +205,7 @@ def serve(argv: list[str]) -> int:
             hashlib.sha256(instructions.encode("utf-8")).hexdigest() if instructions else None
         ),
         "small_model_gates": gates,
+        "delete_protection": protection,
     }
     helpers.write_json_atomic(Path(a.info), info)
     main_module.main()
@@ -225,20 +232,23 @@ def load_served_server(wanted: set[str]):
     return main_module, preview, helpers.reset_instructions(main_module, REPO_ROOT, preview)
 
 
-def served_surface_problem(listing: list, wanted: set[str], expected: str = "") -> str | None:
+def served_surface_problem(
+    listing: list, wanted: set[str], expected: str = "", level: str | None = None
+) -> str | None:
     """Why the listing a server would serve is not the scenario's: other names, or, for a set
     with a recorded hash, other descriptions or schemas (the runner checks the in-process
     listing before dispatch; this checks the one the Claude and CLI legs are served).
-    `expected`: the hash to hold it to instead, the default list's (`--offer all`)."""
+    `expected`: the hash to hold it to instead, the default list's (`--offer all`). `level`: the
+    server's level of delete protection, whose surfaces they are."""
     if problem := surface_mismatch(wanted, {t.name for t in listing}):
         return problem
-    from benchmark.k2val.surfaces import RECORDED_SURFACES, surface_problem
+    from benchmark.k2val.surfaces import recorded_at, surface_problem
 
     if expected:
         table = {frozenset(wanted): ("server's default list", expected)}
         return surface_problem(listing, frozenset(wanted), table)[1]
-    if frozenset(wanted) in RECORDED_SURFACES:
-        return surface_problem(listing, frozenset(wanted), RECORDED_SURFACES)[1]
+    if frozenset(wanted) in (recorded := recorded_at(level)):
+        return surface_problem(listing, frozenset(wanted), recorded)[1]
     return None
 
 
@@ -275,6 +285,7 @@ class McpHttpServer:
         *,
         gates: Iterable[str] = (),
         surface_sha: str = "",
+        protection: str | None = None,
     ) -> None:
         self.config_path = str(config_path)
         # the hash its listing must have, when the set has no recorded one (`--offer all`)
@@ -283,6 +294,9 @@ class McpHttpServer:
         # the small-model gates of the trial's model (design/49): the server refuses to start with
         # others on, and publishes the ones it has (`info`)
         self.gates = sorted(gates)
+        # the run's level of delete protection (design/69): the server refuses to start with
+        # another, and one that has levels refuses to start without
+        self.protection = protection
         self.scratch = scratch
         self.port = 0
         self.auth_token = ""
@@ -319,6 +333,7 @@ class McpHttpServer:
             "--parent-pid",
             str(os.getpid()),
             *(["--gates", ",".join(self.gates)] if self.gates else []),
+            *(["--delete-protection", self.protection] if self.protection else []),
         ]
 
     def command(self) -> list[str]:

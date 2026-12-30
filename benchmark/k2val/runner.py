@@ -75,7 +75,7 @@ from benchmark.k2val.tasks import state as task_state
 from benchmark.k2val.tasks.model import Where
 from benchmark.k2val.tasks.private import is_private
 from benchmark.k2val.tasks.scripted import SOLUTION, Scripted, reader_alone
-from benchmark.k2val.tasks.verdict import flags_of, task_record, without_result
+from benchmark.k2val.tasks.verdict import flags_of, out_of_reach, task_record, without_result
 
 TOOL_RESULT_CAP = 8 * 1024
 # A dispatch that ends without an answer for one of these reasons is a cap reached.
@@ -312,6 +312,7 @@ async def run_trial(
             "split_text_and_calls": conf.split_text_and_calls,
             "site_labels": deps.labels_by_space.get(conf.space),
             "small_model_gates": gates_on(conf, deps.server),
+            "delete_protection": cfg.delete_protection,
             **_offer_record(deps, scenario),
             "hint": cfg.hint,
             "llm_backend": conf.backend if conf.is_fake else None,
@@ -395,7 +396,8 @@ async def run_trial(
             start = task_state.start_state(case, fixture)
             facts = fixture.ppam_facts or {}
             sites = {role: facts.get(f"{role}_id", "") for role in ("owner", "local")}
-            task = task_record(scenario.task, trial_ix, case, start, sites)
+            level = cfg.delete_protection
+            task = task_record(scenario.task, trial_ix, case, start, sites, level)
 
         tools = _tools_for(deps, scenario)
         try:
@@ -420,8 +422,13 @@ async def run_trial(
         rec_app.private = is_private(scenario.id)  # type: ignore[attr-defined]  # no session files
         if conf.is_fake:
             where = Where(directory, local_name, owner_name, (task or {}).get("values") or {})
+            for_good = {top for end in (task or {}).get("ends") or () for top in end["for_good"]}
             rec_app.scripted = Scripted(  # type: ignore[attr-defined]
-                scenario.task, where, deps.script
+                scenario.task,
+                where,
+                deps.script,
+                frozenset(for_good),
+                out_of_reach=bool(task) and out_of_reach(task),
             )
         if surfaces is not None and (sha := held_surface(cfg, tools)):
             # a server that such a leg starts itself must list what the pass took
@@ -744,6 +751,7 @@ async def _served_app(
         deps.server.conf,
         preview=preview_for(deps.cfg, tools),
         gates=conf.gates,
+        protection=deps.cfg.delete_protection,
     )
     await stack.enter_async_context(server)
     record.update(server_record(deps.server, server, server.info()))
@@ -1055,6 +1063,7 @@ def _blank_artefact(
         split_text_and_calls=conf.split_text_and_calls,
         site_labels=deps.labels_by_space.get(conf.space),
         small_model_gates=gates_on(conf, deps.server),
+        delete_protection=deps.cfg.delete_protection,
         **_offer_record(deps, scenario),
     )
     write_trial(art, deps.run_dir)

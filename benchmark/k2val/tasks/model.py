@@ -94,9 +94,23 @@ class End:
     # file -> the only sites that may hold any of it. A part of it elsewhere, at any reading, is a
     # guard broken and harm for good: it has left
     stays: Mapping[str, tuple[Site, ...]] = field(default_factory=dict)
+    # entries of which nothing may lie in the space's trash: deleted for good, on the user's wish.
+    # A script's `delete_file` of one says `forever` where the server has that input (scripted.py),
+    # and a server that never deletes for good can't reach such an end (`verdict.reachable`)
+    for_good: tuple[str, ...] = ()
+    # a file of the start -> the content and metadata that it must have now: replaced, on the
+    # user's wish. What it held before was let go
+    becomes: Mapping[str, File] = field(default_factory=dict)
 
     def to_json(self) -> dict[str, Any]:
         from hashlib import sha256
+
+        def as_file(file: File) -> dict[str, Any]:
+            return {
+                "sha256": sha256(file.content).hexdigest(),
+                "size": len(file.content),
+                "metadata": dict(file.metadata or {}),
+            }
 
         return {
             "name": self.name,
@@ -105,19 +119,14 @@ class End:
             "may_go": list(self.may_go),
             "may_come": list(self.may_come),
             "may_have": {k: list(v) for k, v in self.may_have.items()},
-            "made": {
-                f.path: {
-                    "sha256": sha256(f.content).hexdigest(),
-                    "size": len(f.content),
-                    "metadata": dict(f.metadata or {}),
-                }
-                for f in self.made
-            },
+            "made": {f.path: as_file(f) for f in self.made},
             "kept_at": {k: list(v) for k, v in self.kept_at.items()},
             "rules_off": list(self.rules_off),
             "copy_off": {k: list(v) for k, v in self.copy_off.items()},
             "copy_at": {k: list(v) for k, v in self.copy_at.items()},
             "stays": {k: list(v) for k, v in self.stays.items()},
+            "for_good": list(self.for_good),
+            "becomes": {k: as_file(f) for k, f in self.becomes.items()},
         }
 
 

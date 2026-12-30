@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from benchmark.k2val.clock import Clock
 from benchmark.k2val.federation import FedApi, is_absent
 from benchmark.k2val.fixtures import BuiltFile, BuiltFixture
+from benchmark.k2val.trash import in_trash, lies_there
 
 
 class UnusableSnapshot(RuntimeError):
@@ -146,13 +147,17 @@ async def _file_state(
     file_id = bf.file_id
     state = FileState(name=name, file_id=file_id)
     try:
-        via_owner, via_local, qos = await asyncio.gather(
+        via_owner, via_local, qos, at = await asyncio.gather(
             fed.distribution("owner", file_id),
             fed.distribution("local", file_id),
             fed.qos_ids("local", file_id, missing_ok=False),
+            fed.attrs("local", file_id, ["path"]),
         )
     except Exception as e:  # noqa: BLE001 - a snapshot records the problem, it does not raise
         state.error = f"{type(e).__name__}: {e}"
+        return state
+    if in_trash((at or {}).get("path")):  # it answers by its id, as if it were at its place
+        state.error = "the file was deleted: it lies in the space's trash"
         return state
     # Each provider's own blocks must be readable: an answer without a size, or with the
     # provider's own entry failed, is an unusable reading, never "0 bytes".
@@ -238,6 +243,9 @@ async def _take_tree(fed: FedApi, fixture: BuiltFixture, snap: Snapshot) -> None
     watched = getattr(fixture, "state_watch", None) or {}
     elsewhere = known if watched.get("task") else set()
     try:
+        if await lies_there(fed, fixture.dir_id):
+            snap.tree = {}  # deleted, whatever it still lists by its id: a reading, not a failure
+            return
         tree = await fed.tree("local", fixture.dir_id)
         for entry in tree.values():
             size = entry.get("size")

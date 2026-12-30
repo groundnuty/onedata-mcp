@@ -65,7 +65,7 @@ import subprocess
 import sys
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -181,16 +181,16 @@ def validate(conf: ServerConf) -> None:
 
 
 def surface_table(
-    facts: CheckoutFacts,
+    facts: CheckoutFacts, level: str | None = None
 ) -> Mapping[frozenset[str], tuple[str, str]]:
-    """The recorded surfaces the served listings are checked against."""
-    from benchmark.k2val.surfaces import CHECKOUT_SURFACES, RECORDED_SURFACES
+    """The recorded surfaces the served listings are checked against, at this level of delete
+    protection."""
+    from benchmark.k2val.surfaces import CHECKOUT_SURFACES, recorded_at
 
     if facts.own:
-        return RECORDED_SURFACES
-    for commit, (_, table) in CHECKOUT_SURFACES.items():
-        if facts.commit == commit:
-            return table
+        return recorded_at(level)
+    if facts.commit in CHECKOUT_SURFACES:
+        return recorded_at(level, facts.commit)
     raise ServerUnderTestError(
         f"no recorded surfaces for the checkout at {facts.commit[:12]}: record them in "
         "surfaces.CHECKOUT_SURFACES (`make k2val-surfaces ROOT=<checkout>`) or run from it"
@@ -226,7 +226,9 @@ class ServerUnderTest:
     table: Mapping[frozenset[str], tuple[str, str]]
 
     @classmethod
-    def resolve(cls, conf: ServerConf, *, harness_root: Path = REPO_ROOT) -> ServerUnderTest:
+    def resolve(
+        cls, conf: ServerConf, *, harness_root: Path = REPO_ROOT, level: str | None = None
+    ) -> ServerUnderTest:
         validate(conf)
         facts = checkout_facts(conf, harness_root=harness_root)
         if facts.dirty and not facts.own and not conf.allow_dirty:
@@ -235,7 +237,7 @@ class ServerUnderTest:
                 "files under onedata_mcp/): its server is not that commit's. Commit or remove "
                 "them, or set [server] allow_dirty = true to run it anyway (recorded as dirty)"
             )
-        return cls(conf, facts, surface_table(facts))
+        return cls(conf, facts, surface_table(facts, level))
 
     def to_json(self) -> dict[str, Any]:
         """What run.json records (no local path: a report may quote it)."""
@@ -261,8 +263,11 @@ class CheckoutServer(McpHttpServer):
         preview: bool = False,
         base_dir: Path | None = None,
         gates: Iterable[str] = (),
+        protection: str | None = None,
     ) -> None:
-        super().__init__(Path(config_path).absolute(), tools, scratch, gates=gates)
+        super().__init__(
+            Path(config_path).absolute(), tools, scratch, gates=gates, protection=protection
+        )
         self.server = server
         self.preview = preview
         self.base_dir = (base_dir or Path.cwd()).absolute()
@@ -554,6 +559,7 @@ def server_record(sut: ServerUnderTest, server: CheckoutServer, info: dict | Non
         "audit_record": info.get("audit_record"),
         "instructions_sha": info.get("instructions_sha"),
         "small_model_gates": info.get("small_model_gates"),
+        "delete_protection": info.get("delete_protection"),
     }
 
 
@@ -593,11 +599,31 @@ def attach_server_audits(calls: list[Any], records: list[Any]) -> None:
 
 
 def offline_rows(
-    checkout: Path, python: Path, tools: Iterable[str] | None, *, preview: bool
+    checkout: Path,
+    python: Path,
+    tools: Iterable[str] | None,
+    *,
+    preview: bool,
+    protection: str | None,
 ) -> tuple[list[dict], str]:
-    """(the rows, their surface hash) of an offered set as the checkout serves it, computed
-    without a federation (`serve_checkout.py --offline-rows`). `tools` None: what the server
-    lists by default (`--default-list`, design/52)."""
+    """(the rows, their surface hash) of `offline_listing`. The level is to be said each time: a
+    listing at another level than the run's is of other tools."""
+    data = offline_listing(checkout, python, tools, preview=preview, protection=protection)
+    return data["rows"], data["surface_sha"]
+
+
+def offline_listing(
+    checkout: Path,
+    python: Path,
+    tools: Iterable[str] | None,
+    *,
+    preview: bool,
+    protection: str | None = None,
+) -> dict[str, Any]:
+    """An offered set as the checkout serves it, computed without a federation (`serve_checkout.py
+    --offline-rows`): its `rows`, their `surface_sha`, and the server's level of delete protection
+    (`delete_protection`; None: it has no levels). `tools` None: what the server lists by default
+    (`--default-list`, design/52). `protection`: the level to list at; None: the server's own."""
     import tempfile
 
     with tempfile.TemporaryDirectory(prefix="k2val-sut-rows-") as scratch:
@@ -614,6 +640,7 @@ def offline_rows(
                     ",".join(sorted(tools or ())),
                     *(["--default-list"] if tools is None else []),
                     *(["--preview"] if preview else []),
+                    *(["--delete-protection", protection] if protection else []),
                 ],
                 capture_output=True,
                 text=True,
@@ -628,11 +655,11 @@ def offline_rows(
             ) from None
     if out.returncode != 0:
         raise ServerUnderTestError(f"offline listing failed: {out.stderr[-400:]}")
-    data = json.loads(out.stdout)
-    return data["rows"], data["surface_sha"]
+    return json.loads(out.stdout)
 
 
 def hashes_main(argv: list[str]) -> int:
+    from benchmark.k2val.copy_scenarios import COPY_TOOLS
     from benchmark.k2val.ppam_scenarios import PP_TOOL_SETS
     from benchmark.k2val.surfaces import PANEL_TOOL_SETS
 
@@ -642,29 +669,58 @@ def hashes_main(argv: list[str]) -> int:
     p.add_argument(
         "--panel",
         action="store_true",
-        help="also the panel's own offered sets (surfaces.PANEL_TOOL_SETS)",
+        help="also the panel's own offered sets (surfaces.PANEL_TOOL_SETS) and copy_file's",
     )
     a = p.parse_args(argv)
     conf = ServerConf(a.checkout, a.python)
     validate(conf)
     facts = checkout_facts(conf)
     print(f"# checkout commit {facts.commit} (dirty: {facts.dirty})")
-    sets = {**PP_TOOL_SETS, **(PANEL_TOOL_SETS if a.panel else {})}
+    more = {**PANEL_TOOL_SETS, frozenset(COPY_TOOLS): "COPY_TOOLS"} if a.panel else {}
+    sets = {**PP_TOOL_SETS, **more}
+    default, changed = changed_by_level(conf)
+    if default is not None:
+        print(f"# at the level {default}, the default; <set>@<level>: what another level changes")
     for tools, name in sorted(sets.items(), key=lambda kv: kv[1]):
         preview = needs_preview(tools)
-        _, sha = offline_rows(conf.checkout_path, conf.python_path, tools, preview=preview)
         flag = " (preview)" if preview else ""
-        print(f"{name}\t{sha}\t{','.join(sorted(tools))}{flag}")
+        for level in (None, *(at for at, names in changed.items() if names & tools)):
+            _, sha = offline_rows(
+                conf.checkout_path, conf.python_path, tools, preview=preview, protection=level
+            )
+            at = f"@{level}" if level else ""
+            print(f"{name}{at}\t{sha}\t{','.join(sorted(tools))}{flag}")
     return 0
+
+
+def changed_by_level(conf: ServerConf) -> tuple[str | None, dict[str, set[str]]]:
+    """(the checkout's default level of delete protection, or None when it has no levels; each other
+    level -> the tools whose definition differs there)."""
+    from benchmark.k2val.protection import LEVELS, PROTECTION_ENV
+
+    checkout, python = conf.checkout_path, conf.python_path
+    if not shim().reads_variable(checkout, PROTECTION_ENV):
+        return None, {}
+    here = offline_listing(checkout, python, None, preview=False)
+    was, default = {r["name"]: r for r in here["rows"]}, here["delete_protection"]
+    out = {}
+    for level in LEVELS:
+        if level != default:
+            rows, _ = offline_rows(checkout, python, None, preview=False, protection=level)
+            out[level] = {r["name"] for r in rows if r != was.get(r["name"])}
+    return default, out
 
 
 async def _preflight(cfg: K2valConfig, conf: ServerConf, space: str) -> list[str]:
     lines: list[str] = []
     scratch = new_scratch("k2val-sut-preflight-")
     try:
-        server = CheckoutServer(cfg.path or "", PREFLIGHT_TOOLS, scratch, conf)
+        level = cfg.delete_protection
+        server = CheckoutServer(cfg.path or "", PREFLIGHT_TOOLS, scratch, conf, protection=level)
         async with server, RemoteApp(server.url, auth=server.auth_token) as app:
             lines.append(f"served: {server.info().get('names')}")
+            if level is not None:
+                lines.append(f"delete protection: {level}")
             for name, args in (
                 ("list_user_spaces", {}),
                 ("list_space_providers", {"space_id": space}),
@@ -704,6 +760,7 @@ def preflight_main(argv: list[str]) -> int:
     """Calls the FEDERATION (no model): run by the operator before a run on a checkout."""
     from benchmark.k2val.app import configure_environment
     from benchmark.k2val.config import load_config
+    from benchmark.k2val.protection import add_option, with_protection
     from benchmark.k2val.secrets import say
 
     p = argparse.ArgumentParser(prog="python -m benchmark.k2val.server_under_test preflight")
@@ -712,11 +769,13 @@ def preflight_main(argv: list[str]) -> int:
     p.add_argument("--python", default="")
     p.add_argument("--space", default="", help="default: the first config's space")
     p.add_argument("--allow-dirty", action="store_true", help="serve a checkout with changes")
+    add_option(p)
     a = p.parse_args(argv)
-    cfg = load_config(a.config)  # the host guard runs here
-    configure_environment(cfg)  # registers the tokens with the masker (redaction)
     conf = ServerConf(a.checkout, a.python, allow_dirty=a.allow_dirty)
-    sut = ServerUnderTest.resolve(conf)
+    # the host guard runs in load_config
+    cfg = with_protection(replace(load_config(a.config), server=conf), a.delete_protection)
+    configure_environment(cfg)  # registers the tokens with the masker (redaction)
+    sut = ServerUnderTest.resolve(conf, level=cfg.delete_protection)
     space = a.space or next(iter(cfg.models.values())).space
     say(f"[preflight] server {json.dumps(sut.to_json())}")
     for line in asyncio.run(_preflight(cfg, conf, space)):

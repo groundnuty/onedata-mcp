@@ -109,7 +109,9 @@ def take_default_list(cfg: K2valConfig) -> DefaultList:
         sut.validate(cfg.server)
         checkout, python = cfg.server.checkout_path, cfg.server.python_path
         own = sut.checkout_facts(cfg.server).own
-    rows, sha = sut.offline_rows(checkout, python, None, preview=False)
+    rows, sha = sut.offline_rows(
+        checkout, python, None, preview=False, protection=cfg.delete_protection
+    )
     names = frozenset(row["name"] for row in rows)
     if not names:
         raise ConfigError("--offer all: the server lists no tool")

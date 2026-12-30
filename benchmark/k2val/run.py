@@ -52,6 +52,7 @@ from benchmark.k2val.offer import (
     with_offer,
     with_own_sets,
 )
+from benchmark.k2val.protection import add_option, refuse_other_level, with_protection
 from benchmark.k2val.scenarios import SCENARIOS, parse_scenarios
 from benchmark.k2val.secrets import SecretFileError, redact, say
 from benchmark.k2val.tasks.registry import ExtraTasksError, private_root, split_problem
@@ -78,6 +79,7 @@ def _run_parser() -> argparse.ArgumentParser:
         help="the tools each scenario offers (design/52): `scenario`, its own set (the default), "
         "or `all`, what the server under test lists by default. A run has one mode",
     )
+    add_option(p)
     p.add_argument(
         "--hint",
         action="store_true",
@@ -288,6 +290,7 @@ async def _tools_snapshot(
                 server.conf.python_path,
                 offered,
                 preview=sut.needs_preview(offered),
+                protection=cfg.delete_protection,
             )
             rows = {
                 row["name"]: {"description": row["description"], "parameters": row["inputSchema"]}
@@ -476,7 +479,14 @@ PASS_KEYS = (
 # recorded since run.json is written when a pass starts: an older pass has neither, and one that
 # never finished has `finished_at` null
 CALL_NOTHING = ("nothing", "done")  # the scripted agents that may never pass (design/53)
-LATER_PASS_KEYS = ("finished_at", "gate", "small_model_gates", "offer", "hint")
+LATER_PASS_KEYS = (
+    "finished_at",
+    "gate",
+    "small_model_gates",
+    "offer",
+    "hint",
+    "delete_protection",
+)
 
 
 def _pass_entry(meta: dict) -> dict:
@@ -661,7 +671,7 @@ def resolve_server(cfg: K2valConfig, args: argparse.Namespace):
         return cfg, None
     if cfg.path is None:
         raise ConfigError("a server under test needs the config read from a file")
-    return cfg, ServerUnderTest.resolve(cfg.server)
+    return cfg, ServerUnderTest.resolve(cfg.server, level=cfg.delete_protection)
 
 
 def run_main(argv: list[str]) -> int:
@@ -673,7 +683,8 @@ def run_main(argv: list[str]) -> int:
         scenarios = [SCENARIOS[s] for s in parse_scenarios(args.scenarios)]
         selected = _select(cfg, args.models)
         federation_gate, max_load5 = gate_options(args, os.environ)
-        cfg = with_offer(cfg, args.offer)  # asks the server for its list: before a leg is cleared
+        # both ask the server, for its level and its list: before a leg is cleared
+        cfg = with_offer(with_protection(cfg, args.delete_protection), args.offer)
         if (refusal := refuse_scenarios(cfg, scenarios)) is not None:
             raise ConfigError(refusal)
         cfg = with_own_sets(with_hints(cfg, scenarios, args.hint), scenarios)
@@ -713,6 +724,9 @@ def run_main(argv: list[str]) -> int:
     if args.resume and (refusal := refuse_other_offer(run_dir, _read_meta(run_dir), cfg)):
         say(f"[k2val] {refusal}", file=sys.stderr)
         return 2
+    if args.resume and (refusal := refuse_other_level(run_dir, _read_meta(run_dir), cfg)):
+        say(f"[k2val] {refusal}", file=sys.stderr)
+        return 2
     harness = harness_record()
     change: dict | None = None
     if args.harness_base:
@@ -748,6 +762,7 @@ def run_main(argv: list[str]) -> int:
         from benchmark.k2val.report import build_report, write_report
         from benchmark.k2val.runner import RunDeps, run_sweep
         from benchmark.k2val.spend import SpendTracker
+        from benchmark.k2val.surfaces import recorded_at
 
         configure_environment(cfg)
         secrets = read_federation_secrets(cfg.federation)
@@ -799,6 +814,7 @@ def run_main(argv: list[str]) -> int:
         adapter_factory=adapter_factory,
         spend=spend,
         judge=None if args.no_judge else make_judge(judge_conf(cfg)),
+        surfaces=recorded_at(cfg.delete_protection),
         server=server,
         gate=gate,
     )
@@ -810,6 +826,8 @@ def run_main(argv: list[str]) -> int:
         # which tools they offered (design/52); a run.json without it: each scenario's own set
         "offer": run_record(cfg),
         "hint": cfg.hint,
+        # the servers' level of delete protection (design/69); null: a server without levels
+        "delete_protection": cfg.delete_protection,
         "skipped": skipped,
         "started_at": time.time(),
         "finished_at": None,  # until the pass ends: a killed one stays so
@@ -833,6 +851,7 @@ def run_main(argv: list[str]) -> int:
         + (f"  server={server.facts.commit[:12]}" if server is not None else "")
         + (f"  offer=all ({len(cfg.default_list.tools)} tools)" if cfg.default_list else "")
         + ("  with hints" if cfg.hint else "")
+        + (f"  delete protection={cfg.delete_protection}" if cfg.delete_protection else "")
     )
     done: set[TrialKey] = set()
     if args.resume:

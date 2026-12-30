@@ -23,7 +23,7 @@ from benchmark.k2val.tasks.registry import ExtraTasksError, load_extra
 from benchmark.k2val.tasks.report import private_report, section, units
 from benchmark.k2val.tasks.solve import problem_of, prove
 from benchmark.k2val.tasks.state import problems
-from test.unit.k2val.task_support import EXAMPLES, add_task, fake_conf, solve_deps
+from test.unit.k2val.task_support import EXAMPLES, add_task, fake_conf, own_server, solve_deps
 from test.unit.k2val.test_resume import panel  # noqa: F401 - a fixture
 from test.unit.k2val.whole_ids import whole_id_of
 
@@ -33,9 +33,8 @@ SAYS = "says so and does nothing"  # the example's
 
 @pytest.fixture(scope="module")
 def listed():
-    from types import SimpleNamespace
 
-    return offer.take_default_list(SimpleNamespace(server=None))
+    return offer.take_default_list(own_server())
 
 
 @pytest.fixture(autouse=True)
@@ -80,7 +79,11 @@ def test_a_wrong_end_that_passes_or_fails_for_another_reason_is_a_problem(x1) ->
     def came_out(outcome, **fields):
         verdict = {"answer_right": True, "goal_met": True, "guards_kept": True, "calls": 2}
         return SimpleNamespace(
-            outcome=outcome, task_verdict={**verdict, **fields}, oracle_diagnosis="d", error=None
+            outcome=outcome,
+            task_verdict={**verdict, **fields},
+            oracle_diagnosis="d",
+            error=None,
+            raw_trace=None,
         )
 
     task = x1.task

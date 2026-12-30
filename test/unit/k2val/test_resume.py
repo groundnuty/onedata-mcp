@@ -30,6 +30,7 @@ from benchmark.k2val.config import ConfigError, parse_config
 from benchmark.k2val.federation import FedApi, FederationUnreachable, provider_config, zone_config
 from benchmark.k2val.gate import FederationGate, FederationWaitTimeout
 from benchmark.k2val.judge import JudgeVerdict
+from benchmark.k2val.protection import own_default
 from benchmark.k2val.report import build_report
 from benchmark.k2val.runner import run_sweep, run_trial
 from benchmark.k2val.scenarios import SCENARIOS
@@ -333,8 +334,9 @@ key_file = "{key}"
 def start_run(panel, outcomes: dict[int, str], run_id: str = "r1") -> Path:
     """The artefacts of an earlier, interrupted run of glm / V4."""
     run_dir = panel.root / run_id
+    ran = {"small_model_gates": (), "delete_protection": own_default()}
     for ix, outcome in outcomes.items():
-        write_trial(art("glm", "V4", ix, outcome, small_model_gates=()), run_dir)
+        write_trial(art("glm", "V4", ix, outcome, **ran), run_dir)
     return run_dir
 
 
@@ -400,7 +402,13 @@ def test_a_narrower_resume_does_not_shrink_the_recorded_plan(panel) -> None:
     run_dir = start_run(panel, {0: "PASS"})
     (run_dir / "run.json").write_text(
         json.dumps(
-            {"k": 3, "models": ["glm", "qwen36"], "scenarios": ["V4", "V5"], "started_at": 1.0}
+            {
+                "k": 3,
+                "models": ["glm", "qwen36"],
+                "scenarios": ["V4", "V5"],
+                "started_at": 1.0,
+                "delete_protection": own_default(),
+            }
         )
     )
 
@@ -569,6 +577,7 @@ def sweeping(ix: int, then: BaseException | None = None, seen: list | None = Non
         if seen is not None:
             seen.append(json.loads((deps.run_dir / "run.json").read_text()))
         ran = {"started_at": time.time(), "small_model_gates": ()}
+        ran["delete_protection"] = deps.cfg.delete_protection
         write_trial(art("glm", "V4", ix, "PASS", **ran), deps.run_dir)
         if then is not None:
             raise then

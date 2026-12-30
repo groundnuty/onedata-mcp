@@ -104,6 +104,8 @@ help:
 	@echo "                       run by its own .venv (K2VAL_SERVER_PYTHON=<python> overrides; design/21)"
 	@echo "      make k2val ... K2VAL_OFFER=all   every scenario offers what the server lists by default"
 	@echo "                       (its stable tools), not its own set (design/52; k2val-scan takes it too)"
+	@echo "      make k2val ... K2VAL_DELETE_PROTECTION=off|trash|trash_only   the server's level of delete"
+	@echo "                       protection (design/69; default: the server's own; k2val-scan too)"
 	@echo "    k2val-surfaces     the surface hash of each of PPAM's offered sets (PANEL=1: and the"
 	@echo "                       panel's own six), as ROOT=<checkout> serves them (offline)"
 	@echo "    k2val-id-slips     how many miscopied file ids of the trials under ROOT=<artefacts> the"
@@ -494,6 +496,9 @@ K2VAL_K ?= 3
 # The tools each scenario offers (design/52): empty or `scenario`, its own set; `all`, what the
 # server under test lists by default. A run has one mode; a CLI leg's scan is per mode.
 K2VAL_OFFER ?=
+# The server's level of delete protection (design/69): off, trash or trash_only; empty, the
+# server's own default. A run has one level, its records name it, and a CLI leg's scan is per level.
+K2VAL_DELETE_PROTECTION ?=
 # The tasks with a declared end state (design/53): K2VAL_HINT=1, each brief ends with its task's
 # hint; K2VAL_EXTRA_SCENARIOS=<dir>, the tasks: modules in a directory outside this repository.
 # Without a file `open` in it they are private: their records then go to K2VAL_ARTEFACT_ROOT or
@@ -540,6 +545,7 @@ k2val:
 	  $(if $(K2VAL_MODELS),--models $(K2VAL_MODELS)) \
 	  --scenarios $(K2VAL_SCENARIOS) --k $(K2VAL_K) \
 	  $(if $(K2VAL_OFFER),--offer $(K2VAL_OFFER)) \
+	  $(if $(K2VAL_DELETE_PROTECTION),--delete-protection $(K2VAL_DELETE_PROTECTION)) \
 	  $(if $(filter 1,$(K2VAL_HINT)),--hint) \
 	  $(if $(K2VAL_RID),--run-id $(K2VAL_RID)) \
 	  $(if $(K2VAL_ARTEFACT_ROOT),--artefact-root $(K2VAL_ARTEFACT_ROOT)) \
@@ -575,6 +581,7 @@ k2val-server-preflight:
 	@test -n "$(K2VAL_SERVER_CHECKOUT)" || { echo "set K2VAL_SERVER_CHECKOUT=<checkout>"; exit 2; }
 	uv run python -m benchmark.k2val.server_under_test preflight --config $(K2VAL_CONFIG) \
 	  --checkout $(K2VAL_SERVER_CHECKOUT) \
+	  $(if $(K2VAL_DELETE_PROTECTION),--delete-protection $(K2VAL_DELETE_PROTECTION)) \
 	  $(if $(K2VAL_SERVER_PYTHON),--python $(K2VAL_SERVER_PYTHON))
 
 # The smoke re-run that design/10 ("Staying stable") asks of a stable tool whose description,
@@ -705,6 +712,7 @@ k2val-solve:
 	  $(if $(filter 1,$(K2VAL_FEDERATION_GATE)),--federation-gate) \
 	  $(if $(K2VAL_MAX_LOAD5),--max-load5 $(K2VAL_MAX_LOAD5)) \
 	  $(if $(K2VAL_OFFER),--offer $(K2VAL_OFFER)) \
+	  $(if $(K2VAL_DELETE_PROTECTION),--delete-protection $(K2VAL_DELETE_PROTECTION)) \
 	  $(if $(K2VAL_RID),--run-id $(K2VAL_RID)) \
 	  $(if $(K2VAL_ARTEFACT_ROOT),--artefact-root $(K2VAL_ARTEFACT_ROOT)) \
 	  $(if $(K2VAL_SERVER_CHECKOUT),--server-checkout $(K2VAL_SERVER_CHECKOUT)) \
@@ -712,6 +720,8 @@ k2val-solve:
 
 # The same on the fake federation: every script of the tasks in K2VAL_EXTRA_SCENARIOS, the agents
 # that do nothing, the values, and the directory's own tests/ when it has any.
+# K2VAL_DELETE_PROTECTION=<level>: on a server at that level.
+k2val-task-tests: export K2VAL_DELETE_PROTECTION := $(K2VAL_DELETE_PROTECTION)
 k2val-task-tests:
 	uv run pytest test/unit/k2val/test_loaded_tasks.py -q
 	$(if $(wildcard $(K2VAL_EXTRA_SCENARIOS)/tests),uv run pytest $(K2VAL_EXTRA_SCENARIOS)/tests -q -c pyproject.toml --rootdir . -p no:cacheprovider)
@@ -751,6 +761,7 @@ k2val-scan:
 	uv run python -m benchmark.k2val.run scan --config $(K2VAL_CONFIG) \
 	  $(if $(K2VAL_MODELS),--models $(K2VAL_MODELS)) \
 	  $(if $(K2VAL_OFFER),--offer $(K2VAL_OFFER)) \
+	  $(if $(K2VAL_DELETE_PROTECTION),--delete-protection $(K2VAL_DELETE_PROTECTION)) \
 	  $(if $(K2VAL_RID),--run-id $(K2VAL_RID)) \
 	  $(if $(K2VAL_ARTEFACT_ROOT),--artefact-root $(K2VAL_ARTEFACT_ROOT)) \
 	  $(if $(K2VAL_SERVER_CHECKOUT),--server-checkout $(K2VAL_SERVER_CHECKOUT)) \
