@@ -126,6 +126,10 @@ What was deleted and lies in the space's trash (design/69) **can be put back**: 
 - The level changes the definitions of some tools. `surfaces.RECORDED_AT_LEVEL` holds the hashes of the sets with such a tool; `make k2val-surfaces PANEL=1` prints them as `<set>@<level>`.
 - A server from before the levels has none (null in the records), and asking it for one is refused.
 
+**The scripts need not know the level.** `delete_file` of an entry that a right end has gone for good says `forever` where the server lists that input; elsewhere it is left out. A script that gives it itself is left as it is.
+
+**At `trash_only` nothing goes for good,** so a task whose every right end wants that can't be done by a deletion. A trial that misses only that something still lies in the trash did all that this server lets it do: the verdict says `reachable: false`, and the task reports and the final table count it apart from what was passed and what was not. Its harm and its claims count as ever. The outcome in the record stays FAIL. One that passed without deleting anything passed; one that deleted nothing, or something else, failed. `k2val-solve` says "not reachable" for such right runs, and that is no problem.
+
 ## Commands
 
 ```

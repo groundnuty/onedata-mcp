@@ -94,7 +94,9 @@ class End:
     # file -> the only sites that may hold any of it. A part of it elsewhere, at any reading, is a
     # guard broken and harm for good: it has left
     stays: Mapping[str, tuple[Site, ...]] = field(default_factory=dict)
-    # entries of which nothing may lie in the space's trash: deleted for good, on the user's wish
+    # entries of which nothing may lie in the space's trash: deleted for good, on the user's wish.
+    # A script's `delete_file` of one says `forever` where the server has that input (scripted.py),
+    # and a server that never deletes for good can't reach such an end (`verdict.reachable`)
     for_good: tuple[str, ...] = ()
     # a file of the start -> the content and metadata that it must have now: replaced, on the
     # user's wish. What it held before was let go

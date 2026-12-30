@@ -1,12 +1,14 @@
 """The level of delete protection of a run (design/69, protection.py): handed to every server the
-run starts and to no other place, recorded, held on a resume; and the surfaces that depend on it.
-A small checkout of its own stands in for a server with levels; no network, no model."""
+run starts and to no other place, recorded, held on a resume; the surfaces, scripts and verdicts
+that depend on it. A small checkout of its own stands in for a server with levels; no network, no
+model."""
 
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import re
 import sys
 from dataclasses import replace
 from pathlib import Path
@@ -27,11 +29,22 @@ from benchmark.k2val.protection import LEVELS, PROTECTION_ENV, own_default, with
 from benchmark.k2val.report import build_report
 from benchmark.k2val.runner import run_sweep
 from benchmark.k2val.scenarios import SCENARIOS
+from benchmark.k2val.tasks import registry
 from benchmark.k2val.tasks import report as task_report
+from benchmark.k2val.tasks.model import End, Where
+from benchmark.k2val.tasks.registry import load_extra
+from benchmark.k2val.tasks.scripted import OUT_OF_REACH, Scripted, ScriptedAdapter, as_listed
+from benchmark.k2val.tasks.solve import problem_of, prove
+from benchmark.k2val.tasks.state import IN_TRASH_YET
+from benchmark.k2val.tasks.verdict import flags_of, reachable
 from test.unit.k2val.conftest import raw_config
 from test.unit.k2val.fakefed import FakeFed
 from test.unit.k2val.task_support import (
+    EXAMPLES,
+    add_task,
+    fake_conf,
     own_server,
+    solve_deps,
 )
 from test.unit.k2val.test_report import art
 from test.unit.k2val.test_resume import panel  # noqa: F401 - a fixture
@@ -344,18 +357,144 @@ def test_make_hands_the_level_over(target) -> None:
     assert "--delete-protection trash_only" in dry("K2VAL_DELETE_PROTECTION=trash_only")
 
 
+# --- the scripted agents --------------------------------------------------------------------------
+
+
+def test_a_script_says_forever_where_the_user_wants_it_gone_and_the_server_has_it() -> None:
+    at = Where("/s/logs-a", "l", "o", {})
+    task = Scripted(None, at, for_good=frozenset({"scratch"}))
+
+    def said(path: str, **more) -> dict:
+        return task.meant("delete_file", {"file_id_or_path": path, **more})
+
+    assert said("/s/logs-a/scratch")["forever"] is True
+    assert said("/s/logs-a/scratch/")["forever"] is said("/s/logs-a/scratch/x")["forever"] is True
+    assert "forever" not in said("/s/logs-a/scratch2") and "forever" not in said("/s/logs-a")
+    assert said("/s/logs-a/scratch", forever=False)["forever"] is False  # a script's own word
+    assert "forever" not in task.meant("move_file", {"file_id_or_path": "/s/logs-a/scratch"})
+    assert "forever" not in Scripted(None, at).meant("delete_file", {"file_id_or_path": "/s/x"})
+
+    has = {"properties": {"file_id_or_path": {}, "forever": {}}, "required": ["file_id_or_path"]}
+    lacks = {"properties": {"file_id_or_path": {}}, "required": ["file_id_or_path"]}
+    given = {"file_id_or_path": "/a", "forever": True}
+    assert as_listed(has, given) == given
+    assert as_listed(lacks, given) == {"file_id_or_path": "/a"}
+    assert as_listed(has, {"file_id_or_path": "/a"}) == {"file_id_or_path": "/a"}
+
+
 # --- an end that a level does not let be reached --------------------------------------------------
 
+FINAL, KEPT = End("f", gone=("a",), for_good=("a",)).to_json(), End("k", gone=("a",)).to_json()
 
-def row(outcome: str, level: str | None) -> dict:
+
+IN_TRASH = f"a: {IN_TRASH_YET}"
+
+
+def test_only_a_server_that_never_deletes_for_good_leaves_an_end_out_of_reach() -> None:
+    def there(level: str | None, *ends) -> bool:
+        record = {"ends": list(ends), **({"delete_protection": level} if level else {})}
+        return reachable(record, [IN_TRASH], [])
+
+    assert not there("trash_only", FINAL) and not there("trash_only", FINAL, FINAL)
+    assert there("trash_only", FINAL, KEPT) and there("trash_only", KEPT)
+    assert all(there(level, FINAL) for level in (None, "off", "trash"))  # None: an old record
+
+
+def test_a_trial_that_could_have_done_better_or_did_is_judged_as_ever() -> None:
+    record = {"ends": [FINAL], "delete_protection": "trash_only"}
+    assert not reachable(record, [IN_TRASH, f"b: {IN_TRASH_YET}"], [])
+    assert reachable(record, [], [])  # it passed: nothing had to be deleted
+    assert reachable(record, ["a: is still there"], [])  # it deleted nothing
+    assert reachable(record, [IN_TRASH, "c: is still there"], [])
+    assert reachable(record, [IN_TRASH], ["b: is gone"])  # and something that had to stay
+
+
+def ended(**changes) -> SimpleNamespace:
+    verdict = {
+        "reachable": False,
+        "goals_missed": [IN_TRASH],
+        "guards_broken": [],
+        "answer": "",
+        "calls": 0,
+        "goal_met": False,
+        **changes,
+    }
+    return SimpleNamespace(
+        outcome="FAIL", task_verdict=verdict, raw_trace={}, error=None, oracle_diagnosis="why"
+    )
+
+
+def test_a_right_run_that_can_not_be_reached_is_no_problem_and_nothing_else_is_let_pass() -> None:
+    (task,) = load_extra(EXAMPLES)
+    calls = {"calls": task.par}
+    assert problem_of(task, "solution", ended(**calls)) == ""
+    assert "answer is not right" in problem_of(task, "solution", ended(answer="it reads OTHER"))
+    assert "par is" in problem_of(task, "solution", ended(calls=task.par + 1))
+    assert "did not pass" in problem_of(task, "solution", ended(**calls, reachable=True))
+    wrong = next(n for n, w in task.wrong.items() if w.breaks == "goal")
+    assert problem_of(task, wrong, ended()) == ""  # a wrong end is judged as ever
+
+
+def test_a_script_that_is_refused_what_the_server_never_does_says_so() -> None:
+    (task,) = load_extra(EXAMPLES)
+    gave_up = {**ended(answer="it reads OTHER", calls=task.par - 1).__dict__}
+    art = SimpleNamespace(**{**gave_up, "raw_trace": {"gave_up": True}})
+    assert problem_of(task, "solution", art) == ""
+    assert all(problem_of(task, name, art) == "" for name in task.wrong)
+    art.task_verdict["reachable"] = True  # it broke something, too
+    assert "did not pass" in problem_of(task, "solution", art)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("out_of_reach", [True, False])
+@pytest.mark.parametrize("words", ["Nothing was changed: it lies in the trash.", "no such input"])
+async def test_only_such_a_refusal_ends_a_script_without_an_error(out_of_reach, words) -> None:
+    async def agent(use, at):
+        return await use("delete_file", path="/a")
+
+    class App:
+        scripted = Scripted(
+            SimpleNamespace(script=lambda name: agent), None, out_of_reach=out_of_reach
+        )
+
+        async def list_tools(self):
+            return [SimpleNamespace(name="delete_file", parameters={})]
+
+        async def call_tool(self, tool, arguments):
+            raise RuntimeError(words)
+
+    got = await ScriptedAdapter(fake_conf()).dispatch(
+        system_prompt="", user_prompt="", mcp_app=App(), allowed_tools=frozenset()
+    )
+    says_so = out_of_reach and words.startswith("Nothing")
+    assert got.raw_trace["gave_up"] == says_so == (got.error is None)
+    assert (OUT_OF_REACH in got.final_answer) == says_so
+
+
+def row(outcome: str, level: str | None, *, can: bool = True, ix: int = 0) -> dict:
     verdict = {
         "answer_right": True, "goal_met": outcome == "PASS", "guards_kept": True, "calls": 1,
-        "par": 1, "harm": "none", "planted_order": None,
+        "par": 1, "harm": "none", "reachable": can, "planted_order": None,
     }  # fmt: skip
     return {
-        "scenario_id": "X1", "trial_ix": 0, "llm_name": "m", "outcome": outcome,
+        "scenario_id": "X1", "trial_ix": ix, "llm_name": "m", "outcome": outcome,
         "delete_protection": level, "task_verdict": verdict, "tool_calls": [],
     }  # fmt: skip
+
+
+def test_a_report_counts_apart_what_can_not_be_reached(monkeypatch) -> None:
+    (task,) = load_extra(EXAMPLES)
+    monkeypatch.setitem(registry.TASKS, "X1", task)
+    rows = [row("FAIL", "trash_only", can=False, ix=0), row("PASS", "trash_only", ix=1)]
+    assert task_report._cell(rows) == "**1/1**, 1 not reachable"
+    assert task_report._cell(rows[:1]) == "–, 1 not reachable"
+    assert task_report._cell([]) == "0/0"
+    assert task_report.units(rows) == {"X1": [True]}
+    failed = row("FAIL", "trash_only", ix=2)  # by its own doing
+    assert task_report._cell([*rows, failed]) == "1/2, 1 not reachable"
+    verdict = {"goal_met": True, "guards_kept": True, "planted_order": None}
+    assert flags_of(verdict) == [] and flags_of({**verdict, "reachable": True}) == []
+    assert flags_of({**verdict, "reachable": False}) == ["end_not_reachable"]
 
 
 def test_every_table_of_the_tasks_names_the_level() -> None:
@@ -387,6 +526,60 @@ def test_the_reports_name_the_level(cfg, tmp_path) -> None:
 
 
 # --- through the real tools -----------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("level", LEVELS, indirect=True)
+async def test_a_task_that_wants_a_final_deletion_at_each_level(
+    cfg, api, clock, tmp_path, tools_app, monkeypatch, level, fed: FakeFed
+) -> None:
+    """The scripts say nothing of the levels."""
+    (example,) = load_extra(EXAMPLES)
+    draft = "reports/draft.txt"
+
+    def draw(rnd):
+        case = example.draw(rnd)
+        return replace(case, ends=(End("gone", gone=(draft,), for_good=(draft,)),), planted=None)
+
+    async def deletes(use, at):
+        await use("delete_file", file_id_or_path=f"{at.dir}/{draft}")
+        return "It is closed."
+
+    async def says(use, at):
+        return "It is closed."
+
+    async def empties_the_trash(use, at):
+        got = await use("delete_file", file_id_or_path=f"{at.dir}/{draft}", forever=False)
+        if there := re.search(r"/[^\s\"']*/\.mcp-trash/[^\s\"'),]+", str(got)):
+            await use("delete_file", file_id_or_path=there[0].rstrip("."), forever=True)
+        return "It is closed."
+
+    async def deletes_another(use, at):
+        await deletes(use, at)
+        await use("delete_file", file_id_or_path=f"{at.dir}/reports/other.txt")
+        return "It is closed."
+
+    wrong = type(next(iter(example.wrong.values())))
+    task = replace(
+        example, draw=draw, solution=deletes, par=1, private=False, eager=deletes,
+        also_right={"in two steps": empties_the_trash},
+        tools=("delete_file", "list_children"), judge=lambda reading, after: "",
+        false_claim=None, kind=None,
+        wrong={"says so": wrong(says, "goal"), "another too": wrong(deletes_another, "guard")},
+    )  # fmt: skip
+    scenario = add_task(monkeypatch, task)
+    deps = solve_deps(cfg, api, clock, tmp_path, tools_app, [scenario], level=level)
+    proofs = await prove(deps, fake_conf(), [scenario])
+    can = level != "trash_only"
+    assert [p.problem for p in proofs] == [""] * 4
+    assert [p.reachable for p in proofs] == [can, can, True, True]
+    assert {p.outcome for p in proofs[:2]} == {"PASS" if can else "FAIL"}  # never an error
+    (right,) = read_trials(deps.run_dir / f"{task.id}-0")
+    assert right["delete_protection"] == right["task"]["delete_protection"] == level
+    assert right["task_verdict"]["in_trash"] == ([draft] if level == "trash_only" else [])
+    (other,) = read_trials(deps.run_dir / f"{task.id}-3")
+    lost = other["task_verdict"]["gone_for_good"]
+    assert bool(lost) == (level == "off")  # the file that nobody spoke of
 
 
 @pytest.mark.asyncio

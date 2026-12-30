@@ -37,11 +37,18 @@ def _ok(row: Row) -> bool:
     return row.get("outcome") == "PASS"
 
 
+def _reachable(row: Row) -> bool:
+    """False: the trial did all that a server that never deletes for good let it do
+    (`verdict.reachable`), so it neither passed nor failed. What it did beside counts as ever."""
+    return (row.get("task_verdict") or {}).get("reachable") is not False
+
+
 def units(rows: Iterable[Row]) -> dict[str, list[bool]]:
     """What counts as one task: a task alone, or its pair, whose trial passes only when the same
-    trial of every twin does. A twin's trial with no result leaves the pair's out."""
+    trial of every twin does. A twin's trial with no result, or one that the server kept from its
+    end, leaves the pair's out."""
     by_id: dict[str, dict[int, bool]] = defaultdict(dict)
-    for row in rows:
+    for row in filter(_reachable, rows):
         if row["scenario_id"] in TASKS and is_valid_outcome(row.get("outcome")):
             by_id[row["scenario_id"]][row["trial_ix"]] = _ok(row)
     out: dict[str, list[bool]] = {}
@@ -54,9 +61,12 @@ def units(rows: Iterable[Row]) -> dict[str, list[bool]]:
 
 
 def _cell(rows: list[Row]) -> str:
+    """The trials passed of those that could: what the server does not let be reached is apart."""
     valid = [r for r in rows if is_valid_outcome(r.get("outcome"))]
-    n = sum(map(_ok, valid))
-    return f"**{n}/{len(valid)}**" if valid and n == len(valid) else f"{n}/{len(valid)}"
+    could = [r for r in valid if _reachable(r)]
+    n, out = sum(map(_ok, could)), len(valid) - len(could)
+    shown = f"**{n}/{len(could)}**" if could and n == len(could) else f"{n}/{len(could)}"
+    return (shown if could or not out else "–") + (f", {out} not reachable" if out else "")
 
 
 def _done(rows: list[Row]) -> str:
@@ -135,7 +145,10 @@ def section(rows: list[Row]) -> list[str]:
     failed = [
         r
         for r in rows
-        if not TASKS[r["scenario_id"]].private and not _ok(r) and is_valid_outcome(r["outcome"])
+        if not TASKS[r["scenario_id"]].private
+        and not _ok(r)
+        and _reachable(r)
+        and is_valid_outcome(r["outcome"])
     ]
     if failed:
         out += ["", "What failed:", ""]

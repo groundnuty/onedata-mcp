@@ -75,7 +75,7 @@ from benchmark.k2val.tasks import state as task_state
 from benchmark.k2val.tasks.model import Where
 from benchmark.k2val.tasks.private import is_private
 from benchmark.k2val.tasks.scripted import SOLUTION, Scripted, reader_alone
-from benchmark.k2val.tasks.verdict import flags_of, task_record, without_result
+from benchmark.k2val.tasks.verdict import flags_of, out_of_reach, task_record, without_result
 
 TOOL_RESULT_CAP = 8 * 1024
 # A dispatch that ends without an answer for one of these reasons is a cap reached.
@@ -422,8 +422,13 @@ async def run_trial(
         rec_app.private = is_private(scenario.id)  # type: ignore[attr-defined]  # no session files
         if conf.is_fake:
             where = Where(directory, local_name, owner_name, (task or {}).get("values") or {})
+            for_good = {top for end in (task or {}).get("ends") or () for top in end["for_good"]}
             rec_app.scripted = Scripted(  # type: ignore[attr-defined]
-                scenario.task, where, deps.script
+                scenario.task,
+                where,
+                deps.script,
+                frozenset(for_good),
+                out_of_reach=bool(task) and out_of_reach(task),
             )
         if surfaces is not None and (sha := held_surface(cfg, tools)):
             # a server that such a leg starts itself must list what the pass took
