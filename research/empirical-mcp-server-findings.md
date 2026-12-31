@@ -13130,3 +13130,26 @@ are not in it: "Onedata knows no attribute 'author'. The names it allows are: â€
 Onedata's own form and is not counted.
 
 **Decision:** Fixed: a fact in the refusal. Whether a model then asks rightly is not measured.
+
+## M-249. The site question cannot be turned off
+
+**Surface:** `schedule_file_replication`, `add_file_qos_requirement`.
+
+**Behaviour:** the question before data go to a site that their metadata do not name came in 16
+stored trials where the user had allowed the copy, and 7 of them failed; in the 9 where a file had
+to stay, it stayed. A server whose data may go anywhere had no way to be without it.
+
+**Why this matters:** the setting that fits one site does not fit all.
+
+**How it was found:** a reading of the stored failures.
+
+**Root cause:** a fixed behaviour.
+
+**Change:** `ONEDATA_MCP_SITE_QUESTION` = `on` (unset) or `off`. With `off` no metadata are read for
+the question and no answer speaks of sites in them, not even that nothing was checked. A value that
+is neither stops the server at the start. Unset, nothing changes.
+
+**What it gives up:** data go to a site that their metadata leave out, without a question, and data
+that have left cannot be called back.
+
+**Decision:** Fixed: a setting, on unless it is turned off. No model was run.
