@@ -18,6 +18,7 @@ from pytest_httpx import HTTPXMock
 
 from onedata_mcp.api import files as files_api
 from onedata_mcp.modules import files
+from onedata_mcp.session_memory import SessionMemory
 from onedata_mcp.tool_call import ToolCalls
 from test.unit.k2val.fakefed import LOCAL_ID, OWNER_ID, FakeFed, Node, error
 from test.unit.object_ids import file_id
@@ -127,4 +128,27 @@ async def test_data_that_lies_elsewhere_is_not_brought_here(client: Client, fed:
     """A provider asked for content it does not hold copies it there, against a file that stays."""
     fed.hold(OWNER_ID)
     assert await _refused(client, "92.5\n") == _said(False)
+    assert fed.reads() == 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("provider", [LOCAL_ID, OWNER_ID], ids=["held here", "held elsewhere"])
+async def test_after_a_lost_answer_too_only_what_is_held_here_is_read(
+    fed: Fed, provider: str
+) -> None:
+    """The comparison of `_file_after_lost_answer`: none where the data lie elsewhere."""
+    fed.hold(provider)
+    held = HELD if provider == LOCAL_ID else False
+    assert await files_api._entry_with_content(FILE, HELD) == (FID, "REG", len(HELD), held)
+    assert fed.reads() == int(provider == LOCAL_ID)
+
+
+@pytest.mark.asyncio
+async def test_where_a_call_aimed_data_elsewhere_is_not_brought_here(fed: Fed) -> None:
+    """An earlier call was to put something there: still no read that would move data."""
+    fed.hold(OWNER_ID)
+    memory = SessionMemory()
+    memory.put(files_api._AIMED, "sp/d", True, files_api._monotonic())
+    said = await files_api.file_exists_message(memory, FILE, HELD)
+    assert "has no record that you made it" in said and SAME not in said
     assert fed.reads() == 0

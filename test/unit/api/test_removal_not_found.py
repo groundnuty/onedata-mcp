@@ -9,6 +9,7 @@ import pytest
 from fastmcp import Client, FastMCP
 from pytest_httpx import HTTPXMock
 
+from onedata_mcp.api.qos import _NOT_WHETHER_SET
 from onedata_mcp.inputs import InputNames
 from onedata_mcp.modules import qos as qos_module
 
@@ -64,4 +65,5 @@ async def test_a_not_found_removal_claims_only_that_no_such_requirement_exists_n
     assert result.is_error is True
     text = "\n".join(c.text for c in result.content if hasattr(c, "text"))
     head = text.removeprefix("Error calling tool 'remove_qos_requirement': ").split(" [")[0]
-    assert head == f"No QoS requirement with id '{value}' exists now. {WHERE}"
+    # it has looked at no file, and so claims nothing about one (M-252)
+    assert head == f"No QoS requirement with id '{value}' exists now. {_NOT_WHETHER_SET}"

@@ -232,11 +232,12 @@ def _assert_failure_with_the_hint_that_fits(text: str, qos_id: str) -> int:
     status = _status_of(text)
     assert status in UNKNOWN_ID_STATUSES, f"unexpected status {status}: {text}"
     assert "Not allowed" not in text, text
-    assert WHERE in text, text
     if '"notFound"' in text or '"enoent"' in text:
         assert f"No QoS requirement with id '{qos_id[:80]}" in text, text
         assert "exists now" in text, text
+        assert "keys of `requirements` in the QoS summary" in text, text
     else:
+        assert WHERE in text, text
         assert f"Onedata answered {status} without saying the requirement is missing" in text, text
         assert "exists now" not in text, text
     return status

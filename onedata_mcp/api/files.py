@@ -1640,15 +1640,22 @@ async def _id_at(path: str) -> str | None:
 
 
 async def _entry_with_content(path: str, data: bytes) -> Any:
-    """What is at `path`: its id, type and size, and the content of a regular file that may hold
-    `data`, None when it is not read (too large, or not as many bytes). None when nothing is."""
+    """What is at `path`: its id, type and size, and the content of a regular file of as many
+    bytes as `data`: False where the provider asked does not hold it whole, since a read would bring
+    it there; None where it is not read for its size. None in place of all four when nothing is."""
     file_id = await _id_at(path)
     if file_id is None:
         return None
-    there = await get_file_attributes(file_id, attributes=["type", "size"])
+    asked = ["type", "size", "isFullyReplicatedLocally"]
+    there = await get_file_attributes(file_id, attributes=asked)
     size, held = there["size"], None
-    if there["type"] == "REG" and size == len(data) <= OWN_FILE_MAX_BYTES:
-        held = await download_file(file_id)
+    if there["type"] == "REG" and size == len(data):
+        if not data:
+            held = data  # nothing to read
+        elif there.get("isFullyReplicatedLocally") is not True:
+            held = False
+        elif size <= OWN_FILE_MAX_BYTES:
+            held = await download_file(file_id)
     return file_id, there["type"], size, held
 
 
@@ -1680,6 +1687,13 @@ async def _file_after_lost_answer(
         lost_writes.made(error, f"the file is there, with {same}. Do not create it again.")
         return file_id
     what = _KINDS_SHOWN.get(kind, kind) if kind != "REG" else f"a file of {byte_count(size)}"
+    if held is False:  # not compared: neither this call's file nor another's can be claimed
+        raise lost_writes.told(
+            error,
+            f"It is not known whether this call created the file: {lost_writes.why(error)}. There "
+            f"is {what} at {shown}; this provider does not hold it whole, so its content was not "
+            "compared. This tool never overwrites: tell the user what is there.",
+        ) from error
     raise lost_writes.told(
         error,
         f"The file was not created as asked: {lost_writes.why(error)}, and the server found "

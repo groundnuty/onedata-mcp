@@ -116,18 +116,28 @@ async def test_an_unknown_id_tells_the_model_where_the_ids_are(
 
     assert result.is_error is True
     assert f"No QoS requirement with id '{QID}' exists" in text
-    assert WHERE in text
+    # says where the ids are, and nothing about a file that it has not looked at (M-252)
+    assert "That does not say whether a rule is set. The ids are the keys of `requirements`" in text
     assert HOST not in text
 
 
 @pytest.mark.asyncio
-async def test_a_path_is_refused_without_a_request(qos_mcp: FastMCP, httpx_mock: HTTPXMock) -> None:
+async def test_a_path_that_is_not_there_is_refused_after_one_look(
+    qos_mcp: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    httpx_mock.add_response(  # M-252: the server looks at the path in the id's place
+        method="POST",
+        url=re.compile(rf"https://{HOST}/api/v3/oneprovider/lookup-file-id/.+"),
+        status_code=400,
+        json={"error": {"id": "posix", "details": {"errno": "enoent"}}},
+    )
+
     result, text = await _call(qos_mcp, "/space/logs/log_20200107.dat")
 
     assert result.is_error is True
     assert "is a path, not a QoS requirement id" in text
     assert WHERE in text
-    assert httpx_mock.get_requests() == []
+    assert [r.method for r in httpx_mock.get_requests()] == ["POST"]
 
 
 @pytest.mark.asyncio
@@ -296,8 +306,8 @@ async def test_the_summary_carries_replicas_num_from_25_0s_replicas_num(
 
 
 NO_REQUIREMENT = (
-    "No QoS requirement applies to this file (inherited ones included); "
-    "'fulfilled' here says nothing about where its data are."
+    "No QoS requirement applies to this file (inherited ones included), so there is no rule "
+    "to remove from it; 'fulfilled' here says nothing about where its data are."
 )
 
 
