@@ -112,9 +112,10 @@ this session", and a small model may take that for the count of its batch. Turn 
 `ONEDATA_MCP_COUNT_MARKED=off` where one connection carries several batches. One connection for
 each conversation makes the number right as well.
 
-**From a scripted long run** (60 files over one connection, several conversations, no crash): nothing
-that was remembered helped a later conversation. What the server remembers of a session's own files
-is of use where the agent is restarted and goes on over the same connection.
+**From long runs** (`design/71-one-long-job.md`): where nothing is ordered twice, nothing that was
+remembered helped a later conversation. What the server remembers of a session's own files is of use
+where the agent is started again and goes on over the same connection. There, one run each way, it
+made the difference whether a model took its own results for somebody else's.
 
 ### What does not depend on it
 
@@ -321,8 +322,9 @@ may before its 5 s ran out. So after a long job, the first deletions past the ke
 
 ## Not tested
 
-- A long job. The recorded evaluation trials are short (a median of 3 tool calls, at most 152).
-  No agent has been run for hours, or over thousands of files, with any of these settings.
+- A long job by more than one model: one has done 1,200 files, once, over one connection and with
+  the memory set to the whole session (`design/71-one-long-job.md`). The other recorded evaluation
+  trials are short (a median of 3 tool calls, at most 152).
 - Limits raised above their unset values against a live federation; the settings themselves have
   unit tests over a fake one.
 - Directories of more than 5000 files, and directories with directories in them.
