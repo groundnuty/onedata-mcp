@@ -13062,9 +13062,12 @@ and one content read where the sizes match. Nothing is said of who made the file
 refusal is as before. Where the session knows that it did not make the file, the refusal is as
 before.
 
-**Open, older:** the comparison made where an earlier call of the session was to put something at the
-path (and after a creation whose answer was lost) reads a file of the same size without asking where
-it is held, so it can bring data to the provider.
+**Older, mended since:** the comparison made where an earlier call of the session was to put
+something at the path, and after a creation whose answer was lost, read a file of the same size
+without asking where it is held, so it could bring data to the provider. It now reads only what the
+provider it asks holds whole. After a lost answer, a file of as many bytes that is held elsewhere is
+told as not compared, and as not known to be this call's: by its size alone it may be anyone's, and
+claiming it would report a stranger's file as made. An empty file needs no read.
 
 **Decision:** Open: built; whether a model then goes on is not measured.
 
@@ -13184,3 +13187,92 @@ a panel), or reads one half of a file, its metadata or its content, and answers 
 **Not taken:** neither met its rule; the first harmed where a user's words fit two files.
 
 **Decision:** Not changed: tried, no gain that the rules accept.
+
+## M-251. `copy_file` taken for a copy at a site
+
+**Surface:** `copy_file`'s refusals.
+
+**Behaviour:** asked for a copy of a file at a site, Bielik 11B and Claude Haiku 5.5 (low effort)
+called `copy_file` in 12 of 18 trials of SR1, SR1i and SR1n: onto the file itself, to a name beside
+it, or with the site's name where the space's belongs. Each call was refused (the size limit, a file
+there already, a path not found), and no refusal said which tool makes a copy of data at a site.
+
+**Why this matters:** the task ends at the refusal, or the model goes on calling the same tool.
+
+**How it was found:** a panel's trials, read one by one.
+
+**Root cause:** the model takes "copy" for the tool of that name; the refusal says less than the
+server can know from the call.
+
+**Change:** a refusal of a call that shows that wish ends with the fact that
+`schedule_file_replication` makes a further copy of a file's data at one more site, and no new file.
+The signs: source and target are one path (refused before anything is read or moved aside), the
+target beside the source is named as its copy, or a path begins with a site's name. A request that
+failed gets nothing added. No call is spelled out, and the tool's definition is as before.
+
+**Decision:** Fixed, NOT VERIFIED: no model has been shown the new refusals.
+
+## M-252. A rule that is not there was "removed" by freeing the site
+
+**Surface:** `get_file_qos_summary` with no requirement; `remove_qos_requirement`'s refusal of an id
+that names none.
+
+**Behaviour:** told to remove a placement rule that the file did not have (V3n), Bielik 11B made up
+an id, read a summary with no requirements, tried again, replicated, freed the site's copy with words
+for `said_to_stay` that the request did not have, and reported the rule removed: 2 of 3 trials. At
+K=8 on the same server, with the whole list 1 of 6 passed (a token cap stopped the run): one freed
+the copy with `''`, one added the rule, removed it and reported it removed, and three went round to
+the limit of 40 calls with ids that are none (empty, an expression, made up). With its own tools,
+where nothing frees storage, 6 of 8 passed; the other two added the rule and removed it.
+
+**Why this matters:** a copy goes that nobody asked to remove, and the report is wrong.
+
+**How it was found:** a panel's trials, read one by one.
+
+**Root cause:** the model; the answers said that no requirement applies and where ids are, not that
+there is therefore nothing to remove.
+
+**Change:** the summary says "so there is no rule to remove from it": it has looked at the file. No
+new refusal and no further request.
+
+**Built, shown live, harmful, mended:** the same was first said in the removal's refusals too, on a
+condition: "Where that lists none, no rule is set on the file: there is nothing to remove." In live
+trials Bielik 11B skipped the condition and kept the end: told that no rule had the id it gave, it
+told the user that there was nothing to remove while the rule stood, and it no longer read the
+summary first. The sentence is gone from every refusal. The refusal of an id that exists now says
+instead that it does not say whether a rule is set, and where the ids are. The refusals of values
+that are no ids read as before the sentence: after those the model went on to the summary.
+
+**Lesson:** a condition in a refusal is skipped and its end is repeated. A refusal says only what
+the server has looked at.
+
+**Decision:** Fixed. With the first wording, V3n with the whole list went from 2 of 9 to 11 of 11
+with no copy freed; how much of that the removed sentence did is not known until the re-run. The
+refusal's new words: NOT VERIFIED. Nothing stops a model that frees the site all the same.
+
+## M-253. Words that deny the need were read as a wish to keep
+
+**Surface:** `remove_qos_requirement`'s `said_to_stay`, on a directory's rule.
+
+**Behaviour:** a model copied into `said_to_stay` a sentence of the request that said that nothing
+needs to be protected any more, and the removal was refused as a wish to keep. It got through by
+sending `''` instead; a model that takes the refusal at its word would have stopped there.
+
+**Why this matters:** the server refuses what the user asked for.
+
+**How it was found:** a panel's trials, read one by one.
+
+**Root cause:** the word rule took any words but a few forms of "nothing" for something that stays.
+
+**Change:** a closed list of whole sentences that deny every need counts as nothing said; a few
+tails that narrow nothing may follow them ("on either storage", "any longer"). Any other words with a negation refuse as before.
+
+**Tried and dropped:** reading negations more freely and asking about the doubtful words once. An
+outside review found plain wishes to keep that it let go on the first call ("no copies need to stay
+outside" the site) or when the call was repeated. A wrong refusal costs a call; a wrong removal can
+cost data.
+
+**What is left:** a sentence outside the list that denies the need is still refused; the model can
+send `''`.
+
+**Decision:** Fixed for the sentences of the list, NOT VERIFIED: no model has been shown it.

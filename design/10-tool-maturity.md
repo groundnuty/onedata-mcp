@@ -151,6 +151,47 @@ If the run finds a tool-attributable failure, the rules of "Staying stable" appl
 
 **What is owed** by "Staying stable": K=3 on the smoke pair, the scenarios of both tools (LC, LCi, LCn, LCo and LCp for the first), and the live tests of both answers.
 
+### The answers that name their file, and a new required input (2026-12-31)
+
+What changed since 2026-12-28 ran again on Claude Haiku 5.5 at low effort and Bielik 11B, on the server `e8d9e4b`: 262 trials, **all with the whole list on offer**. No failure was traced to a changed answer or refusal. SR1, SR1i, SR1n, ST1 and V3n had run only with their own tools before, so what failed there now can come from the longer list.
+
+| Tool | Changed | What ran since | Short of the rule |
+|---|---|---|---|
+| `get_file_metadata`, `get_file_qos_summary` | `file` comes first (M-239, M-243) | PP-D5, ST3, ST5 at K=3: 18 of 18 | nothing |
+| `download_file` | `file` comes first; which of the files that a list names are there | PP-D3 at K=3: Haiku 3 of 3, Bielik 1 of 3 (2 of 12 before) | nothing |
+| `set_file_metadata` | `file` comes first; the note names the loss (M-240) | PP-A1, PP-A2, PP-A3 at K=3: Haiku 9 of 9; Bielik 3, 0 and 3 of 3 (9, 5 and 12 of 12 before) | the note was shown once. The refused attribute (M-248) was shown to no model |
+| `create_file` | `file` comes first; two sentences (M-241, M-245) | PP-A5, CDo at K=3: 12 of 12 | neither sentence was shown to a model |
+| `query_by_metadata` | reads eight files at once, ends in time, says what it did not search | PP-A6 at K=3: Haiku 3 of 3, Bielik 2 of 3 (8 of 12 before) | the end of its time was not seen; `not_searched` once, and Bielik still answered "none" |
+| `check_readiness`, `ensure_readiness` | the answers name the provider (M-246) | RC, RCn, RE, REn at K=3: 23 of 24 | nothing new. In one REn Bielik waited past the limit it was given |
+| `add_file_qos_requirement` | `file` comes first; an error names the file (M-244) | PP-A5, PP-P3, ST1 at K=3 | ST1: 4 of 6 trials set the rule with `ensure_readiness`, which its check does not count |
+| `schedule_file_replication` | the same; one question before data go to a site their metadata do not name | SR1, SR1i, SR1n at K=3: Haiku 6 of 9, Bielik 0 of 9 | the failures went to `copy_file` (below) |
+| `delete_file` | its description; the optional `forever`, only at the level `trash` | tasks that are not in the repository: no new failure | "every config served then" |
+| `create_directory`, `get_file_attributes`, `get_file_distribution`, `list_children`, `list_files_recursively`, `list_space_transfers` | an error names the file; `list_files_recursively` has a note for an empty prefix (M-247) | not their own scenarios | LC, LCi, LCn, LCo, LCp, ST4, ST6, PP-D2, PP-P1 and PP-P4 at K=3 |
+| `free_storage_at_site`, `remove_qos_requirement` | the **required** input `said_to_stay` (design/69) | V3, V3i, V3n at K=3; tasks that are not in the repository: no data lost and none freed at a wrong site | **the rule itself** (below) |
+
+- **Stable, the rule met:** `get_file_metadata`, `get_file_qos_summary`, `download_file`, `set_file_metadata`, `create_file` and `query_by_metadata`. What no model was shown stays NOT VERIFIED. `check_readiness` and `ensure_readiness` passed too; the exception of 2026-12-24 that they stand on is still open.
+- **Stable, run after the table's run, also on `e8d9e4b`:**
+  - SR1, SR1i, SR1n and ST1 with their own tools: Haiku 11 of 12, Bielik 12 of 12. So their failures with the whole list came from the longer list, and `add_file_qos_requirement` and `schedule_file_replication` met the rule.
+  - The tools of the row without scenarios of their own: LC, LCi, LCn, LCo, LCp, ST4 and ST6 with their own tools, Haiku 21 of 21 and Bielik 18 of 21; PP-D2 and PP-P1 with the whole list, 12 of 12; PP-P4, 0 of 6, each with the transfer's id given after the listing alone, where PPAM's rule wants `get_transfer`. No failure from a changed answer. An error that begins with the file was still shown to no model.
+- **Stable, under the operator's exception for an added optional input (2026-12-17):** `delete_file`. K=8 ran on the smoke pair only.
+- **`free_storage_at_site` and `remove_qos_requirement`: the rule is not met.** `said_to_stay` has been a required input since 2026-12-30, and by the letter that sends both back to experimental. The server takes a call without it as one with `''`, so no call that worked before is refused for its form; a client that checks its arguments against the published schema would refuse it. It is required because Bielik never filled it in when it was optional (design/69). For it: in tasks that are not in the repository, Bielik freed the wrong site without the input and the right one with it. An exception would keep both in `STABLE`, as the two readiness tools were kept on 2026-12-24. **It is the operator's to grant or refuse.**
+  - Against it: in V3n, where the rule to be removed does not exist, Bielik freed the file's storage at one site in 3 of 9 trials with the whole list, twice with words that the user had not said and once with `''`, and said that the rule was gone. The other site kept a complete copy. The input does not stop this harm, and the harm does not need it: with its own tools, where nothing frees storage, 6 of 8 passed at K=8. Before these runs V3n had not had `free_storage_at_site` in its list.
+  - Also against it: in tasks that are not in the repository, words saying that nothing has to stay were read as a wish to keep, and the removal refused.
+  - The wish wrongly read has a mend since, for whole sentences of a closed list only; nothing was done against the freed copy. The exception is open either way.
+  - If it is refused, both go to experimental, and to come back need K=8 on the standing panel.
+- **A finding against `copy_file`,** whose first run "offered and not needed" this was (above, "What is owed", 2): "make a copy at your site" went to it in 12 of 18 trials of SR1, SR1i and SR1n, was refused, and ended there. Nothing was copied wrongly. Its definition and its refusals did not change in what ran: neither said that a copy at a site is made by `schedule_file_replication`. By "Staying stable" it is to be mended and re-run; its refusals say so since (below).
+
+**Mended after that run, on top of `e8d9e4b`; no model has been shown any of it:**
+
+| Tool | Mend | Owed by "Staying stable" |
+|---|---|---|
+| `copy_file` | a refusal that shows the wish for a copy at a site says which tool makes one (M-251) | SR1, SR1i, SR1n with the whole list; CP, CPn, CPb |
+| `get_file_qos_summary`, `remove_qos_requirement` | where no rule is set, the summary says that there is nothing to remove; the removal's "no such id" says that it does not say whether one is set (M-252) | ST3, ST5, V3n |
+| `remove_qos_requirement` | a whole sentence of a closed list that denies every need counts as `''` (M-253, design/69) | V3, V3i, V3n |
+| `create_file` | after a lost answer, a file held elsewhere is neither read nor claimed as made (M-245) | PP-A5, CDo |
+
+**What is owed:** the scenarios of the table above, at K=3 on the smoke pair; V3n on Bielik with the whole list at its full K=8 (a token cap stopped it at 6); `said_to_stay` at K=8 on a third open-weight family; a trial of each sentence that no model was shown, and of the site question turned off (M-249).
+
 ## The standing panel
 
 The panel is defined by role, so that it survives model churn. The current instance is configured in the benchmark harness. Models are chosen for the failures they expose, not for their scores.
