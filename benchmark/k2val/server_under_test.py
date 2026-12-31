@@ -264,9 +264,15 @@ class CheckoutServer(McpHttpServer):
         base_dir: Path | None = None,
         gates: Iterable[str] = (),
         protection: str | None = None,
+        memory_log: Path | None = None,
     ) -> None:
         super().__init__(
-            Path(config_path).absolute(), tools, scratch, gates=gates, protection=protection
+            Path(config_path).absolute(),
+            tools,
+            scratch,
+            gates=gates,
+            protection=protection,
+            memory_log=memory_log,
         )
         self.server = server
         self.preview = preview
