@@ -5,7 +5,8 @@ import sys
 from fastmcp import FastMCP
 
 from onedata_mcp import limits, same_metadata, session_memory
-from onedata_mcp.api import trash
+from onedata_mcp.answers import FileNamedInErrors
+from onedata_mcp.api import named_sites, trash
 from onedata_mcp.config import get_node_names
 from onedata_mcp.experimental import experimental_enabled
 from onedata_mcp.inputs import InputNames
@@ -99,6 +100,8 @@ def _create_onedata_mcp_server() -> FastMCP:
     )
     if not same_metadata.count_marked():
         logger.info("Files marked alike are not counted")
+    if not named_sites.asked():
+        logger.info("The question before data go to a site their metadata do not name is off")
     if given := limits.check():
         logger.info("Limits set: %s", ", ".join(f"{k}={v}" for k, v in given.items()))
 
@@ -119,6 +122,9 @@ def _create_onedata_mcp_server() -> FastMCP:
     mcp.add_middleware(TracingMiddleware())
     # An input the tool does not have is answered with the ones it has (M-133, design/43).
     mcp.add_middleware(InputNames())
+    # An error about one file names it, whoever refused (M-244): not one about the inputs' names,
+    # which the middleware outside answers.
+    mcp.add_middleware(FileNamedInErrors())
     # A read that got no answer is made once more, within a tool call (M-141, design/44).
     mcp.add_middleware(ToolCalls())
 

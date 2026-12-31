@@ -11,6 +11,7 @@ from fastmcp import Context, FastMCP
 from mcp.shared.exceptions import McpError
 from pydantic import BeforeValidator, Field, WithJsonSchema
 
+from onedata_mcp.answers import about_file
 from onedata_mcp.api import json_text, names_there, trash
 from onedata_mcp.api.files import (
     _ID_HEADER_ZEROS,
@@ -377,6 +378,17 @@ async def _listed_by_prefix(
     elif not _names_nothing(await listed(literal, token=None, limit=1)):
         return await listed(literal), None
     return await listed(None), PREFIX_READ_AS
+
+
+def _nothing_begins_with(prefix: str) -> str:
+    """The note of a whole listing that a prefix left empty (M-247): a model that took `prefix` for
+    the start of a file's name made the same call 37 times, and one gave it a star."""
+    said = (
+        f"No file found whose path below this directory begins with {json.dumps(prefix)}. prefix "
+        "is compared with the whole path, such as sub/name.txt, from its start: a file in a "
+        "subdirectory is not found by its name."
+    )
+    return f'{said} "*" is no pattern here.' if "*" in prefix else said
 
 
 def _with_files_only_note(result: Any) -> Any:
@@ -964,6 +976,9 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
                         if isinstance(rel, str) and not rel.startswith("/"):
                             entry["path"] = f"{prefix_path}/{rel.lstrip('/')}"
         result = _with_files_only_note(result)
+        whole = token is None and start_after is None and isinstance(result, dict)
+        if prefix and whole and read_as is None and _names_nothing(result):
+            result["note"] = _nothing_begins_with(_prefix_of(*_checked_prefix(prefix)))
         if read_as is not None and isinstance(result, dict):
             result["read_as"] = read_as  # said only when the prefix was read the other way
         return with_token_read_as(result, token_read_as)
@@ -993,8 +1008,15 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         given = file_id_or_path
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
         # M-239: the answer names its file first, so that several answers of one round can be told
-        # apart: by its path, or where the read gave none, by what the caller gave
+        # apart: by the path the call gave; for an id, by the path the read gives, else the id
         about: dict[str, str] = {}
+
+        def named() -> str:
+            # a path as given: the read's may be another name of the same file, a hard link
+            if file_id_or_path.startswith("/"):
+                return file_id_or_path
+            return about.get("path", given)
+
         if first is not None:  # M-159: the server cuts the text and says what it gives
             raw, size = await read_start_of_file(
                 file_id_or_path, bytes_needed(first), copied_id=True, about=about
@@ -1002,7 +1024,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             answer, all_given = start_of_text(raw, size, first)
             if all_given:  # a cut is no reading of the file: a copy is compared with whole ones
                 remember_read(session_memory(ctx), file_id_or_path, raw)
-            return {"file": about.get("path", given), **answer}
+            return {"file": named(), **answer}
         # M-10, M-86: the size and the final newline, counted from the bytes
         raw, content_type = await download_file_with_meta(
             file_id_or_path, copied_id=True, about=about
@@ -1011,7 +1033,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         remember_read(session_memory(ctx), file_id_or_path, raw)
         # The facts first: a small model then copies the last newline more often (M-86, design/42)
         answer = {
-            "file": about.get("path", given),
+            "file": named(),
             **_content_facts(raw),
             "content": content,
             "content_type": content_type,
@@ -1170,7 +1192,8 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             last["note"] = EMPTY_CONTENT
         if content.endswith("\\n"):
             last["note"] = " ".join(filter(None, [last.get("note"), ENDS_IN_BACKSLASH_N]))
-        return {**first, "fileId": file_id, **_content_facts(data), **last}
+        # what a copy lost stays first (M-86)
+        return {**first, "file": path, "fileId": file_id, **_content_facts(data), **last}
 
     @mcp.tool(name="create_directory", annotations=ADDS_ONCE)
     async def mcp_create_directory(
@@ -1257,7 +1280,8 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         get_file_attributes with metadata-related attributes.
         """
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
-        return await get_file_metadata(file_id_or_path, metadata_types, copied_id=True)
+        found = await get_file_metadata(file_id_or_path, metadata_types, copied_id=True)
+        return about_file(file_id_or_path, found)
 
     @mcp.tool(name="set_file_metadata", annotations=REPLACES_OR_REMOVES)
     @writes_file_id("file_id_or_path")
@@ -1329,8 +1353,8 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             if gate_on(NAME_DIRECTORY_FILES):
                 what, how = await _about_a_directory(file_id_or_path)
                 note = " ".join(part for part in (what, written.get("note", ""), how) if part)
-            return {**written, "note": note}
-        return written
+            written = {**written, "note": note}
+        return about_file(file_id_or_path, written)
 
     @mcp.tool(name="get_file_distribution", annotations=READS)
     @reads_file_id("file_id_or_path")

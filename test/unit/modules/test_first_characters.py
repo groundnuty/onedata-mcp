@@ -102,7 +102,9 @@ async def _read(client: Client, first: object = None, **extra: object) -> dict:
 
 
 async def _create(client: Client, content: str, path: str = "/space/copy.txt") -> dict:
-    return (await client.call_tool("create_file", {"path": path, "content": content})).data
+    answer = dict((await client.call_tool("create_file", {"path": path, "content": content})).data)
+    assert answer.pop("file") == path  # M-243
+    return answer
 
 
 # --- what the tool publishes ---------------------------------------------------------------------

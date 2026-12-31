@@ -5,6 +5,7 @@ from typing import Any, Literal, Optional
 from fastmcp import Context, FastMCP
 from pydantic import Field
 
+from onedata_mcp.answers import about_file
 from onedata_mcp.api.files import _require_complete_id, get_file_attributes
 from onedata_mcp.api.site_storage import free_storage_at_site
 from onedata_mcp.api.spaces import SPACE_ID_DOC, resolve_space_argument, with_space_read_as
@@ -193,7 +194,7 @@ def register_module(mcp: FastMCP) -> None:
         """
         # The target's blocks are read by the tool itself (M-63, design/12): models stopped
         # after scheduling and relayed the instruction to re-check them to the user (M-49).
-        return await schedule_file_replication(
+        scheduled = await schedule_file_replication(
             file_id_or_path,
             target_provider_id,
             check_providers=True,
@@ -201,6 +202,7 @@ def register_module(mcp: FastMCP) -> None:
             look=True,
             memory=session_memory(ctx),
         )
+        return about_file(file_id_or_path, scheduled)
 
     @mcp.tool(
         name="free_storage_at_site",

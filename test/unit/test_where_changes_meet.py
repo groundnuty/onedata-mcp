@@ -22,6 +22,7 @@ from onedata_mcp.small_model_gates import GATES_ENV
 from onedata_mcp.tool_call import NOTHING as NOTHING_CHANGED
 from test.unit.api import test_readiness as readiness_tests
 from test.unit.modules import test_complete_own_file as own_file
+from test.unit.named import unnamed
 from test.unit.test_copied_ids import ID, MEANT, PATH, READ, SLIP, Fed
 
 clock = readiness_tests.clock
@@ -49,7 +50,7 @@ async def _call(client: Client, tool: str, **arguments: Any) -> tuple[bool, Any]
     result = await client.call_tool(tool, arguments, raise_on_error=False)
     text = "".join(c.text for c in result.content)
     if result.is_error:
-        return True, text.removeprefix(f"Error calling tool '{tool}': ")
+        return True, unnamed(text.removeprefix(f"Error calling tool '{tool}': "), arguments)
     return False, json.loads(text)
 
 
@@ -142,13 +143,14 @@ async def test_a_summary_of_a_miscopied_id_says_what_is_met_first_and_the_id_las
 
     assert not failed
     order = [
-        *("note", "summary", "expressions"),
+        *("note", "file", "summary", "expressions"),
         *("status", "requirements", "requirements_flat", "read_as"),
     ]
     assert list(got) == order
     assert got["note"].startswith(f"Fulfilled: {Ruled.MET} (geo=EU, 2 copies).")
     assert got["summary"] == "The 2 requirements on it ask for 1 to 2 copies each."
     assert got["read_as"] == READ.format(field="file_id_or_path")
+    assert got["file"] == ID  # the id it was read as, not the one that was miscopied (M-243)
 
 
 @pytest.mark.asyncio

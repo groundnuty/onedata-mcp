@@ -27,6 +27,7 @@ from onedata_mcp.session_memory import KEPT_S, SessionMemory
 from onedata_mcp.tool_maturity import ALL_KNOWN
 from test.unit.k2val.fakefed import LOCAL_HOST, ZONE_HOST
 from test.unit.k2val.whole_ids import SPACE, whole_id_of
+from test.unit.named import unnamed
 
 HERE = Listing("list_children", "token", "sp/d", None)
 # as 25.0 writes them: long, and nearly the same from page to page
@@ -275,7 +276,8 @@ async def test_without_the_token_in_memory_the_refusal_says_what_to_do(
         await client.call_tool(tool, {**arguments, "limit": 10, field: _changed(ONE, 60)})
     most = 1000 if tool == "list_space_transfers" else 100  # what its `limit` allows
     hint = failed_on_token(10, most)
-    assert str(refused.value).startswith(f"Error calling tool '{tool}': {hint} [")
+    own = str(refused.value).removeprefix(f"Error calling tool '{tool}': ")
+    assert unnamed(own, arguments).startswith(f"{hint} [")
     # the way on that it names, which needs no token, is one that every one of these tools takes
     assert f"make the same call without it and with limit={most}:" in hint
     largest = {**arguments, "limit": most}

@@ -19,6 +19,7 @@ from benchmark.k2val.app import build_app
 from onedata_mcp.api import files, lost_writes, qos, readiness, transfers, trash
 from test.unit.k2val.fakefed import LOCAL_HOST, LOCAL_ID, ZONE_HOST, FakeFed, Node, error
 from test.unit.k2val.whole_ids import SPACE, whole_id_of
+from test.unit.named import unnamed
 
 Refusal = Callable[[httpx.Request], bool]
 
@@ -168,7 +169,7 @@ async def call(client: Client, tool: str, **arguments: Any) -> tuple[bool, Any]:
     result = await client.call_tool(tool, arguments, raise_on_error=False)
     text = "\n".join(c.text for c in result.content).removeprefix(f"Error calling tool '{tool}': ")
     if result.is_error:
-        return True, text
+        return True, unnamed(text, arguments)
     try:
         return False, json.loads(text)
     except ValueError:

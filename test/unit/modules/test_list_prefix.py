@@ -888,3 +888,52 @@ def test_an_answer_that_echoes_read_as_is_read_as_before() -> None:
             for answer in (f"{text}\n\n{files}", f"{files}\n\nNote: {text}"):
                 assert po.read(sid, answer, site, corrected=corrected) == plain
     assert po.a1_count(f"{text}\n\ntagged=3") == 3
+
+
+# --- an empty listing says how a prefix matches (M-247) ------------------------------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("is_last", [None, True])
+async def test_an_empty_listing_says_how_the_prefix_matches(
+    httpx_mock: HTTPXMock, files_mcp: FastMCP, is_last: bool | None
+) -> None:
+    httpx_mock.add_callback(Fed([f"{D2}/alpha.txt"], is_last=is_last), is_reusable=True)
+
+    answer = (await _list(files_mcp, parent_id_or_path=DIR, prefix="alpha")).data
+
+    assert answer["files"] == []
+    assert answer["note"] == (
+        'No file found whose path below this directory begins with "alpha". prefix is compared '
+        "with the whole path, such as sub/name.txt, from its start: a file in a subdirectory is "
+        "not found by its name."
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        {"prefix": "d2/"},  # files begin with it
+        {},  # no prefix
+        {"prefix": ""},
+        {"prefix": "alpha", "start_after": "d2/datasets/a"},  # not the whole listing
+    ],
+)
+async def test_else_the_note_is_as_before(
+    httpx_mock: HTTPXMock, files_mcp: FastMCP, arguments: dict[str, Any]
+) -> None:
+    httpx_mock.add_callback(Fed([f"{D2}/alpha.txt"]), is_reusable=True)
+
+    answer = (await _list(files_mcp, parent_id_or_path=DIR, **arguments)).data
+
+    assert answer["note"] == files_module.FILES_ONLY_NOTE
+
+
+@pytest.mark.asyncio
+async def test_a_star_is_said_to_be_no_pattern(httpx_mock: HTTPXMock, files_mcp: FastMCP) -> None:
+    httpx_mock.add_callback(Fed([f"{D2}/alpha.csv"]), is_reusable=True)
+
+    answer = (await _list(files_mcp, parent_id_or_path=DIR, prefix="*.csv")).data
+
+    assert answer["note"].endswith('is not found by its name. "*" is no pattern here.')

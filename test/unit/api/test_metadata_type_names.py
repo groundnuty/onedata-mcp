@@ -82,7 +82,8 @@ async def test_the_getter_reads_the_setters_alias_and_any_case(
 
     assert is_error is False, text
     assert metadata_gets(httpx_mock) == read
-    assert content == {name: {"k": name} for name in read}  # keyed by the type's own name
+    # keyed by the type's own name, after the file (M-243)
+    assert content == {"file": WHOLE, **{name: {"k": name} for name in read}}
 
 
 @pytest.mark.asyncio

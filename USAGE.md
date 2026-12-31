@@ -67,6 +67,7 @@ cp .env.example .env
 | `ONEDATA_MCP_SEARCH_MAX_FILES` | Files whose metadata `find_files_by_metadata` reads in one call, to 10000 (default 1000); one request each, 8 at once. |
 | `ONEDATA_MCP_SEARCH_MAX_S`     | Seconds that `find_files_by_metadata` goes on reading before it answers with what it has, to 3600 (default 45). |
 | `ONEDATA_MCP_SITE_CHECK_FILES` | Files of a directory checked for names of sites before it is copied, to 1000 (default 50). |
+| `ONEDATA_MCP_SITE_QUESTION`    | `on` (default) or `off`: whether the server asks before data go to a site that their own metadata do not name. With `off` they go, and no answer says anything of it. |
 | `ONEDATA_MCP_FREE_MAX_FILES`   | Files that one `free_storage_at_site` call takes on, to 10000 (default 200). |
 | `ONEDATA_MCP_REPLICATION_WAIT_S` | Seconds `schedule_file_replication` may read the target's blocks after scheduling (default and maximum 30; `0` reads once). |
 | `ONEDATA_MCP_QOS_WAIT_S`       | Seconds `add_file_qos_requirement` may read a new requirement's status after adding it (default and maximum 30; `0` reads once). |
