@@ -190,6 +190,7 @@ What changed since 2026-12-28 ran again on Claude Haiku 5.5 at low effort and Bi
 | `get_file_qos_summary`, `remove_qos_requirement` | where no rule is set, the summary says that there is nothing to remove; a removal given a path for the id looks and says so; the "no such id" says that it does not say whether one is set (M-252) | ST3, ST5, V3, V3i, V3n |
 | `remove_qos_requirement` | a whole sentence of a closed list that denies every need counts as `''` (M-253, design/69) | V3, V3i, V3n |
 | `create_file` | after a lost answer, a file held elsewhere is neither read nor claimed as made (M-245) | PP-A5, CDo |
+| `check_readiness`, `ensure_readiness` | a file whose copy at its origin was removed is not one still being written (M-254, design/07); the live test passed | RC, RCn, RE, REn |
 
 **What is owed:** the scenarios of the table above, at K=3 on the smoke pair; V3n on Bielik with the whole list at its full K=8 (a token cap stopped it at 6); `said_to_stay` at K=8 on a third open-weight family; a trial of each sentence that no model was shown, and of the site question turned off (M-249).
 

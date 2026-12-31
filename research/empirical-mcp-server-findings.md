@@ -13314,7 +13314,8 @@ asked site. One changed within them counts as being written, and the answer says
 holds none of it, not that its bytes are incomplete. Where the time cannot be read the file is not
 judged. A site that holds part of the file is as before. One request more, only for such a file.
 
-**Decision:** Fixed, NOT VERIFIED: unit tests only; the live test on the federation
-(`make valfed-owner-freed-live`) is owed. It also settles that Onedata reports an emptied site with
-an entry and no block, and leaves `mtime` as it was.
+**Decision:** Fixed. The live test on the federation (`make valfed-owner-freed-live`, 2026-12-31)
+passed: the emptied site still has an entry, with no block, and freeing it left `mtime` as it was;
+within the minute the answer said that the file had changed lately, after it ready, and
+`ensure_readiness` held it without waiting. NOT VERIFIED with a model.
 
