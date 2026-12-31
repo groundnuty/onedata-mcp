@@ -13037,3 +13037,26 @@ by likeness. The two arms were not run interleaved in time. Bielik's misses were
 named no file.
 
 **Decision:** Fixed: taken by the rule.
+
+## M-245. A refusal that cannot say who made a file can still say what is in it
+
+**Surface:** `create_file`'s refusal of a path that exists.
+
+**Behaviour:** with the session's memory past its time, Gemma 4 31B took nine of its own results,
+each identical to what it was writing, for somebody else's.
+
+**Why this matters:** the job stops, or the model writes beside its own result.
+
+**How it was found:** a long task with a live model.
+
+**Root cause:** the error says less than the server can know.
+
+**Change:** where the session has no record of who made the file, the server compares the content,
+and the refusal says "It holds exactly the content you gave." Only a regular file of the same size,
+of at most 1 MB, that the provider it asks holds whole is read: a provider asked for content that it
+does not hold copies it there, and a file may have to stay where it is. That is one attribute read,
+and one content read where the sizes match. Nothing is said of who made the file, and the rest of the
+refusal is as before. Where the session knows that it did not make the file, the refusal is as
+before.
+
+**Decision:** Open: built; whether a model then goes on is not measured.

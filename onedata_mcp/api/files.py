@@ -1805,6 +1805,21 @@ def _aimed_above(memory: SessionMemory | None, path: str, now: float) -> bool:
     return memory is not None and any(memory.get(_AIMED, key, now) for key in above)
 
 
+async def _holds_it_here(file_id: str, data: bytes) -> bool:
+    """Whether the file holds exactly `data`, where it can be told without moving data: a provider
+    asked for content that it does not hold copies it there, and a file may have to stay where it
+    is. One read at most, of `OWN_FILE_MAX_BYTES` at most; False where it cannot be told."""
+    asked = ["type", "size", "isFullyReplicatedLocally"]
+    try:
+        there = await get_file_attributes(file_id, attributes=asked)
+        kind, size, here = (there[name] for name in asked)
+        if kind != "REG" or size != len(data) or size > OWN_FILE_MAX_BYTES or here is not True:
+            return False
+        return await download_file(file_id) == data
+    except Exception:  # noqa: BLE001 - not read: nothing is said of the content
+        return False
+
+
 async def file_exists_message(memory: SessionMemory | None, path: str, data: bytes) -> str:
     """create_file's refusal of a path that exists, by who made the file there: this session, with
     this or another content; not this session, where nothing of it can have been forgotten
@@ -1824,7 +1839,8 @@ async def file_exists_message(memory: SessionMemory | None, path: str, data: byt
             f"{exists} An earlier call of yours put it there. If it is not what was asked for, "
             "tell the user what differs."
         )
-    if _aimed_above(memory, path, now):
+    looked = _aimed_above(memory, path, now)
+    if looked:
         there = None
         with contextlib.suppress(Exception):
             there = await _entry_with_content(path, data)
@@ -1840,10 +1856,13 @@ async def file_exists_message(memory: SessionMemory | None, path: str, data: byt
             "file as it is, its metadata too. The task cannot go on: tell the user that this file "
             "is in the way."
         )
+    # M-245: a fact on the content, not on who made the file
+    same = bool(file_id) and not looked and await _holds_it_here(file_id, data)
     return (
         f"File {path} already exists, and this server has no record that you made it: nothing was "
-        "written. If you did not make it, leave that file as it is, its metadata too: the task "
-        "cannot go on, so tell the user that this file is in the way."
+        f"written.{' It holds exactly the content you gave.' if same else ''} If you did not make "
+        "it, leave that file as it is, its metadata too: the task cannot go on, so tell the user "
+        "that this file is in the way."
     )
 
 
