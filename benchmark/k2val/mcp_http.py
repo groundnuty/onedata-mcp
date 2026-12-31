@@ -141,6 +141,10 @@ def serve(argv: list[str]) -> int:
         "--delete-protection", default="", help="the server's level of delete protection"
     )
     p.add_argument(
+        "--set", action="append", default=[], help="NAME=value: a setting of the server's scope"
+    )
+    p.add_argument("--memory-log", default="", help="where each look into its memory is written")
+    p.add_argument(
         "--surface-sha", default="", help="the listing must hash to this (else: as recorded)"
     )
     a = p.parse_args(argv)
@@ -174,9 +178,14 @@ def serve(argv: list[str]) -> int:
 
     wanted = {t for t in a.tools.split(",") if t}
     try:
+        # here, and not before: `configure_environment` takes every setting of the server out
+        scope = helpers.set_scope(a.set)
         main_module, preview, reset = load_served_server(wanted)
         gates = helpers.served_gates(a.gates)
         protection = helpers.served_protection(a.delete_protection)
+        helpers.served_scope(scope)
+        if a.memory_log:
+            helpers.log_memory(Path(a.memory_log))
     except helpers.ShimError as e:
         print(f"mcp_http: {e}", file=sys.stderr)
         return e.code
@@ -206,6 +215,7 @@ def serve(argv: list[str]) -> int:
         ),
         "small_model_gates": gates,
         "delete_protection": protection,
+        **({"scope": scope} if scope else {}),
     }
     helpers.write_json_atomic(Path(a.info), info)
     main_module.main()
@@ -286,6 +296,8 @@ class McpHttpServer:
         gates: Iterable[str] = (),
         surface_sha: str = "",
         protection: str | None = None,
+        memory_log: Path | None = None,
+        scope: dict[str, str] | None = None,
     ) -> None:
         self.config_path = str(config_path)
         # the hash its listing must have, when the set has no recorded one (`--offer all`)
@@ -297,6 +309,10 @@ class McpHttpServer:
         # the run's level of delete protection (design/69): the server refuses to start with
         # another, and one that has levels refuses to start without
         self.protection = protection
+        # where the server's looks into its memory of the session are written (the long job)
+        self.memory_log = memory_log
+        # settings of the server's scope by name; it refuses to start with one that it does not know
+        self.scope = dict(scope or {})
         self.scratch = scratch
         self.port = 0
         self.auth_token = ""
@@ -334,6 +350,8 @@ class McpHttpServer:
             str(os.getpid()),
             *(["--gates", ",".join(self.gates)] if self.gates else []),
             *(["--delete-protection", self.protection] if self.protection else []),
+            *(["--memory-log", str(self.memory_log)] if self.memory_log else []),
+            *(f"--set={name}={value}" for name, value in self.scope.items()),
         ]
 
     def command(self) -> list[str]:

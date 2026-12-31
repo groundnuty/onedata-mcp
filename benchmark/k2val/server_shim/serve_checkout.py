@@ -2,7 +2,8 @@
 
     <checkout>/.venv/bin/python -I serve_checkout.py --config <k2val.toml> --checkout <checkout> \\
         --tools a,b --record FILE --info FILE --auth-token-file FILE --refused-log FILE \\
-        [--parent-pid N] [--base-dir DIR] [--preview] [--gates A,B] [--delete-protection LEVEL]
+        [--parent-pid N] [--base-dir DIR] [--preview] [--gates A,B] [--delete-protection LEVEL] \\
+        [--memory-log FILE]
 
 Run by the checkout's own Python, from a scratch directory, by `server_under_test.CheckoutServer`
 (design/21, "The server under test"). It imports NOTHING from the panel (`benchmark`): the
@@ -71,6 +72,7 @@ import sys
 import time
 import tomllib
 import traceback
+import weakref
 from collections.abc import Mapping
 from pathlib import Path
 from urllib.parse import urlparse
@@ -419,6 +421,165 @@ def served_protection(level: str) -> str | None:
     return has
 
 
+# What the server's memory of a session forgets by itself (`session_memory.py`), as published: the
+# log says beside each look what these would have given. A server with settings of its scope keeps
+# some kinds for less, and is asked itself how long that is when nothing is set.
+DEFAULT_KEPT_S, DEFAULT_MAX_KEPT = 600.0, 1000
+
+
+# What a user may set of the server's scope (its design/70), here for a whole run.
+SCOPE_ENV = (
+    "ONEDATA_MCP_MEMORY",
+    "ONEDATA_MCP_MEMORY_ITEMS",
+    "ONEDATA_MCP_SEARCH_MAX_FILES",
+    "ONEDATA_MCP_SEARCH_MAX_S",
+    "ONEDATA_MCP_SITE_CHECK_FILES",
+    "ONEDATA_MCP_FREE_MAX_FILES",
+    "ONEDATA_MCP_COUNT_MARKED",
+)
+
+
+def set_scope(given: list[str]) -> dict[str, str]:
+    """`NAME=value` each, into this process's environment; every other of these is taken out."""
+    asked = dict(pair.partition("=")[::2] for pair in given)
+    if unknown := sorted(n for n, value in asked.items() if n not in SCOPE_ENV or not value):
+        raise ShimError(f"no setting of the server's scope, or without a value: {unknown}")
+    for name in SCOPE_ENV:
+        os.environ.pop(name, None)
+    os.environ.update(asked)
+    return asked
+
+
+def served_scope(asked: dict[str, str]) -> dict[str, str]:
+    """Refused unless the imported server knows each setting: one that does not would run with its
+    own numbers, and the record would name others."""
+    if not asked:
+        return asked
+    try:
+        from onedata_mcp import limits, same_metadata, session_memory
+
+        remembered, known = session_memory.settings(), set(limits.check())
+        same_metadata.count_marked()
+        known.add(same_metadata.COUNT_ENV)
+    except (ImportError, AttributeError):
+        raise ShimError("this checkout has no settings of its scope") from None
+    except ValueError as e:
+        raise ShimError(f"the server refuses a setting of its scope: {e}") from None
+    known |= {SCOPE_ENV[0]} if remembered.seconds is not None else set()
+    known |= {SCOPE_ENV[1]} if remembered.items is not None else set()
+    if missed := sorted(set(asked) - known):
+        raise ShimError(f"the server does not take these settings: {missed}")
+    return asked
+
+
+def log_memory(path: Path) -> None:
+    """Write down every look of the imported server into its memory of a session, one line of JSON
+    each: the kind, the thing as a hash, how long ago it was put there, whether it was still given,
+    and whether it would have been at the published limits. A thing that was there and is not given
+    was forgotten for its age (`time`) or to make room (`room`); what the server took out itself was
+    not. The server's code is not changed: its class's methods are wrapped, and answer as ever."""
+    try:
+        from onedata_mcp import session_memory
+        from onedata_mcp.session_memory import SessionMemory
+    except ImportError:
+        raise ShimError("--memory-log: this checkout has no memory of a session") from None
+    sessions: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+    get, put, whole = SessionMemory.get, SessionMemory.put, SessionMemory.whole
+
+    def shadow(memory) -> dict:
+        # `last`: (kind, key) -> when it was last put, whatever came after; `kept`: as published
+        new = {"n": len(sessions) + 1, "last": {}, "kept": {}, "full": False}
+        return sessions.setdefault(memory, new)
+
+    def write(**row) -> None:
+        line = SCRUB.text(json.dumps({"at": round(time.time(), 3), **row}, default=str))
+        with path.open("a", encoding="utf-8") as f:
+            f.write(line + "\n")
+
+    def named(key) -> str:
+        return hashlib.sha256(repr(key).encode()).hexdigest()[:12]
+
+    unset = getattr(session_memory, "Settings", None)
+    published = SessionMemory(unset()) if unset else None
+
+    def default_seconds(kind) -> float:
+        return published._seconds(kind) if published else DEFAULT_KEPT_S
+
+    def seconds(memory, kind, more) -> float:
+        """How long this server keeps a thing of this kind, for this question."""
+        own = getattr(memory, "_seconds", None)  # a server with settings of its scope
+        kept_s = own(kind) if own else session_memory.KEPT_S
+        return min(kept_s, more.get("within", kept_s))
+
+    # `more`: what a later server's methods take beside, such as a shorter time for one question
+    def logged_get(self, kind, key, at, **more):
+        given, seen = get(self, kind, key, at, **more), shadow(self)
+        last = seen["last"].get((kind, key))
+        was = seen["kept"].get(kind, {}).get(key)
+        kept_s = min(default_seconds(kind), more.get("within", DEFAULT_KEPT_S))
+        by_default = was is not None and was[1] and at - was[0] <= kept_s
+        held = last is not None and last[1]
+        lost = held and given is None
+        lost_by_default = held and not by_default
+        write(
+            do="get",
+            session=seen["n"],
+            kind=kind,
+            key=named(key),
+            age=None if last is None else round(at - last[0], 1),
+            given=given is not None,
+            default=by_default,
+            default_s=kept_s,
+            forgot=("time" if at - last[0] > seconds(self, kind, more) else "room")
+            if lost
+            else None,
+            default_forgot=("time" if at - last[0] > kept_s else "room")
+            if lost_by_default
+            else None,
+        )
+        return given
+
+    def logged_put(self, kind, key, value, at):
+        put(self, kind, key, value, at)
+        seen = shadow(self)
+        seen["last"][(kind, key)] = (at, value is not None)
+        kept = {
+            k: v
+            for k, v in seen["kept"].get(kind, {}).items()
+            if k != key and at - v[0] <= default_seconds(kind)
+        }
+        kept[key] = (at, value is not None)
+        if len(kept) > DEFAULT_MAX_KEPT:
+            del kept[next(iter(kept))]
+            # a leave to go ahead that made room says nothing of what the session did
+            permit = getattr(session_memory, "Permit", None)
+            seen["full"] |= permit is None or not isinstance(kind, permit)
+        seen["kept"][kind] = kept
+        write(do="put", session=seen["n"], kind=kind, key=named(key), default_kept=len(kept))
+
+    def logged_whole(self, at, **more):
+        given, seen = whole(self, at, **more), shadow(self)
+        began = getattr(self, "_began", None)
+        age = None if began is None else round(at - began, 1)
+        by_default = age is not None and age <= DEFAULT_KEPT_S and not seen["full"]
+        why = "room" if getattr(self, "_full", False) else "time"
+        default_why = "room" if seen["full"] else "time"
+        write(
+            do="whole",
+            session=seen["n"],
+            age=age,
+            given=given,
+            default=by_default,
+            default_s=DEFAULT_KEPT_S,
+            forgot=None if given or age is None else why,
+            default_forgot=None if by_default or age is None else default_why,
+        )
+        return given
+
+    SessionMemory.get, SessionMemory.put = logged_get, logged_put
+    SessionMemory.whole = logged_whole
+
+
 def set_environment(
     fed: dict[str, str], tools: list[str], preview: bool, gates: str = "", protection: str = ""
 ) -> None:
@@ -726,6 +887,9 @@ def _parser() -> argparse.ArgumentParser:
         help="the server's level of delete protection (design/69); with --offline-rows, empty: "
         "the server's default",
     )
+    p.add_argument(
+        "--memory-log", default="", help="write down each look into the memory of a session here"
+    )
     p.add_argument("--base-dir", default="", help="where a relative token path is read from")
     p.add_argument(
         "--offline-rows",
@@ -800,6 +964,8 @@ def prepare(args: argparse.Namespace):
     main_module, reset = import_server(checkout, args.preview)
     gates = served_gates(args.gates)
     protection = served_protection(args.delete_protection)
+    if args.memory_log:
+        log_memory(Path(args.memory_log))
     mcp = main_module.mcp
 
     async def names_and_rows() -> tuple[list[str], list[dict]]:

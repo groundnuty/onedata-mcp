@@ -443,6 +443,12 @@ class FedApi:
             seen.add(token)
         raise OnedataApiError(f"listing of {dir_id}: more than {MAX_LISTING_PAGES} pages")
 
+    async def entries(
+        self, role: Role, dir_id: str, attributes: tuple[str, ...]
+    ) -> list[dict[str, Any]]:
+        """Every entry of a directory with these attributes, by the same strict listing."""
+        return await self._listing(role, dir_id, attributes)
+
     async def first_page_names(self, role: Role, dir_id: str, limit: int) -> tuple[list[str], bool]:
         """The names on a directory's first page at `limit`, and whether it is the last page
         (LCp's check that its answer needs a second page)."""
