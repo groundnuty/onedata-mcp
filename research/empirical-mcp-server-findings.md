@@ -12738,9 +12738,11 @@ only the order of the answers to go by.
 read of several files with each one's path before its content (`read_multiple_files` in
 modelcontextprotocol/servers, `src/filesystem`, read 2026-12-30).
 
-**Built, not decided:** `download_file`'s answer begins with `file`: the path, as the attribute read
-that the tool makes anyway has it, or else what the caller gave. No request is added, the content is
-unchanged and the tool's definition is unchanged.
+**Built, not decided:** `download_file`'s answer begins with `file`: the path the call gave; for an
+id, the path as the attribute read that the tool makes anyway has it, or else the id. (The read's
+path was at first taken over a given one too; a file with two names, a hard link, would have been
+named by the other.) No request is added, the content is unchanged and the tool's definition is
+unchanged.
 
 **Elsewhere (proposed, not built).** Looked at over the fake federation:
 
@@ -13026,8 +13028,9 @@ the first call):
 **Change:** an error of a tool that takes one file or directory begins with what the caller gave, a
 path or an id, right after FastMCP's "Error calling tool 'name': ". The text after it is as before,
 the id in Onedata's address too: it is what a person searches the logs by. Where the text already
-names the file as given, outside such an address, nothing is added, and so where a write's refusal of
-a miscopied id names the file that was meant. An error about the inputs themselves (a wrong name, a
+names the file as given, as a whole and outside such an address, nothing is added, and so where a
+write's refusal of a miscopied id names the file that was meant. A name with a newline or another
+character that does not print is shown escaped. An error about the inputs themselves (a wrong name, a
 value that is out of range) is as before. One middleware does it, in both servers. A call with two
 files (`copy_file`, `move_file`) and the search are left as they are.
 
@@ -13058,5 +13061,9 @@ does not hold copies it there, and a file may have to stay where it is. That is 
 and one content read where the sizes match. Nothing is said of who made the file, and the rest of the
 refusal is as before. Where the session knows that it did not make the file, the refusal is as
 before.
+
+**Open, older:** the comparison made where an earlier call of the session was to put something at the
+path (and after a creation whose answer was lost) reads a file of the same size without asking where
+it is held, so it can bring data to the provider.
 
 **Decision:** Open: built; whether a model then goes on is not measured.

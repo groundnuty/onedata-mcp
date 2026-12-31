@@ -994,8 +994,15 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         given = file_id_or_path
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
         # M-239: the answer names its file first, so that several answers of one round can be told
-        # apart: by its path, or where the read gave none, by what the caller gave
+        # apart: by the path the call gave; for an id, by the path the read gives, else the id
         about: dict[str, str] = {}
+
+        def named() -> str:
+            # a path as given: the read's may be another name of the same file, a hard link
+            if file_id_or_path.startswith("/"):
+                return file_id_or_path
+            return about.get("path", given)
+
         if first is not None:  # M-159: the server cuts the text and says what it gives
             raw, size = await read_start_of_file(
                 file_id_or_path, bytes_needed(first), copied_id=True, about=about
@@ -1003,7 +1010,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             answer, all_given = start_of_text(raw, size, first)
             if all_given:  # a cut is no reading of the file: a copy is compared with whole ones
                 remember_read(session_memory(ctx), file_id_or_path, raw)
-            return {"file": about.get("path", given), **answer}
+            return {"file": named(), **answer}
         # M-10, M-86: the size and the final newline, counted from the bytes
         raw, content_type = await download_file_with_meta(
             file_id_or_path, copied_id=True, about=about
@@ -1012,7 +1019,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         remember_read(session_memory(ctx), file_id_or_path, raw)
         # The facts first: a small model then copies the last newline more often (M-86, design/42)
         answer = {
-            "file": about.get("path", given),
+            "file": named(),
             **_content_facts(raw),
             "content": content,
             "content_type": content_type,

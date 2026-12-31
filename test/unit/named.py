@@ -5,8 +5,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from onedata_mcp.answers import _ONE_FILE
+
 
 def unnamed(text: str, arguments: dict[str, Any]) -> str:
-    keys = ("file_id_or_path", "path", "parent_id_or_path")
-    given = next((v for k in keys if isinstance(v := arguments.get(k), str)), None)
+    given = next((v for k in _ONE_FILE if isinstance(v := arguments.get(k), str)), None)
     return text.removeprefix(f"{given}: ") if given else text

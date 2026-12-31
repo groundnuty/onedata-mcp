@@ -14,6 +14,8 @@ import httpx
 import pytest
 import pytest_asyncio
 from fastmcp import Client, FastMCP
+from fastmcp.exceptions import ToolError
+from fastmcp.server.middleware import Middleware
 from pytest_httpx import HTTPXMock
 
 from benchmark.k2val.app import build_app
@@ -81,7 +83,8 @@ async def _error(client: Client, tool: str, arguments: dict[str, Any]) -> str:
 
 
 def _mark(given: str, **more: Any) -> dict[str, Any]:
-    return {"file_id_or_path": given, "metadata_type": "json", "metadata": '{"a": 1}', **more}
+    arguments = {"file_id_or_path": given, "metadata_type": "json", "metadata": '{"a": 1}'}
+    return {**arguments, **more}
 
 
 @pytest.mark.asyncio
@@ -141,14 +144,56 @@ async def test_else_the_error_is_as_before(
     assert await _error(named, tool, arguments) == await _error(before, tool, arguments)
 
 
-@pytest.mark.asyncio
-async def test_a_name_that_is_only_part_of_another_does_not_count() -> None:
+@pytest.mark.parametrize(
+    ("text", "given", "names"),
+    [
+        ('Path "/sp/d/x" not found', "/sp/d", False),
+        ("File /sp/a.txt.bak already exists", "/sp/a.txt", False),
+        ("File /sp/a.txt~ already exists", "/sp/a.txt", False),
+        ("File /dir./sp/a.txt already exists", "/sp/a.txt", False),
+        ("Nothing was copied to /sp/a.txt.", "/sp/a.txt", True),
+        ('get_file_metadata(file_id_or_path="/sp/a.txt").', "/sp/a.txt", True),
+        ("[Onedata API request failed: PUT /data/r1/path/d/a.txt (status=403)]", "d/a.txt", False),
+        ("PUT /data/00AB/metadata/json (status=403)", "json", False),
+    ],
+)
+def test_what_counts_as_naming_the_file(text: str, given: str, names: bool) -> None:
     from onedata_mcp.answers import _names_it
 
-    assert not _names_it('Path "/sp/d/x" not found', "/sp/d")
-    assert not _names_it("File /sp/a.txt.bak already exists", "/sp/a.txt")
-    assert _names_it("Nothing was copied to /sp/a.txt.", "/sp/a.txt")
-    assert _names_it('get_file_metadata(file_id_or_path="/sp/a.txt").', "/sp/a.txt")
+    assert _names_it(text, given) is names
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("given", ["/sp/d/data_1.bin\n", "\n"])
+async def test_a_name_with_a_newline_is_escaped_not_cut(
+    clients: tuple[Client, Client], given: str
+) -> None:
+    _, named = clients
+    # refused before the path is looked up, so that the words do not hold it
+    error = await _error(named, "set_file_metadata", _mark(given, metadata_type="nope"))
+    assert error.startswith(f"Error calling tool 'set_file_metadata': {given!r}: ")
+
+
+@pytest.mark.asyncio
+async def test_the_error_stays_the_same_one_with_its_cause() -> None:
+    """For the tracing outside, and whatever else reads it."""
+    seen: list[BaseException] = []
+
+    class Outer(Middleware):
+        async def on_call_tool(self, context: Any, call_next: Any) -> Any:
+            try:
+                return await call_next(context)
+            except Exception as e:
+                seen.append(e)
+                raise
+
+    app = FastMCP(name="onedata-mcp-test")
+    app.add_middleware(Outer())
+    app.add_middleware(FileNamedInErrors())
+    files.register_module(app)
+    async with Client(app) as client:
+        await _error(client, "set_file_metadata", _mark(FILE, metadata="null"))
+    assert isinstance(seen[0], ToolError) and isinstance(seen[0].__cause__, ValueError)
 
 
 def test_the_server_and_the_panels_server_name_files_between_the_other_two() -> None:
