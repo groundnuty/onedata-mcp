@@ -94,9 +94,11 @@ def answer(
 ) -> dict[str, Any]:
     """The answer to a write that left the file with `now`: its metadata, what was removed, and a
     note of what became of each key, on how many files the session has set the same (`same_on`),
-    and the call that leaves only the given keys where others stayed. That call is named because two
-    models read that the others stayed, and took "replace it with exactly …" as done. Bielik still
-    does; to say that it "is not done yet" changed nothing (M-212)."""
+    and, where others stayed, the call that removes them too.
+
+    The call is named because models that read only that the others stayed left "replace it with
+    exactly …" undone: LFM3 again in 4 of 8 trials (M-240). It names what would be lost, not what
+    would be left: "To leave only …" led a model that was marking files to make the call."""
     removed = [key for key in patch if key in old and key not in now]
     absent = [key for key in patch if key not in old and key not in now]
     changed = [key for key in patch if key in old and key in now and old[key] != now[key]]
@@ -110,7 +112,7 @@ def answer(
     if stay := [key for key in others if key in now]:
         said.append(f"The file's other JSON metadata stays: {_names(stay)}.")
         if patch and not removed and not absent:
-            said.append(f"To leave only {_names(patch)}, make the same call with replace=true.")
+            said.append(f"To remove {_names(stay)} as well, make the same call with replace=true.")
     elif others:
         said.append(f"The file's other JSON metadata was removed: {_names(others)}.")
     if not said:

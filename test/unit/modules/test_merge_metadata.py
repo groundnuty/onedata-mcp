@@ -3,7 +3,8 @@
 Onedata's PUT replaces all of it. Asked to set one key and to keep the others, models that had not
 read them first took them away and said that they were kept. The form is JSON Merge Patch's (RFC
 7396): what is not named stays, `null` removes. The answer names the call that leaves only the given
-keys: without it, two models took "replace it with exactly …" as done.
+keys, by the names of those it would remove (M-240): without a call, models took "replace it with
+exactly …" as done.
 """
 
 from __future__ import annotations
@@ -101,7 +102,7 @@ async def test_a_key_is_added_beside_the_others_and_the_answer_says_so(
         {
             "json": now,
             "note": "grant was set. The file's other JSON metadata stays: source, level. "
-            "To leave only grant, make the same call with replace=true.",
+            "To remove source, level as well, make the same call with replace=true.",
         },
     )
     assert fed.meta == now
@@ -384,7 +385,7 @@ async def test_the_answer_counts_the_files_that_were_given_the_same(
     notes = [(await _set(client, '{"grant": "G-12"}', path=path))[1]["note"] for path in paths]
     assert notes == [
         "grant was set. The file's other JSON metadata stays: source, level. "
-        "To leave only grant, make the same call with replace=true.",
+        "To remove source, level as well, make the same call with replace=true.",
         "grant was set. This is the 2nd file in this session on which it was set to this value.",
         "grant was set. This is the 3rd file in this session on which it was set to this value.",
         "grant was set. This is the 3rd file in this session on which it was set to this value.",
@@ -459,7 +460,9 @@ async def test_long_metadata_is_left_out_of_the_answer(client: Client, fed: Fed)
     assert answer["note"] == (
         "z was set. key_000 was changed. The file's other JSON metadata stays: "
         + ", ".join(f"key_{i:03}" for i in range(1, 21))
-        + ", and 29 more. To leave only key_000, z, make the same call with replace=true. The "
+        + ", and 29 more. To remove "
+        + ", ".join(f"key_{i:03}" for i in range(1, 21))
+        + ", and 29 more as well, make the same call with replace=true. The "
         f"file's JSON metadata now has 51 keys and {len(json.dumps(now))} characters; it is left "
         "out."
     )

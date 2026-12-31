@@ -203,6 +203,7 @@ cp .env.example .env   # then edit the values
 |---|---|
 | `FASTMCP_LOG_LEVEL` | Log level (default `INFO`) |
 | `FASTMCP_LOG_FILE` | Also append logs to this file |
+| `FASTMCP_ENABLE_RICH_TRACEBACKS` | `true`: draw the traceback of an error with its source (slow; off unless set) |
 
 ## Run
 

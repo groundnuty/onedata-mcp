@@ -94,6 +94,7 @@ def build_app() -> FastMCP:
         transfers,
     )
     from onedata_mcp.tool_call import ToolCalls
+    from onedata_mcp.tracebacks import plain_tracebacks
 
     modules = {
         "files": files,
@@ -105,6 +106,7 @@ def build_app() -> FastMCP:
         "transfers": transfers,
     }
     assert tuple(modules) == MODULE_NAMES
+    plain_tracebacks()  # as main does (M-242)
     app = FastMCP(name="Onedata MCP Server (k2val)", instructions=base_instructions())
     app.add_middleware(InputNames())  # as main does (M-133); its telemetry is left out
     app.add_middleware(ToolCalls())  # as main does (M-141); its telemetry is left out

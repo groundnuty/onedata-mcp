@@ -135,6 +135,7 @@ async def test_without_the_input_nothing_changes(
         result = await client.call_tool("download_file", {"file_id_or_path": PATH})
 
     expected = {
+        "file": PATH,
         "size_bytes": len(raw),
         "ends_with_newline": raw.endswith(b"\n"),
         "content": raw.decode("utf-8", errors="replace"),
@@ -237,7 +238,7 @@ async def test_the_answer(
     async with Client(mcp) as client:
         answer = await _read(client, first)
 
-    assert list(answer) == ["size_bytes", "content", "note"]
+    assert list(answer) == ["file", "size_bytes", "content", "note"]
     assert answer["size_bytes"] == len(text.encode())  # the whole file's
     assert answer["content"] == text[:first]
     if note is not None:
@@ -272,7 +273,7 @@ async def test_an_id_read_another_way_is_said_behind_it(
     monkeypatch.setattr(copied_ids, "_file_meant", meant)
     async with Client(mcp) as client:
         answer = await _read(client, 5, file_id_or_path="slip")
-    assert list(answer) == ["size_bytes", "content", "note", "read_as"]
+    assert list(answer) == ["file", "size_bytes", "content", "note", "read_as"]
     assert answer["content"] == "MANIF"
 
 
@@ -305,6 +306,7 @@ async def test_what_is_not_text_is_said_to_be_none(
     async with Client(mcp) as client:
         answer = await _read(client, first)
     assert answer == {
+        "file": PATH,
         "size_bytes": len(raw),
         "content": content,
         "note": NOT_TEXT.format(n=n),

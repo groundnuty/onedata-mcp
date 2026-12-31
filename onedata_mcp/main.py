@@ -18,6 +18,7 @@ from onedata_mcp.token_policy import (
 )
 from onedata_mcp.tool_call import ToolCalls
 from onedata_mcp.tool_maturity import registered_surface, tools_to_remove
+from onedata_mcp.tracebacks import plain_tracebacks
 
 # Base server instructions — the validated, headline surface. Kept as a module
 # constant so the default (experimental off) is byte-identical.
@@ -81,6 +82,8 @@ def _setup_logging() -> logging.Logger:
 
 
 def _create_onedata_mcp_server() -> FastMCP:
+    # A refusal drawn with its source held every other call up (M-242).
+    plain_tracebacks()
     # Fail at launch, not at the first tool error, on a malformed ONEDATA_MCP_NODE_NAMES
     # (the error names the variable and the format, never the value).
     get_node_names()

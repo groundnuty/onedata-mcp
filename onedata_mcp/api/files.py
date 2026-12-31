@@ -1485,7 +1485,7 @@ async def download_file(file_id_or_path: str, *, copied_id: bool = False) -> byt
 
 
 async def download_file_with_meta(
-    file_id_or_path: str, *, copied_id: bool = False
+    file_id_or_path: str, *, copied_id: bool = False, about: dict[str, str] | None = None
 ) -> tuple[bytes, str | None]:
     """Return ``(raw_bytes, content_type_or_None)``.
 
@@ -1497,18 +1497,25 @@ async def download_file_with_meta(
     A path is resolved by `get_file_id`, and again by the attributes read below; `copied_id`
     (set by the MCP tool) refuses first an id that cannot be whole (`_require_complete_id`), and
     the attributes read gets it too, so its errors for an id read the id as the copy check did
-    (M-50): never "not a file id" for an id the check let through.
+    (M-50): never "not a file id" for an id the check let through. `about`, where given, gets the
+    file's `path` as that read has it.
     """
-    response = await _content(file_id_or_path, copied_id=copied_id)
+    response = await _content(file_id_or_path, copied_id=copied_id, about=about)
     return response.content, response.headers.get("Content-Type")
 
 
 async def read_start_of_file(
-    file_id_or_path: str, first_bytes: int, *, copied_id: bool = False
+    file_id_or_path: str,
+    first_bytes: int,
+    *,
+    copied_id: bool = False,
+    about: dict[str, str] | None = None,
 ) -> tuple[bytes, int]:
     """The first `first_bytes` bytes of a file, or more, and how many it has in all (M-159). A file
     with no more than that is read whole. The refusals are download_file's, its 5 MB among them."""
-    response = await _content(file_id_or_path, copied_id=copied_id, first_bytes=first_bytes)
+    response = await _content(
+        file_id_or_path, copied_id=copied_id, first_bytes=first_bytes, about=about
+    )
     return response.content, _size_told(response) or len(response.content)
 
 
@@ -1526,7 +1533,11 @@ def _size_told(response: httpx.Response) -> int | None:
 
 
 async def _content(
-    file_id_or_path: str, *, copied_id: bool, first_bytes: int | None = None
+    file_id_or_path: str,
+    *,
+    copied_id: bool,
+    first_bytes: int | None = None,
+    about: dict[str, str] | None = None,
 ) -> httpx.Response:
     """The answer with a file's content, or, given `first_bytes`, with that many bytes from its
     start where it is larger. A provider may send the whole file all the same."""
@@ -1535,6 +1546,8 @@ async def _content(
     file_segment = _file_id_segment(file_id)  # before the attributes request below
 
     file_attributes = await get_file_attributes(file_id_or_path, copied_id=copied_id)
+    if about is not None and (path := file_attributes.get("path")):
+        about["path"] = str(path)  # asked for with the rest: no request of its own (M-239)
     if file_attributes["type"] == "DIR":
         raise ValueError(
             f"{_shown(file_id_or_path)} is a directory, and this tool reads one file. Give the "
