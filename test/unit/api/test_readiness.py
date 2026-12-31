@@ -14,7 +14,8 @@ import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
-from datetime import date
+from datetime import UTC, date, datetime
+from email.utils import format_datetime
 from urllib.parse import unquote
 
 import httpx
@@ -58,6 +59,8 @@ class FakeFile:
     # a provider's own view of the size (None: it does not say)
     logical: dict[str, int | None] = field(default_factory=dict)
     virtual: dict[str, int] = field(default_factory=dict)  # a provider's `virtualSize`, if any
+    # seconds since the last change, by Onedata's clock (None: `mtime` is not given)
+    age: float | None = 3600.0
 
     @property
     def path(self) -> str:
@@ -98,6 +101,7 @@ class Fed:
         self.online = {OWNER: True, OTHER: True}
         self.failed: set[str] = set()  # providers whose distribution entry fails
         self.zone_providers_fail = False
+        self.dated = True  # the answers to attribute reads carry Onedata's time
         self.zone_status: int | None = None  # every Onezone request answers this status
         # the provider's own `GET /spaces` (Onedata 25.0 shape: name, spaceId, providers, ...)
         self.spaces: list[dict] = [
@@ -372,7 +376,14 @@ class Fed:
         if f is None:
             return _error(400, "posix", "enoent")
         full = self.attrs(f)
-        return httpx.Response(200, json={a: full[a] for a in body["attributes"] if a in full})
+        now = datetime.now(UTC).replace(microsecond=0)
+        if f.age is not None:
+            full["mtime"] = int(now.timestamp() - f.age)
+        return httpx.Response(
+            200,
+            json={a: full[a] for a in body["attributes"] if a in full},
+            headers={"date": format_datetime(now, usegmt=True)} if self.dated else {},
+        )
 
     def _transfer_list(self) -> httpx.Response:
         return httpx.Response(200, json={"transfers": list(self.transfers), "nextPageToken": None})
@@ -6292,3 +6303,134 @@ def test_m59_the_directory_hints_of_a_call_are_bounded_and_index_the_tree_once(
     assert selected == [] and len(problems) == 15
     assert len(hinted) == readiness.MAX_NEAR_HINTS
     assert built == [1]  # the tree, and the names' index from it, made once for all 15
+
+
+# ---------------------------------------------------------------------------
+# A copy removed at the origin, not one still being written (M-254)
+# ---------------------------------------------------------------------------
+
+FREED_LATELY = "1 file changed within the last 60 s while its owner holds none of it"
+
+
+@pytest.mark.asyncio
+async def test_check_a_file_whose_origin_holds_nothing_and_is_quiet_is_ready(fed: Fed) -> None:
+    """The owner's copy was freed: what this provider holds is all of it."""
+    fed.add("a.nc", 100, local="full", owner=[])
+
+    result = await check()
+
+    assert result["ready"] is True, result
+
+
+@pytest.mark.asyncio
+async def test_check_one_changed_lately_counts_as_being_written_and_is_said_so(fed: Fed) -> None:
+    f = fed.add("a.nc", 100, local="full", owner=[])
+    f.age = 5
+
+    result = await check()
+
+    assert result["ready"] is False and list(result["not_ready"]) == ["being_written"]
+    assert FREED_LATELY in result["advice"]
+    assert "at its owner" not in result["advice"] and "incomplete" not in result["advice"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("unsaid", ["mtime", "time"])
+async def test_check_where_the_last_change_cannot_be_told_nothing_is_concluded(
+    fed: Fed, unsaid: str
+) -> None:
+    f = fed.add("a.nc", 100, local="full", owner=[])
+    if unsaid == "mtime":
+        f.age = None
+    else:
+        fed.dated = False
+
+    result = await check()
+
+    assert result["ready"] is False and result["unchecked"] == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("local", "owner"),
+    [
+        ("full", "half"),  # design/07: local blocks full, the owner partial
+        ([], "half"),  # design/07's S2: preallocated at its final size, the owner partial
+        ([], []),  # design/09: preallocated, nothing written yet; no local block is made by a read
+        ("half", []),  # part of it is here, and the origin holds none
+    ],
+)
+async def test_check_an_unfinished_file_is_being_written_however_old(
+    fed: Fed, local: str | list, owner: str | list
+) -> None:
+    fed.add("a.nc", 100, local=local, owner=owner)
+
+    result = await check()
+
+    assert list(result["not_ready"]) == ["being_written"]
+    assert "1 file is still being written at its owner" in result["advice"]
+
+
+@pytest.mark.asyncio
+async def test_check_an_origin_whose_entry_cannot_be_read_concludes_nothing_new(
+    fed: Fed,
+) -> None:
+    fed.add("a.nc", 100, local="full", owner=[])
+    fed.failed.add(OWNER)
+
+    result = await check()
+
+    assert result["ready"] is False and list(result["not_ready"]) == ["unreachable"]
+
+
+@pytest.mark.asyncio
+async def test_ensure_holds_a_file_whose_owners_copy_was_freed_without_waiting(
+    fed: Fed, clock: Clock
+) -> None:
+    """In a live trial it waited for a writer that was not there, call after call."""
+    fed.add("a.nc", 100, local="full", owner=[])
+
+    result = await ensure()
+
+    assert result["ready"] is True and result["held"]["files"] == 1, result
+    assert clock.sleeps == 0
+
+
+@pytest.mark.asyncio
+async def test_ensure_waits_for_one_changed_lately_until_it_has_been_quiet(
+    fed: Fed, clock: Clock
+) -> None:
+    f = fed.add("a.nc", 100, local="full", owner=[])
+    f.age = 5
+
+    def age(n: int) -> None:
+        if n == 2:
+            f.age = 120
+
+    clock.after_sleep = age
+
+    result = await ensure()
+
+    assert result["ready"] is True and clock.sleeps >= 2, result
+
+
+@pytest.mark.parametrize(
+    ("covering", "covered", "failed", "origin", "freed"),
+    [
+        ({"l"}, {"l": 100, "o": 0}, set(), "o", True),
+        ({"l"}, {"l": 100, "o": 50}, set(), "o", False),  # it holds part
+        ({"l"}, {"l": 100}, set(), "o", False),  # its entry was not there
+        ({"l"}, {"l": 100, "o": 0}, {"o"}, "o", False),  # or could not be read
+        (set(), {"l": 50, "o": 0}, set(), "o", False),  # not all of it is here
+        ({"l"}, {"l": 100, "o": 0}, set(), "l", False),
+        ({"l"}, {"l": 100, "o": 0}, set(), None, False),
+    ],
+)
+def test_what_counts_as_removed_at_the_origin(
+    covering: set, covered: dict, failed: set, origin: str | None, freed: bool
+) -> None:
+    holders = frozenset(p for p, n in covered.items() if n)
+    dist = Distribution(100, frozenset(covering), holders, frozenset(failed), covered, False)
+    assert readiness.freed_at_origin(dist, "l", origin) is freed
+    assert readiness.writes_complete(dist, "l", origin) is (freed is False and origin == "l")
+    assert readiness.writes_complete(dist, "l", origin, quiet=True) is (freed or origin == "l")

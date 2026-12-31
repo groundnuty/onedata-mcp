@@ -53,6 +53,10 @@ this branch, must be empty.
   local provider covers it. Local blocks are excluded on purpose: a read of an
   unwritten range through the local provider might materialise zero-filled
   local blocks. This is UNVERIFIED and gets a live test.
+  Second exception (M-254): the local provider covers the file, the origin's entry is readable and
+  holds no block at all, and the file's `mtime` is more than 60 s old by Onedata's clock: its copy
+  at the origin was removed, not left unfinished. (Verified live since, design/09: a read of an
+  unwritten range creates no local block.)
 - **Ready (per file).** The local provider covers the file AND writes are
   complete. Never infer ready from a transfer's `replicationStatus: completed`
   or from a QoS `fulfilled` status. Both can precede the target-side bytes

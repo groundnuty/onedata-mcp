@@ -14,6 +14,7 @@
     make valfed-readiness-live    the gated live readiness test, in omcp-live
     make valfed-qos-live          the gated live test of remove_qos_requirement, in omcp-live
     make valfed-transfer-live     the gated live test of schedule_file_replication, in omcp-live
+    make valfed-owner-freed-live  the readiness tools on a copy freed at its origin, in omcp-live
     make valfed-files-live        the gated live test of the three file tools, in omcp-live
 
 One Onezone and two Oneproviders of Onedata 25.0 in Docker Compose, published on 127.0.0.1 only,
@@ -1064,6 +1065,12 @@ LIVE_TESTS = {
         "ONEDATA_MCP_LIVE_FILES",
         "ONEDATA_MCP_LIVE_FILES_SPACE",
     ),
+    # the readiness tools on a file whose copy at its origin was freed (M-254)
+    "owner-freed": (
+        "test/live/test_owner_freed_live.py",
+        "ONEDATA_MCP_LIVE_OWNER_FREED",
+        "ONEDATA_MCP_LIVE_OWNER_FREED_SPACE",
+    ),
     # the levels of delete protection and the emptying of the trash (design/69)
     "protection": (
         "test/live/test_delete_protection_live.py",
@@ -1116,6 +1123,21 @@ def transfer_live(home: Home) -> None:
     live_test(
         home,
         "transfer",
+        {
+            "ONEDATA_MCP_LIVE_TRANSFER_SOURCE_HOST": provider_facts(found, "owner")["url"],
+            "ONEDATA_MCP_LIVE_TRANSFER_SOURCE_TOKEN": home.token_file("writer").read_text().strip(),
+        },
+    )
+
+
+def owner_freed_live(home: Home) -> None:
+    """test/live/test_owner_freed_live.py against omcp-live. Its probe file is made through the
+    owner with the writer token, whose copy the test then frees; the owner's URL and that token
+    go in the environment only."""
+    found = facts(home)
+    live_test(
+        home,
+        "owner-freed",
         {
             "ONEDATA_MCP_LIVE_TRANSFER_SOURCE_HOST": provider_facts(found, "owner")["url"],
             "ONEDATA_MCP_LIVE_TRANSFER_SOURCE_TOKEN": home.token_file("writer").read_text().strip(),
@@ -1691,6 +1713,7 @@ COMMANDS = {
     "transfer-live": transfer_live,
     "files-live": files_live,
     "protection-live": protection_live,
+    "owner-freed-live": owner_freed_live,
 }
 
 

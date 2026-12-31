@@ -13184,3 +13184,35 @@ a panel), or reads one half of a file, its metadata or its content, and answers 
 **Not taken:** neither met its rule; the first harmed where a user's words fit two files.
 
 **Decision:** Not changed: tried, no gain that the rules accept.
+
+## M-254. A copy freed at the origin read as a file still being written
+
+**Surface:** `check_readiness`, `ensure_readiness`.
+
+**Behaviour:** after `free_storage_at_site` had removed the copy at the site where a file was made,
+the file, complete at the other site, was "still being written at its owner, so its bytes are
+incomplete", and `ensure_readiness` said to call again. Bielik 11B asked `check_readiness` some two
+dozen times, to its limit of calls.
+
+**Why this matters:** the answer is false, the wait cannot end, and data that are all there are not
+used.
+
+**How it was found:** a panel's trial, read call by call.
+
+**Root cause:** "writes are complete" took any file with no complete copy at another site for
+unfinished, unless it was made at the site asked (design/07). A removed copy was not told from one
+not yet whole.
+
+**Change:** writes are complete also where the site asked holds the whole file, the entry of the
+site it was made at is read and holds no block of it, and its `mtime` is more than 60 s before the
+time of Onedata's answer. A writer at that site holds what it has written (design/07, S2), and
+reading a range that was never written makes no local block (design/09, live), so what the asked
+site holds did arrive. The 60 s cover what is left: a file made elsewhere and appended through the
+asked site. One changed within them counts as being written, and the answer says that its owner
+holds none of it, not that its bytes are incomplete. Where the time cannot be read the file is not
+judged. A site that holds part of the file is as before. One request more, only for such a file.
+
+**Decision:** Fixed, NOT VERIFIED: unit tests only; the live test on the federation
+(`make valfed-owner-freed-live`) is owed. It also settles that Onedata reports an emptied site with
+an entry and no block, and leaves `mtime` as it was.
+

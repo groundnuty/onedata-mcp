@@ -41,11 +41,13 @@ import weakref
 from collections.abc import Awaitable, Callable, Coroutine, Iterable, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
-from datetime import date
+from datetime import UTC, date
+from email.utils import parsedate_to_datetime
 from typing import Any
 
 from onedata_mcp.api.files import (
     _file_id_parts,
+    _file_id_segment,
     get_file_attributes,
     get_file_distribution,
     get_file_id,
@@ -204,6 +206,9 @@ LISTING_ATTRIBUTES = (
     "originProviderId",
 )
 POLL_ATTRIBUTES = ("isFullyReplicatedLocally", "size")
+
+# A file whose origin holds nothing of it is complete here once it has not changed for this long.
+QUIET_S = 60.0
 
 # A transfer brings data here only while it is in one of these states: the swagger's
 # transferStatus values scheduled / enqueued / replicating, and `active`, which is what the
@@ -460,14 +465,41 @@ def parse_distribution(body: Any, known_size: int | None = None) -> Distribution
     )
 
 
-def writes_complete(dist: Distribution, local_id: str, origin_id: str | None) -> bool:
-    """Another provider covers the file, or it originates here and the local provider covers it."""
+def freed_at_origin(dist: Distribution, local_id: str, origin_id: str | None) -> bool:
+    """The local provider alone covers the file, and the provider it was made at, whose entry was
+    read, holds no block of it: that copy was removed, not left unfinished. One still being written
+    holds what was written so far (design/07, S2), and reading a range that was never written makes
+    no local block (design/09), so what this provider covers did arrive."""
+    return (
+        origin_id is not None
+        and origin_id != local_id
+        and dist.covering == {local_id}
+        and dist.covered.get(origin_id) == 0
+        and origin_id not in dist.failed
+    )
+
+
+def writes_complete(
+    dist: Distribution, local_id: str, origin_id: str | None, *, quiet: bool = False
+) -> bool:
+    """Another provider covers the file; or the local provider covers it and either it originates
+    here, or its origin's copy was removed (`freed_at_origin`) and it has not changed for a while
+    (`quiet`: a writer at a third place could still be adding to it here)."""
     if dist.covering - {local_id}:
         return True
-    return origin_id == local_id and local_id in dist.covering
+    if local_id not in dist.covering:
+        return False
+    return origin_id == local_id or (quiet and freed_at_origin(dist, local_id, origin_id))
 
 
-def is_ready(dist: Distribution, local_id: str, origin_id: str | None, flag: bool | None) -> bool:
+def is_ready(
+    dist: Distribution,
+    local_id: str,
+    origin_id: str | None,
+    flag: bool | None,
+    *,
+    quiet: bool = False,
+) -> bool:
     """The local provider covers the file and writes are complete.
 
     `flag` is `isFullyReplicatedLocally`: false means the file cannot be ready.
@@ -475,7 +507,7 @@ def is_ready(dist: Distribution, local_id: str, origin_id: str | None, flag: boo
     return (
         flag is not False
         and local_id in dist.covering
-        and writes_complete(dist, local_id, origin_id)
+        and writes_complete(dist, local_id, origin_id, quiet=quiet)
     )
 
 
@@ -487,6 +519,7 @@ def classify(
     flag: bool | None = None,
     offline: Iterable[str] = (),
     moving: bool = False,
+    quiet: bool = False,
 ) -> str | None:
     """None for a ready file, else the first matching reason (see REASONS).
 
@@ -494,7 +527,7 @@ def classify(
     failed counts as down as well. `moving`: something is bringing the file here (an
     ongoing transfer to the local provider, or an unsatisfied placement rule).
     """
-    if is_ready(dist, local_id, origin_id, flag):
+    if is_ready(dist, local_id, origin_id, flag, quiet=quiet):
         return None
     down = frozenset(offline) | dist.failed
     if not (dist.covering - {local_id} - down):
@@ -506,7 +539,7 @@ def classify(
         unknown_down = dist.failed - {local_id}
         if known_down or (unknown_down and not (remote_holders - down)):
             return "unreachable"
-    if not writes_complete(dist, local_id, origin_id):
+    if not writes_complete(dist, local_id, origin_id, quiet=quiet):
         return "being_written"
     if moving:
         return "in_transfer"
@@ -535,6 +568,7 @@ class FileInfo:
     origin: str | None = None
     local_bytes: int = 0
     dist: Distribution | None = None
+    freed_lately: bool = False  # its origin holds none of it, and it changed within QUIET_S
     state: str | None = None  # "ready", a reason in REASONS, "unchecked", or None (not looked at)
     items: set[int] = field(default_factory=set)  # the extent items that selected it
 
@@ -857,6 +891,25 @@ class _Run:
 
     def out_of_time(self) -> bool:
         return _monotonic() >= self.deadline
+
+    async def quiet(self, file_id: str) -> bool | None:
+        """Whether the file was last changed more than QUIET_S ago by Onedata's clock: its
+        `mtime` against the time of the answer that gives it. None where either cannot be read."""
+        try:
+            response = await self.call_in_time(
+                request,
+                get_oneprovider_config(),
+                "GET",
+                f"/data/{_file_id_segment(file_id)}",
+                json_body={"attributes": ["mtime"]},
+                dated=True,
+            )
+            said = parsedate_to_datetime(response["date"])
+            if said.tzinfo is None:
+                said = said.replace(tzinfo=UTC)
+            return said.timestamp() - response["body"]["mtime"] > QUIET_S
+        except (OnedataApiError, TimeoutError, KeyError, TypeError, ValueError):
+            return None
 
     async def within[R](self, work: Coroutine[Any, Any, R], until: float | None = None) -> R:
         """Await `work`, but no longer than the budget allows: TimeoutError once it is gone.
@@ -1892,7 +1945,13 @@ async def _assess(run: _Run, files: list[FileInfo], *, raise_errors: bool = True
         f.size = dist.size
         f.size_known = True
         f.local_bytes = min(dist.covered.get(run.local_id, 0), f.size)
-        if is_ready(dist, run.local_id, f.origin, f.flag):
+        freed = freed_at_origin(dist, run.local_id, f.origin)
+        quiet = await run.quiet(f.file_id) if freed else False
+        if quiet is None:
+            f.state = "unchecked"  # when it was last changed was not said
+            return
+        f.freed_lately = freed and not quiet
+        if is_ready(dist, run.local_id, f.origin, f.flag, quiet=quiet):
             f.state = "ready"
             f.cover_size = dist.size
             return
@@ -1905,13 +1964,13 @@ async def _assess(run: _Run, files: list[FileInfo], *, raise_errors: bool = True
         online = await asyncio.gather(*(run.provider_online(p) for p in remote))
         offline = [p for p, up in zip(remote, online, strict=True) if not up]
         moving = False
-        if writes_complete(dist, run.local_id, f.origin):
+        if writes_complete(dist, run.local_id, f.origin, quiet=quiet):
             moving = await run.moving(f)
             if moving is None:
                 f.state = "unchecked"
                 return
         f.state = classify(
-            dist, run.local_id, f.origin, flag=f.flag, offline=offline, moving=moving
+            dist, run.local_id, f.origin, flag=f.flag, offline=offline, moving=moving, quiet=quiet
         )
 
     results = await _bounded(CHECK_CONCURRENCY, files, one, run.deadline)
@@ -2000,6 +2059,16 @@ def _phrase(reason: str, n: int, *, ensure: bool) -> str:
     if reason == "in_transfer":
         return f"{_noun(n)} {be} on the way to {_here()}."
     return f"the only copies of {_noun(n)} are at a provider that is down."
+
+
+def _freed_lately_sentence(n: int) -> str:
+    """Of files held whole here whose origin holds nothing, changed within QUIET_S."""
+    it, its, counts = ("it", "its", "it counts") if n == 1 else ("them", "their", "they count")
+    return (
+        f"{_noun(n)} changed within the last {_seconds(QUIET_S)} s while {its} owner holds "
+        f"none of {it}: {counts} as being written until {_seconds(QUIET_S)} s pass without a "
+        "change."
+    )
 
 
 # Why a file's hold is missing, as far as the provider's answers show, in the order the advice
@@ -2280,6 +2349,7 @@ def _advice(
     cap_s: float | None = None,
     missing_bytes: int = 0,
     waited: _Waited | None = None,
+    freed_lately: int = 0,
 ) -> str:
     """Plain sentences: what the answer means. Every reason a file is not ready is named, in
     REASONS order, then what was not resolved or checked, then why holds are missing (ensure),
@@ -2315,8 +2385,12 @@ def _advice(
             f"{' and '.join(halves)}."
         )
     for reason in REASONS:
-        if counts.get(reason):
-            sentences.append(_phrase(reason, counts[reason], ensure=ensure))
+        # of the files "being written", those whose origin holds nothing of them are told apart
+        n = counts.get(reason, 0) - (freed_lately if reason == "being_written" else 0)
+        if n:
+            sentences.append(_phrase(reason, n, ensure=ensure))
+        if freed_lately and reason == "being_written":
+            sentences.append(_freed_lately_sentence(freed_lately))
     if unresolved:
         what = "item was" if unresolved == 1 else "items were"
         sentences.append(f"{unresolved} declared {what} not resolved (see unresolved).")
@@ -2472,6 +2546,7 @@ def _answer(
         cap_s=cap_s,
         missing_bytes=_missing_counted(by_reason, unresolved, unchecked, local_id),
         waited=waited,
+        freed_lately=sum(f.freed_lately for f in by_reason.get("being_written", [])),
     )
     if hold is not None:
         answer["waited_s"] = waited_s
@@ -2915,7 +2990,12 @@ async def _poll_round(run: _Run, pending: list[FileInfo]) -> None:
             )
         except (OnedataApiError, TimeoutError):
             return  # a failed look is not a verdict; the next poll looks again
-        if dist.known and is_ready(dist, run.local_id, f.origin, f.flag):
+        quiet = bool(
+            dist.known
+            and freed_at_origin(dist, run.local_id, f.origin)
+            and await run.quiet(f.file_id)
+        )
+        if dist.known and is_ready(dist, run.local_id, f.origin, f.flag, quiet=quiet):
             f.dist = dist
             f.state = "ready"
             f.size = f.cover_size = f.local_bytes = dist.size

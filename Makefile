@@ -29,7 +29,7 @@
         valfed-readiness-live \
         valfed-qos-live valfed-transfer-live test-transfer-live \
         test-files-live valfed-files-live \
-        test-protection-live valfed-protection-live \
+        test-protection-live valfed-protection-live valfed-owner-freed-live \
         conformance inspect-smoke \
         report report-latest rescore \
         show-grid show-grid-rate show-headline show-trial inspect-fail list-runs \
@@ -178,6 +178,8 @@ help:
 	@echo "    valfed-qos-live    the gated live test of remove_qos_requirement, in omcp-live"
 	@echo "    valfed-transfer-live  the gated live test of schedule_file_replication and"
 	@echo "                       free_storage_at_site, in omcp-live"
+	@echo "    valfed-owner-freed-live  the live test of the readiness tools on a copy freed at"
+	@echo "                       its origin (M-254), in omcp-live"
 	@echo "    valfed-files-live  the gated live test of the three file tools, in omcp-live"
 	@echo "    valfed-protection-live  the gated live test of delete protection, in omcp-live"
 	@echo ""
@@ -867,6 +869,9 @@ valfed-transfer-live:
 
 valfed-files-live:
 	$(VALFED) files-live
+
+valfed-owner-freed-live:
+	$(VALFED) owner-freed-live
 
 valfed-protection-live:
 	$(VALFED) protection-live
