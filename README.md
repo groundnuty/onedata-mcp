@@ -105,9 +105,10 @@ files given the same metadata, which is of the whole session. One connection can
 agents, and a long memory mixes what it says of them: raise it where one connection is one job.
 Three limits on how many files a call takes on are settings too, and so is how long a search by
 metadata goes on before it answers with what it has read (45 s by default)
-(`design/70-scope-settings.md` lists them and every number that stays fixed). What has not been
-tested: a long job. The recorded evaluation trials are short, a median of 3 tool calls and at most
-152, and no agent has been run for hours or over thousands of files with these settings.
+(`design/70-scope-settings.md` lists them and every number that stays fixed). The recorded
+evaluation trials are short, a median of 3 tool calls and at most 152. One model has done one long
+job, 1,200 files over one connection: every result was right, and it added up its own summary wrongly
+(`design/71-one-long-job.md`). That is one run and no rate.
 
 ### Readiness tools
 
