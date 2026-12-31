@@ -597,7 +597,10 @@ async def request(
     body: bytes | None = None,
     additional_headers: dict[str, str] | None = None,
     timeout: float | httpx.Timeout = 5.0,  # httpx's own default
+    dated: bool = False,
 ) -> Any:
+    """One call of Onedata's REST API: `{"status_code", "body"}`, with `dated` also `"date"`,
+    Onedata's time from the answer (some tools answer with this dict as it is)."""
     method = method.upper()
     headers = dict(config.auth_headers)
 
@@ -699,4 +702,5 @@ async def request(
         _format_body_for_log(response_body),
     )
 
-    return {"status_code": response.status_code, "body": response_body}
+    answer = {"status_code": response.status_code, "body": response_body}
+    return {**answer, "date": response.headers.get("date")} if dated else answer

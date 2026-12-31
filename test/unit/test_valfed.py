@@ -809,8 +809,15 @@ def test_a_live_test_runs_in_the_live_space_with_the_token_in_the_environment_on
     assert env["ONEDATA_MCP_DOTENV"] == "0"
 
 
+@pytest.mark.parametrize(
+    ("command", "test", "name"),
+    [
+        ("transfer-live", "test/live/test_transfer_live.py", "TRANSFER"),
+        ("owner-freed-live", "test/live/test_owner_freed_live.py", "OWNER_FREED"),
+    ],
+)
 def test_the_transfer_live_test_gets_the_owner_and_the_writer_token_in_the_environment_only(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, command: str, test: str, name: str
 ) -> None:
     """Its probe files are written through the owner (`nordic-marine-dc`), so that a copy to the
     local provider (`vistula-dc`) has data to move."""
@@ -828,13 +835,13 @@ def test_the_transfer_live_test_gets_the_owner_and_the_writer_token_in_the_envir
 
     monkeypatch.setattr(valfed.subprocess, "run", fake_run)
 
-    valfed.COMMANDS["transfer-live"](home)
+    valfed.COMMANDS[command](home)
 
     ((argv, env),) = runs
-    assert argv[-3:] == ["test/live/test_transfer_live.py", "-v", "-s"]
+    assert argv[-3:] == [test, "-v", "-s"]
     assert not any(tools in part or writer in part for part in argv)
-    assert env["ONEDATA_MCP_LIVE_TRANSFER"] == "1"
-    assert env["ONEDATA_MCP_LIVE_TRANSFER_SPACE"] == valfed.LIVE_SPACE
+    assert env[f"ONEDATA_MCP_LIVE_{name}"] == "1"
+    assert env[f"ONEDATA_MCP_LIVE_{name}_SPACE"] == valfed.LIVE_SPACE
     assert env["ONEDATA_ONEPROVIDER_HOST"] == FACTS["providers"]["vistula-dc"]["url"]
     assert env["ONEDATA_ONEPROVIDER_TOKEN"] == tools
     owner_url = FACTS["providers"]["nordic-marine-dc"]["url"]

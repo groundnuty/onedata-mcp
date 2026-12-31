@@ -23,6 +23,14 @@ LIVE = Path(__file__).resolve().parents[2] / "live"
 MODULES = {
     "qos": ("test_qos_live.py", {"ONEDATA_ONEPROVIDER_HOST", "ONEDATA_ONEZONE_HOST"}),
     "files": ("test_files_live.py", {"ONEDATA_ONEPROVIDER_HOST", "ONEDATA_ONEZONE_HOST"}),
+    "owner-freed": (
+        "test_owner_freed_live.py",
+        {
+            "ONEDATA_ONEPROVIDER_HOST",
+            "ONEDATA_ONEZONE_HOST",
+            "ONEDATA_MCP_LIVE_TRANSFER_SOURCE_HOST",
+        },
+    ),
     "transfer": (
         "test_transfer_live.py",
         {

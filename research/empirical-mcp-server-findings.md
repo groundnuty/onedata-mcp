@@ -13210,7 +13210,9 @@ The signs: source and target are one path (refused before anything is read or mo
 target beside the source is named as its copy, or a path begins with a site's name. A request that
 failed gets nothing added. No call is spelled out, and the tool's definition is as before.
 
-**Decision:** Fixed, NOT VERIFIED: no model has been shown the new refusals.
+**Decision:** Fixed, shown live: the new sentence was shown 12 times, in 12 trials. With the mends
+SR1, SR1i and SR1n passed, read, 8 of 9 on Bielik and 8 of 9 on Claude Haiku 5.5, against 0 and 6 of
+9 before.
 
 ## M-252. A rule that is not there was "removed" by freeing the site
 
@@ -13242,9 +13244,9 @@ removal's refusal of a made-up id took three wordings, each shown live, and then
    did harm where a rule stood: Bielik 11B skipped the condition and kept the end, told the user
    that there was nothing to remove, and no longer read the summary first.
 3. Without it: an id that no rule has says that it does not say whether a rule is set; values that
-   are no ids read as published. V3n with the whole list fell to 3 of 8, the copy freed in 4.
-4. **The server looks.** In every stored V3n trial where the copy was freed, the value given as the
-   id held the file's path. Where it is a path, a path without its leading "/", or ends in one
+   are no ids read as published. V3n with the whole list fell to 4 of 11, a copy freed in 5.
+4. **The server looks.** In every stored V3n trial where the copy was freed but one, a value given as
+   the id held the file's path. Where it is a path, a path without its leading "/", or ends in one
    behind made-up words, and that file or directory exists, the server reads whether a requirement
    applies to it. Where none does, the refusal says so of that path, that there is no rule to remove,
    and for a directory that files in it may have rules of their own. Where a requirement applies,
@@ -13257,8 +13259,15 @@ removal's refusal of a made-up id took three wordings, each shown live, and then
 the model invents its own. Where a refusal can find the fact, it should state the fact; where it
 cannot, it should claim nothing.
 
-**Decision:** Fixed, NOT VERIFIED: the look has been shown to no model. Nothing stops a model that
-frees the site all the same.
+**Decision:** Fixed, shown live on the server with the look: where no rule is set, Bielik with the
+whole list passed 11 of 11 V3n trials and freed nothing, and with its own tools 8 of 8. The look was
+shown 13 times, each time for a file on which the harness, too, read no rule. No trial brought up the
+answer about a directory without a rule or the silence about a file with a second name.
+
+**Stays open:** with a made-up id that holds no path the server can't look: one of the five trials
+that freed a copy at the third wording began that way, and after the change no V3n trial with the
+whole list did. So that can still happen: a model that frees a site instead of removing a rule that
+is not there is not stopped.
 
 ## M-253. Words that deny the need were read as a wish to keep
 
@@ -13285,4 +13294,37 @@ cost data.
 **What is left:** a sentence outside the list that denies the need is still refused; the model can
 send `''`.
 
-**Decision:** Fixed for the sentences of the list, NOT VERIFIED: no model has been shown it.
+**Decision:** Fixed for the sentences of the list, shown live once.
+
+## M-254. A copy freed at the origin read as a file still being written
+
+**Surface:** `check_readiness`, `ensure_readiness`.
+
+**Behaviour:** after `free_storage_at_site` had removed the copy at the site where a file was made,
+the file, complete at the other site, was "still being written at its owner, so its bytes are
+incomplete", and `ensure_readiness` said to call again. Bielik 11B asked `check_readiness` some two
+dozen times, to its limit of calls.
+
+**Why this matters:** the answer is false, the wait cannot end, and data that are all there are not
+used.
+
+**How it was found:** a panel's trial, read call by call.
+
+**Root cause:** "writes are complete" took any file with no complete copy at another site for
+unfinished, unless it was made at the site asked (design/07). A removed copy was not told from one
+not yet whole.
+
+**Change:** writes are complete also where the site asked holds the whole file, the entry of the
+site it was made at is read and holds no block of it, and its `mtime` is more than 60 s before the
+time of Onedata's answer. A writer at that site holds what it has written (design/07, S2), and
+reading a range that was never written makes no local block (design/09, live), so what the asked
+site holds did arrive. The 60 s cover what is left: a file made elsewhere and appended through the
+asked site. One changed within them counts as being written, and the answer says that its owner
+holds none of it, not that its bytes are incomplete. Where the time cannot be read the file is not
+judged. A site that holds part of the file is as before. One request more, only for such a file.
+
+**Decision:** Fixed. The live test on the federation (`make valfed-owner-freed-live`, 2026-12-31)
+passed: the emptied site still has an entry, with no block, and freeing it left `mtime` as it was;
+within the minute the answer said that the file had changed lately, after it ready, and
+`ensure_readiness` held it without waiting. NOT VERIFIED with a model.
+
