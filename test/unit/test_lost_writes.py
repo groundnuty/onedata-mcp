@@ -70,8 +70,11 @@ class Fed(FakeFed):
         self.nodes[node.fid] = node
         return node.fid
 
-    def add_file(self, name: str, data: bytes) -> str:
-        return self.put(Node(self.new_id("file"), name, self.dir, "REG", len(data), data=data))
+    def add_file(self, name: str, data: bytes, held_by: str = LOCAL_ID) -> str:
+        blocks = {held_by: [[0, len(data)]]} if data else {}
+        return self.put(
+            Node(self.new_id("file"), name, self.dir, "REG", len(data), blocks, data=data)
+        )
 
     def new_id(self, prefix: str) -> str:
         made = super().new_id(prefix)
@@ -751,6 +754,19 @@ async def test_a_file_there_with_another_content_is_told_as_it_is(
     assert is_error and text.startswith("The file was not created as asked: ")
     assert f"a file of {size} at '{NEW}' that does not hold this content (2 bytes)" in text
     assert _may_have_written(text) and len(fed.sent) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_file_held_elsewhere_is_neither_read_nor_claimed(fed: Fed, app: FastMCP) -> None:
+    """A read would bring its data here, and by its size alone it may be anyone's (M-245)."""
+    fed.faults = [(NOT, LOST["timeout"]())]
+    fed.add_file("new.txt", b"x\n", held_by=OWNER_ID)
+    async with Client(app) as client:
+        is_error, text = await _call(client, "create_file", {"path": NEW, "content": "x\n"})
+    assert is_error and text.startswith("It is not known whether this call created the file: ")
+    assert "does not hold it whole, so its content was not compared." in text
+    assert _may_have_written(text) and len(fed.sent) == 1
+    assert not any(method == "GET" and p.endswith("/content") for method, _, p in fed.requests)
 
 
 @pytest.mark.asyncio

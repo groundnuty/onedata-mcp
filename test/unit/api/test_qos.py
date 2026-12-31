@@ -267,6 +267,11 @@ async def test_remove_qos_requirement_returns_none_on_204(
 NOT_FOUND = {"error": {"id": "notFound", "description": "The resource could not be found."}}
 ENOENT = {"error": {"id": "posix", "details": {"errno": "enoent"}, "description": "enoent"}}
 SPECIFIC = "No QoS requirement with id"
+# behind a removal's "no such id": where the ids are, and nothing of whether a rule is set (M-252)
+WHERE_OF_A_REMOVAL = (
+    "That does not say whether a rule is set. The ids are the keys of `requirements` in the QoS "
+    "summary of the file or directory: read that first."
+)
 GENERIC_404 = "Onedata answered 404 without saying the requirement is missing"
 
 
@@ -343,7 +348,7 @@ async def test_remove_qos_requirement_unknown_id_says_where_the_ids_are(
     err = excinfo.value
     text = str(err)
     assert text.startswith(f"No QoS requirement with id '{qid}' exists now. ")
-    assert WHERE in text
+    assert WHERE_OF_A_REMOVAL in text and "nothing to remove" not in text
     # Onedata's own message follows, and the response stays on the error
     assert f"(status={status})" in text and body["error"]["description"] in text
     assert err.response["status_code"] == status
@@ -427,7 +432,7 @@ async def test_remove_qos_requirement_given_a_file_id_that_is_not_found_says_whe
         await qos.remove_qos_requirement(file_id)
 
     text = str(excinfo.value)
-    assert SPECIFIC in text and "exists now" in text and WHERE in text
+    assert SPECIFIC in text and "exists now" in text and WHERE_OF_A_REMOVAL in text
 
 
 @pytest.mark.asyncio

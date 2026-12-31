@@ -79,6 +79,7 @@ Three tools have an input for the words of the user, "copied from the request wo
 | `remove_qos_requirement` | `said_to_stay`: what has to stay protected | refuses to remove a directory's rule while something has to stay, until the session has added a rule on something under that directory (a server without sessions could not see it and refuses nothing, design/70); "nothing", "nic" and "no files" count as `''`, but not the "No" of "No, all files must stay protected" |
 
 - **Required.** As an optional input Bielik never filled it in. A call without it goes through and counts as `''` (`inputs.LEFT_EMPTY`), so no caller breaks.
+- **A sentence that denies the need can be refused as a wish to keep,** and no list of words settles negations. For a directory's rule a closed list of whole sentences that deny every need ("Nothing needs to be protected any longer.") counts as `''`; any other words with a negation refuse as before. Reading negations more freely, and asking about the doubtful words once, was built and dropped before release: an outside review found plain wishes to keep that it let go, on the first call or on a repeat.
 
 ## Replacing a file
 
