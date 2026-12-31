@@ -134,6 +134,9 @@ async def test_a_directorys_rule_stays_while_the_words_keep_something(
         {"said_to_stay": "nic"},
         {"said_to_stay": "żaden"},
         {"said_to_stay": "Żadne pliki nie muszą zostać chronione."},
+        {"said_to_stay": "Nothing needs to be protected any longer."},
+        {"said_to_stay": "No files need to be protected on either storage any more."},
+        {"said_to_stay": "No, no data needs to stay anywhere!"},
         {},
     ],
 )
@@ -178,6 +181,14 @@ async def test_after_the_session_added_a_rule_the_directorys_may_go(fed: Fed, ap
         "No, all files must stay protected",
         "No. The files must stay.",
         "no, the files stay protected",
+        "not the calibration",
+        f"No copies need to stay outside {HERE}.",
+        "Nothing needs to be protected any longer, but a.dat does.",
+        "Nothing needs to be protected any longer except a.dat",
+        "Nothing needs to be protected anywhere else",
+        "Nothing needs to be protected any longer. Keep a.dat.",
+        "Nothing needs to be protected excluding a.dat",
+        "nothing has to be lost",
     ],
 )
 async def test_words_that_name_something_keep_the_directorys_rule(
@@ -187,6 +198,16 @@ async def test_words_that_name_something_keep_the_directorys_rule(
     on_dir, _ = _rules(fed)
     async with Client(app) as client:
         await refused(client, "remove_qos_requirement", qos_id=on_dir, said_to_stay=said)
+    assert on_dir in fed.rules
+
+
+@pytest.mark.asyncio
+async def test_the_same_call_made_again_is_refused_again(fed: Fed, app: FastMCP) -> None:
+    on_dir, _ = _rules(fed)
+    words = {"qos_id": on_dir, "said_to_stay": "not the calibration"}
+    async with Client(app) as client:
+        for _ in range(2):
+            await refused(client, "remove_qos_requirement", **words)
     assert on_dir in fed.rules
 
 

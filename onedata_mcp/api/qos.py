@@ -1626,9 +1626,21 @@ of plik pliki plików protected remain stay the there to must zostać
 )
 
 
+# Whole sentences that deny every need to keep, in these words and no others: "at both sites" and
+# "any more" narrow nothing. Words are a poor thing to parse (design/69), so whatever else holds a
+# negation is left as naming something that stays: a wrong refusal costs a call, a wrong removal
+# can cost data.
+_NO_NEED = re.compile(
+    r"(?:no,? )?(?:nothing (?:has|needs) to|no (?:files?|data) (?:has|have|needs?) to)"
+    r" (?:be kept|be protected|stay(?: protected)?|remain(?: protected)?)"
+    r"(?: anywhere| (?:at|on) (?:both|either) (?:sites?|storages?|providers?))?"
+    r"(?: any ?more| any longer)?[.!]?"
+)
+
+
 def _says_nothing_stays(text: str, words: set[str]) -> bool:
     """Whether the words, lower case, say that nothing has to stay protected."""
-    if words <= _NOTHING | {"no"}:
+    if words <= _NOTHING | {"no"} or _NO_NEED.fullmatch(text):
         return True
     said = words & _NOTHING or _NO_FILES.search(text)
     return bool(said) and words <= _NOTHING | _BESIDE_NOTHING | {"no"}
