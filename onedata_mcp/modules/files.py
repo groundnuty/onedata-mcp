@@ -665,6 +665,12 @@ NEWLINE_ADDED = (
     "The content came without its last newline; it was added, as ends_with_newline asked."
 )
 EMPTY_CONTENT = "The content is empty, so no newline was added."
+# M-241: a model's server handed line breaks on as two characters, and the model did not see it. The
+# fact alone is said: no call is named, and nothing is changed, since a content may mean them.
+ENDS_IN_BACKSLASH_N = (
+    "The content you gave ends with a backslash and the letter n, two characters, not with a line "
+    "break."
+)
 
 
 def _lacking_newline(content: str) -> str:
@@ -984,21 +990,32 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         ``Content-Type`` if known by the server, otherwise ``None``.
         """
         first = number_of_characters(first_characters, file_id_or_path)
+        given = file_id_or_path
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
+        # M-239: the answer names its file first, so that several answers of one round can be told
+        # apart: by its path, or where the read gave none, by what the caller gave
+        about: dict[str, str] = {}
         if first is not None:  # M-159: the server cuts the text and says what it gives
             raw, size = await read_start_of_file(
-                file_id_or_path, bytes_needed(first), copied_id=True
+                file_id_or_path, bytes_needed(first), copied_id=True, about=about
             )
             answer, all_given = start_of_text(raw, size, first)
             if all_given:  # a cut is no reading of the file: a copy is compared with whole ones
                 remember_read(session_memory(ctx), file_id_or_path, raw)
-            return answer
+            return {"file": about.get("path", given), **answer}
         # M-10, M-86: the size and the final newline, counted from the bytes
-        raw, content_type = await download_file_with_meta(file_id_or_path, copied_id=True)
+        raw, content_type = await download_file_with_meta(
+            file_id_or_path, copied_id=True, about=about
+        )
         content = raw.decode("utf-8", errors="replace")
         remember_read(session_memory(ctx), file_id_or_path, raw)
         # The facts first: a small model then copies the last newline more often (M-86, design/42)
-        answer = {**_content_facts(raw), "content": content, "content_type": content_type}
+        answer = {
+            "file": about.get("path", given),
+            **_content_facts(raw),
+            "content": content,
+            "content_type": content_type,
+        }
         if there := await names_there.named_and_there(file_id_or_path, raw):
             answer["files_named"] = there
         return answer
@@ -1151,6 +1168,8 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             last["note"] = NEWLINE_ADDED
         elif ends_with_newline and not content:
             last["note"] = EMPTY_CONTENT
+        if content.endswith("\\n"):
+            last["note"] = " ".join(filter(None, [last.get("note"), ENDS_IN_BACKSLASH_N]))
         return {**first, "fileId": file_id, **_content_facts(data), **last}
 
     @mcp.tool(name="create_directory", annotations=ADDS_ONCE)

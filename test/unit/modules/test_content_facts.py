@@ -104,7 +104,8 @@ async def test_download_file_states_the_facts_before_the_content(
     async with Client(files_mcp) as client:
         result = await client.call_tool("download_file", {"file_id_or_path": "/space/data.csv"})
 
-    assert list(result.data) == ["size_bytes", "ends_with_newline", "content", "content_type"]
+    order = ["file", "size_bytes", "ends_with_newline", "content", "content_type"]
+    assert list(result.data) == order
     assert list(json.loads(result.content[0].text)) == list(result.data)
 
 
@@ -187,6 +188,37 @@ async def test_create_file_states_what_it_wrote_beside_the_id(
     assert sent == content.encode("utf-8")
     assert len(sent) == size  # the count is of the bytes sent, not of the text
     assert sent.endswith(b"\n") is newline
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("content", "extra", "added"),
+    [
+        ("92.5\\n", {}, ""),
+        ("a,b\n1,2\\n", {}, ""),  # real line breaks before it do not make it one
+        ("92.5\\n", {"ends_with_newline": True}, files_module.NEWLINE_ADDED + " "),
+    ],
+)
+async def test_a_backslash_and_n_at_the_end_are_said_and_kept(
+    httpx_mock: HTTPXMock, files_mcp: FastMCP, content: str, extra: dict, added: str
+) -> None:
+    """M-241: written as given, and the answer says what the content ends with."""
+    _create_at_path(httpx_mock)
+
+    payload = await _create(files_mcp, content, **extra)
+
+    assert payload["note"] == added + files_module.ENDS_IN_BACKSLASH_N
+    assert _body_sent(httpx_mock) == (content + ("\n" if extra else "")).encode("utf-8")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("content", ["92.5\n", "a\\nb", 'print("a\\n")', "n"])
+async def test_nothing_is_said_of_a_content_that_does_not_end_so(
+    httpx_mock: HTTPXMock, files_mcp: FastMCP, content: str
+) -> None:
+    _create_at_path(httpx_mock)
+
+    assert "note" not in await _create(files_mcp, content)
 
 
 @pytest.mark.asyncio

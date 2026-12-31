@@ -30,7 +30,7 @@ It reads the file's JSON metadata, merges what is given into it as RFC 7396 has 
 
 | The call | The file had `source`, `level` | The `note` |
 |---|---|---|
-| `{"grant": "G-12"}` | has all three | "grant was set. The file's other JSON metadata stays: source, level. To leave only grant, make the same call with replace=true." |
+| `{"grant": "G-12"}` | has all three | "grant was set. The file's other JSON metadata stays: source, level. To remove source, level as well, make the same call with replace=true." |
 | `{"level": 12.5}` | that key changed | "level was changed from 18.5 to 12.5. The file's other JSON metadata stays: source. …" |
 | `{"source": null}` | has only `level` | "source was removed. The file's other JSON metadata stays: level." |
 | `{"status": "final"}`, `replace=true` | has only `status` | "status was set. The file's other JSON metadata was removed: source, level." |
@@ -112,6 +112,14 @@ On 2026-12-27 Bielik saw M4 as built, with all 25 tools, their real definitions 
 A stable tool's default changes. That is more than the exception for an added optional input covers, whose omission must keep the old behaviour. It is the operator's wish to mend what these runs showed. **Owed before it counts as validated:** PP-A1, PP-A2, PP-A3 and PP-A4 at K=8 on the smoke pair, the `copy_file` scenarios, and whole tasks with other keys to keep, on every config that lost some.
 
 Section 2 changes the description of `add_file_qos_requirement` by wording and one of its results from a success to a refusal: ST1, PP-A5 and PP-P3 at K=3 on the smoke pair are owed.
+
+## What the note names (M-240, 2026-12-31)
+
+Until 2026-12-31 the note ended "To leave only <keys>, make the same call with replace=true.", as in the forms M2 to M5 above. A model that was only marking files read it after a right mark, made the next eight marks that way and wiped the other metadata of eight files. The note now ends "To remove <the other keys> as well, make the same call with replace=true."
+
+- **A note that names no call was tried again,** and left "replace it with exactly ..." undone in 4 of 8 trials on LFM3, against 0 with the old note and 1 with the new one (M-240, five models).
+- **Not shown:** that the new words stop the harm. No simulated trial lost metadata under any note, and the model that did was not among those tried.
+- **Owed:** a smoke re-run at K=3 of the changed answers (M-240, M-241).
 
 # 2. `add_file_qos_requirement` makes no rule that cannot be met (M-182)
 

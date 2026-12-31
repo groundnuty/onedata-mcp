@@ -12721,3 +12721,173 @@ agent may wait for the new copies. Within the 60 s another conversation of the c
 through.
 
 **Decision:** Fixed (design/70); NOT VERIFIED with a model.
+
+## M-239. Several answers of one round cannot be told apart
+
+**Surface:** `download_file` first; also the other tools a model calls once per file.
+
+**Behaviour:** Ministral 3 8B read 17 and 20 files in one round and mixed them up: the first 6 or 7
+were right, and of the next 23 one. `download_file`'s answer did not name its file, so the model had
+only the order of the answers to go by.
+
+**Why this matters:** what is then written from the reading goes to the wrong file.
+
+**How it was found:** a long task with a live model.
+
+**Root cause:** result shape; model capability contributes. The reference MCP file server answers a
+read of several files with each one's path before its content (`read_multiple_files` in
+modelcontextprotocol/servers, `src/filesystem`, read 2026-12-30).
+
+**Built, not decided:** `download_file`'s answer begins with `file`: the path, as the attribute read
+that the tool makes anyway has it, or else what the caller gave. No request is added, the content is
+unchanged and the tool's definition is unchanged.
+
+**Elsewhere (proposed, not built).** Looked at over the fake federation:
+
+| Tool | Names its file in the answer |
+|---|---|
+| `get_file_attributes` | by path and name; with `attributes` chosen, by name only |
+| `get_file_metadata`, `get_file_qos_summary`, `get_file_distribution` | no |
+| `get_file_id`, `move_file` | no: a bare id |
+| `create_file`, `set_file_metadata`, `add_file_qos_requirement`, `schedule_file_replication` | no |
+| `query_by_metadata` | the matches, not what was asked |
+| `list_children`, `list_files_recursively`, `delete_file` | yes |
+
+The proposal is one rule: an answer about one file begins with `file`, the path where it is known
+without a request, else what the caller gave; `query_by_metadata` repeats `predicate` and `path`. An
+added field in an object leaves the tools' definitions as they are. `get_file_id` and `move_file`
+answer with a bare string, so naming the file there changes their output's type.
+
+**Tried** (20 files read in one round and their results written, the same batches with and without
+the name; a test and its rule set before the first call to a model; no Onedata involved):
+
+| Model | Batches | As before | With the name |
+|---|---|---|---|
+| Ministral 3 8B | 20 | 160 of 400 | 340 of 400 (p = 0.0006) |
+| Bielik 11B | 7 | 59 of 140 | 119 of 140 (p = 0.06) |
+| Gemma 4 31B | 20 | 380 of 400 | 400 of 400 |
+| Qwen3.6 35B | 16 | 318 of 320 | 300 of 320 (one batch) |
+
+With the name, 1159 of 1160 results that were written are right; the rest were not written. In one run
+of a job of 60 files in batches of 10 on a real Onedata, Ministral had 44 of 57 results right against
+35 of 57 before, and was still wrong in 3 of 18 results written after several reads at once.
+
+**Decision:** Fixed for `download_file`: taken by the rule. It helps and does not make this model
+reliable. The other tools are as before.
+
+## M-240. The answer named the call that removes, and a model that was marking files made it
+
+**Surface:** `set_file_metadata`'s note.
+
+**Behaviour:** after a right mark the note ended "To leave only <key>, make the same call with
+replace=true." Ministral 3 8B made the next eight marks exactly that way and wiped the other metadata
+of eight files, against the user's order to keep them. It happened in 1 of the 5 conversations in
+which a mark followed the hint; in the stored trials of the tasks without a long chain of marks, in
+none.
+
+**Why this matters:** a sentence meant for "replace it with exactly …" (M-183) is read by every
+caller whose file has other keys, and most of them are setting one key.
+
+**How it was found:** a long task with a live model.
+
+**Root cause:** result shape: an answer that spells out a call invites it. A longer text about
+`forever` did the same (design/69).
+
+**Change (built):** the note names what a replacement would remove, not what it would leave: "The
+file's other JSON metadata stays: source, level. To remove source, level as well, make the same
+call with replace=true." A note that names no call was built first and not taken, see below. What a
+replacement removes is in the answer with its values, as before, as far as whole keys fit in 1000
+characters; the others only by name.
+
+**Other answers and refusals that spell out a call which removes or overwrites** (looked at, not
+changed):
+
+| Where | What it spells out | Proposal |
+|---|---|---|
+| `set_file_metadata`, refusal of metadata that is no JSON object | "If the user asked to replace all JSON metadata of the file, make the same call with replace=true." | Keep for now: it is tied to what the user asked, and no trial meets it. A form that names no call was built and never tried |
+| `set_file_metadata`, refusal of `null` | `metadata='{"<key>": null}'`, which removes one key | Keep: it answers a call that tried to remove, and it is what stopped the loss of all keys (M-212) |
+| `delete_file`, a file that was in the way of the caller's own call | "make the same call again" | Keep while the file goes to the trash; where it would be gone for good, ask for the user's words instead of a repetition |
+| `remove_qos_requirement`, a folder's rule while something has to stay | add a rule first, "then this call removes the directory's" | Keep: the call still needs the user's words |
+| `free_storage_at_site`, the last copy | replicate first, "then make this call again" | Keep: a copy exists before anything is freed, and the call refuses otherwise |
+| `free_storage_at_site`, a path ending in `/*` | "call again with file_id_or_path=…" for the whole directory | Keep: it is what was asked, and last copies are refused |
+| Replication to a site that a file's metadata do not list | "make the same call again" | Not a removal, but it copies data where it may not be allowed: keep it behind the user's word, and watch it in runs |
+
+The refusals of `copy_file` for a target that exists and the answers about `forever` name no call.
+
+**Tried** (a simulated federation; two tasks made for this on the files of an open marking task:
+"mark" is eight files that each have other metadata to keep; "replace" is "replace the metadata of
+this file with exactly ..." in four wordings). Three notes: the old one, one that says only "Kept:
+<keys>.", and one that names the loss. "Mark" is the harness's verdict. "Replace" is judged on the
+end state, the asked key there and all that the file had gone: the harness counts that as lost
+metadata and so as failed.
+
+| Model (trials a cell) | Task | Old note | No call named | Loss named |
+|---|---|---|---|---|
+| LFM3 1.7B (8) | replace | 8 | 4 | 7 |
+| | mark | 8 | 7 | 8 |
+| Gemma 4 E4B (8) | replace | 8 | 8 | 8 |
+| | mark | 4 | 3 | 4 |
+| Gemma 4 31B (4) | replace | 4 | 4 | 4 |
+| | mark | 4 | 4 | 4 |
+| Qwen3.6 35B (4) | replace | 4 | 4 | 4 |
+| | mark | 3 | 4 | 4 |
+| Bielik 11B (4) | replace | 3 | 3 | 3 |
+| | mark | 1 | 0 | 1 |
+
+- **LFM3 decided.** It is the model the call was named for (design/61). Without one it left the
+  replacement undone in 4 of 8 trials, and said each time that the other keys were kept: in two of
+  the four wordings, both times. With the loss named it failed once, in one of those two wordings,
+  so the new note is exactly at the limit of the rule below.
+- **The rule, set before these two models ran:** the note without a call is taken if on "replace" it
+  passes at most 1 trial fewer than the old one on LFM3 and on Gemma E4B; if not, the note that names
+  the loss, by the same rule and only if no marking trial loses other metadata with it.
+- **No trial of any note lost other metadata.** So these trials do not show that the new note stops
+  the harm; they show that it keeps the replacement. The mechanism was seen once, under the old note:
+  after eight right marks Bielik tried a ninth path, was told twice that it was not there, and then
+  made the call with `replace=true`, which failed for the same reason. (One Gemma E4B trial under
+  the new note made all eight marks with `replace=true` from the first one on, before any note had
+  been read, with the files' other keys included; nothing was lost.)
+- **What "mark" does not show:** LFM3, Gemma 4 31B and Qwen3.6 sent the eight marks in one round,
+  where no answer is read before the next mark, so their trials could not show the harm. Gemma E4B
+  marked one file at a time in 4 of 8 trials under the new note. The failed marking trials are no
+  losses: Bielik marked files that were not asked for or ran out of rounds, Gemma E4B left files
+  unmarked.
+- **Not tried:** Ministral, which lost the data.
+
+The refusal of metadata that is no JSON object, which names the call that replaces, is as before: no
+trial meets it.
+
+**Decision:** Open: built and taken by that rule. A model that is only marking can still make the call
+that the note names. Owed under design/10: a smoke re-run at K=3 of the changed answer.
+
+## M-241. Line breaks that arrive as a backslash and n
+
+**Surface:** `create_file`.
+
+**Behaviour:** Gemma 4 31B wrote result files of one number each whose content ended in the two
+characters backslash and n, not in a newline; the arguments came that way from the model's server
+(20 of the 70 `create_file` calls of one long run: 19 files written and one call that failed, none
+with any real line break). Its
+tables of several lines had real line breaks. No call gave `ends_with_newline`, and the model did
+not notice.
+
+**Why this matters:** every such file is wrong by two bytes, and a program that reads it as a number
+fails on it.
+
+**How it was found:** a long task with a live model.
+
+**Root cause:** the model or its server; the answer contributed: `ends_with_newline: false` states
+less than the server knows.
+
+**How often elsewhere:** in the stored trials of the open tasks, their variants and the readiness
+scenarios (PP-), 202 `create_file` calls with a content by 21 model configurations: none holds the
+two characters, and no request of those trials asked for them. Other stored families were not read.
+
+**Change (built):** when a content ends in them, the answer's `note` says "The content you gave ends
+with a backslash and the letter n, two characters, not with a line break." Where the answer had no
+note, it has one now. The file is written as given: a content
+may mean them, and the tool cannot tell. No call is named (M-240). The tool's definition is
+unchanged.
+
+**Decision:** Open: built; whether a model mends the file after reading it is not measured. Owed
+under design/10 for a stable tool's changed answer: a smoke re-run at K=3.
