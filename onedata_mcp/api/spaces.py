@@ -298,6 +298,27 @@ def _space_entry(space: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+async def site_names() -> set[str]:
+    """The names of the providers that support the user's spaces, less those that a space has too,
+    from Oneprovider's own listing; none when it cannot be read."""
+    try:
+        response = await request(get_oneprovider_config(), "GET", "/spaces")
+    except Exception:  # noqa: BLE001 - best-effort: a caller only adds what a name says
+        return set()
+    body = response["body"]
+    sites: set[str] = set()
+    spaces: set[str] = set()
+    for space in body if isinstance(body, list) else ():
+        if not isinstance(space, dict):
+            continue
+        spaces.add(str(space.get("name")))
+        providers = space.get("providers")
+        for entry in providers if isinstance(providers, list) else ():
+            if isinstance(entry, dict) and isinstance(name := entry.get("providerName"), str):
+                sites.add(name)
+    return sites - spaces
+
+
 async def provider_name(provider_id: str) -> str | None:
     """The name of a provider that supports one of the user's spaces, from Oneprovider's own
     listing (`GET /spaces` gives each space's providers by id and name). None when it cannot be

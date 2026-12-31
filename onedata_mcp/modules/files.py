@@ -1,9 +1,10 @@
 import asyncio
+import contextlib
 import json
 import logging
 import os
 import re
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from typing import Annotated, Any, Optional
 from urllib.parse import urlparse
 
@@ -53,6 +54,7 @@ from onedata_mcp.api.files import (
     create_directory as api_create_directory,
 )
 from onedata_mcp.api.readiness import parse_distribution
+from onedata_mcp.api.spaces import site_names
 from onedata_mcp.copied_ids import reads_file_id, writes_file_id
 from onedata_mcp.first_characters import (
     FirstCharacters,
@@ -67,6 +69,7 @@ from onedata_mcp.small_model_gates import NAME_DIRECTORY_FILES, gate_on
 from onedata_mcp.tool_call import offers
 from onedata_mcp.tool_hints import ADDS_ONCE, MOVES, READS, REPLACES_OR_REMOVES
 from onedata_mcp.tool_maturity import is_offered
+from onedata_mcp.utils import OnedataError
 
 logger = logging.getLogger(__name__)
 
@@ -714,6 +717,56 @@ FILE_FORM = "/<space_name>/<path_to_file>"
 DIRECTORY_FORM = "/<space_name>/<path_to_directory>"
 
 
+# --- copy_file taken for a copy at a site (M-251) -------------------------------------------------
+#
+# Asked to "make a copy at your site", models called copy_file, were refused and ended there: the
+# refusal of such a call says which tool makes a further copy of a file's data.
+
+SAME_PATH = (
+    "Nothing was done: src_path and dst_path are the same. copy_file makes a second file at "
+    "another path."
+)
+FURTHER_COPY = (
+    "A further copy of a file's data at one more site is made by schedule_file_replication, which "
+    "makes no new file."
+)
+# "x_copy.dat", "x (copy 2).dat", "copy_of_x.dat"
+_COPY_MARK = re.compile(r"(?i)^copy[ _-]of[ _-]|[ _.-]?\(?(?<![a-z])copy(?![a-z])(?:[ _-]?\d+)?\)?")
+
+
+def _same_path(src: str, dst: str) -> bool:
+    return src.strip("/") == dst.strip("/")
+
+
+def _named_as_a_copy(src: str, dst: str) -> bool:
+    """Whether `dst` lies beside `src` and is its name with a mark of a copy."""
+    (src_in, _, name), (dst_in, _, new) = (p.strip("/").rpartition("/") for p in (src, dst))
+    return src_in == dst_in and new != name and _COPY_MARK.sub("", new).lower() == name.lower()
+
+
+@contextlib.asynccontextmanager
+async def _a_copy_at_a_site_said(src: str, dst: str, offered: bool) -> AsyncIterator[None]:
+    """A refusal of a copy that shows the wish for one at a site ends with the fact on how that is
+    made. The signs: a site's name where the space's belongs, or a target beside the source that is
+    named as its copy."""
+    try:
+        yield
+    except (ValueError, OSError, OnedataError) as error:
+        if offered:
+            said = []
+            firsts = dict.fromkeys(path.strip("/").split("/")[0] for path in (src, dst))
+            sites = await site_names()
+            for site in (first for first in firsts if first in sites):
+                said.append(
+                    f"{json.dumps(site)} is a site, not a space: a path begins with a space."
+                )
+            # by its name alone: of what this tool itself refuses, not of a request that failed
+            if said or (isinstance(error, (ValueError, OSError)) and _named_as_a_copy(src, dst)):
+                said.append(FURTHER_COPY)
+                error.args = (" ".join((str(error), *said)), *error.args[1:])
+        raise
+
+
 async def _resolve_with_mcp_root(
     path_or_id: str,
     ctx: Optional[Context],
@@ -1090,10 +1143,14 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             the source. `not_copied` is there only when something is missing."""
             src_path = await _resolve_with_mcp_root(src_path, ctx)
             dst_path = await _resolve_with_mcp_root(dst_path, ctx)
+            offered = await is_offered(mcp, "schedule_file_replication")
+            if _same_path(src_path, dst_path):
+                raise ValueError(f"{SAME_PATH} {FURTHER_COPY}" if offered else SAME_PATH)
             memory = session_memory(ctx)
-            with aims_at(memory, dst_path) as remember:
-                copied = await copy_file(src_path, dst_path, memory=memory, published=True)
-                remember(copied["fileId"])
+            async with _a_copy_at_a_site_said(src_path, dst_path, offered):
+                with aims_at(memory, dst_path) as remember:
+                    copied = await copy_file(src_path, dst_path, memory=memory, published=True)
+                    remember(copied["fileId"])
             return copied
 
     else:
@@ -1109,16 +1166,23 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         ) -> dict[str, Any]:
             src_path = await _resolve_with_mcp_root(src_path, ctx)
             dst_path = await _resolve_with_mcp_root(dst_path, ctx)
+            offered = await is_offered(mcp, "schedule_file_replication")
+            if _same_path(src_path, dst_path):
+                # before the file could be moved aside to make way for itself
+                raise ValueError(f"{SAME_PATH} {FURTHER_COPY}" if offered else SAME_PATH)
             memory = session_memory(ctx)
             replacing = trash.Replacing(dst_path, said_of_existing, memory, settings)
-            try:
-                with aims_at(memory, dst_path) as remember:
-                    copied = await copy_file(src_path, dst_path, memory=memory, make_way=replacing)
-                    remember(copied["fileId"])
-            except Exception as error:
-                if replacing.made is None:
-                    raise
-                raise await replacing.put_back(error) from error
+            async with _a_copy_at_a_site_said(src_path, dst_path, offered):
+                try:
+                    with aims_at(memory, dst_path) as remember:
+                        copied = await copy_file(
+                            src_path, dst_path, memory=memory, make_way=replacing
+                        )
+                        remember(copied["fileId"])
+                except Exception as error:
+                    if replacing.made is None:
+                        raise
+                    raise await replacing.put_back(error) from error
             return {**copied, "replaced": replacing.made.note} if replacing.made else copied
 
     @mcp.tool(name="create_file", annotations=ADDS_ONCE)
