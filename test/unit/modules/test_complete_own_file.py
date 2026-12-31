@@ -53,15 +53,18 @@ class Provider:
     def __init__(self) -> None:
         self.files: dict[str, dict] = {}
         self.made = 0
+        self.here: set[str] = set()
         self.log: list[str] = []
         # what a `PUT content` does instead of succeeding: given the file and the bytes sent
         self.on_put: Callable[[dict, bytes], httpx.Response] | None = None
         self.hold: asyncio.Event | None = None  # a `PUT content` waits for it before it writes
         self.on_read: Callable[[dict], httpx.Response | None] = lambda f: None
 
-    def make(self, path: str, data: bytes) -> dict:
+    def make(self, path: str, data: bytes, here: bool = False) -> dict:
         self.made += 1
         self.files[path] = {"id": f"f{self.made}", "data": data, "meta": {}}
+        if here:  # written through this provider, which then holds it whole
+            self.here.add(f"f{self.made}")
         return self.files[path]
 
     async def __call__(self, request: httpx.Request) -> httpx.Response:
@@ -91,7 +94,9 @@ class Provider:
                 return httpx.Response(204)
             return httpx.Response(200, json=f["meta"])
         if m[2] is None:
-            return httpx.Response(200, json={"type": "REG", "size": len(f["data"])})
+            attributes = {"type": "REG", "size": len(f["data"])}
+            attributes["isFullyReplicatedLocally"] = f["id"] in self.here
+            return httpx.Response(200, json=attributes)
         if request.method == "GET":
             return self.on_read(f) or httpx.Response(200, content=f["data"])
         offset = int(request.url.params["offset"])  # without one Onedata empties the file first
@@ -106,7 +111,7 @@ class Provider:
     def _create(self, path: str, data: bytes) -> httpx.Response:
         if path in self.files:
             return error(400, "eexist")
-        return httpx.Response(201, json={"fileId": self.make(path, data)["id"]})
+        return httpx.Response(201, json={"fileId": self.make(path, data, here=True)["id"]})
 
     @property
     def writes(self) -> int:

@@ -295,7 +295,7 @@ class FakeFed:
             return self._create_at_path(provider, unquote(mm[1]), mm[2], q, request.content)
         if mm := re.fullmatch(r"/data/([^/]+)/children", rest):
             if m == "POST":
-                return self._create(mm[1], q, request.content)
+                return self._create(mm[1], q, request.content, provider)
             return self._children(mm[1], body)
         if mm := re.fullmatch(r"/data/([^/]+)/content", rest):
             if m == "GET":
@@ -366,7 +366,9 @@ class FakeFed:
             return error(400)
         return httpx.Response(200, json={"fileId": node.fid})
 
-    def _create(self, parent: str, q: dict, data: bytes = b"") -> httpx.Response:
+    def _create(
+        self, parent: str, q: dict, data: bytes = b"", provider: str = LOCAL_ID
+    ) -> httpx.Response:
         if parent not in self.nodes:
             return error(400)
         if any(k.name == q["name"] for k in self.kids(parent)):
@@ -377,6 +379,7 @@ class FakeFed:
         if kind == "REG" and data:
             self.nodes[fid].data = data
             self.nodes[fid].size = len(data)
+            self.nodes[fid].blocks = {provider: [[0, len(data)]]}  # held where it was written
         return httpx.Response(201, json={"fileId": fid})
 
     def _children(self, fid: str, body: dict) -> httpx.Response:
