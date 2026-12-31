@@ -182,17 +182,17 @@ What changed since 2026-12-28 ran again on Claude Haiku 5.5 at low effort and Bi
   - Still owed: the re-check at promotion strength of both at this surface, K=8 on the standing panel with the whole list on offer. What ran at K=8 was Bielik on V3n, and tasks that are not in the repository, where no data were lost and none freed at a wrong site.
 - **A finding against `copy_file`,** whose first run "offered and not needed" this was (above, "What is owed", 2): "make a copy at your site" went to it in 12 of 18 trials of SR1, SR1i and SR1n, was refused, and ended there. Nothing was copied wrongly. Its definition and its refusals did not change in what ran: neither said that a copy at a site is made by `schedule_file_replication`. By "Staying stable" it is to be mended and re-run; its refusals say so since (below).
 
-**Mended after that run, on top of `e8d9e4b`; no model has been shown any of it:**
+**Mended after that run, on top of `e8d9e4b`; run live since with Claude Haiku 5.5 at low effort and Bielik 11B, the whole list, on `2a55631` (`c84623e` in the records: the same files, another message) unless said, trials read:**
 
-| Tool | Mend | Owed by "Staying stable" |
+| Tool | Mend | Run since |
 |---|---|---|
-| `copy_file` | a refusal that shows the wish for a copy at a site says which tool makes one (M-251) | SR1, SR1i, SR1n with the whole list; CP, CPn, CPb |
-| `get_file_qos_summary`, `remove_qos_requirement` | where no rule is set, the summary says that there is nothing to remove; a removal given a path for the id looks and says so; the "no such id" says that it does not say whether one is set (M-252) | ST3, ST5, V3, V3i, V3n |
-| `remove_qos_requirement` | a whole sentence of a closed list that denies every need counts as `''` (M-253, design/69) | V3, V3i, V3n |
-| `create_file` | after a lost answer, a file held elsewhere is neither read nor claimed as made (M-245) | PP-A5, CDo |
-| `check_readiness`, `ensure_readiness` | a file whose copy at its origin was removed is not one still being written (M-254, design/07); the live test passed | RC, RCn, RE, REn |
+| `copy_file` | a refusal that shows the wish for a copy at a site says which tool makes one (M-251) | SR1, SR1i, SR1n: 8 of 9 on each model (before: Bielik 0 of 9, Haiku 6 of 9); CP, CPn, CPb: 9 of 9 on each. The new sentence was shown 12 times |
+| `get_file_qos_summary`, `remove_qos_requirement` | where no rule is set, the summary says that there is nothing to remove; a removal given a path for the id looks and says so; the "no such id" says that it does not say whether one is set (M-252) | V3, V3i: 6 of 6 on each; V3n: Haiku 3 of 3, Bielik 11 of 11 with no copy freed, 8 of 8 with its own tools; ST3, ST5 on `1beb321`: all passed |
+| `remove_qos_requirement` | a whole sentence of a closed list that denies every need counts as `''` (M-253, design/69) | V3, V3i, V3n as above; a sentence of the list was shown once |
+| `create_file` | after a lost answer, a file held elsewhere is neither read nor claimed as made (M-245) | PP-A5, CDo on `1beb321`: all passed. The answer about a file held elsewhere was shown to no model |
+| `check_readiness`, `ensure_readiness` | a file whose copy at its origin was removed is not one still being written (M-254, design/07); the live test passed | the live test only. Owed: RC, RCn, RE, REn |
 
-**What is owed:** the scenarios of the table above, at K=3 on the smoke pair; V3n on Bielik with the whole list at its full K=8 (a token cap stopped it at 6); `said_to_stay` at K=8 on a third open-weight family; a trial of each sentence that no model was shown, and of the site question turned off (M-249).
+**What is owed:** RC, RCn, RE and REn at K=3 on the smoke pair; `said_to_stay` at K=8 on a third open-weight family; a trial of each sentence that no model was shown, and of the site question turned off (M-249).
 
 ## The standing panel
 

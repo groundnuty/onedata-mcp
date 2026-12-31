@@ -557,10 +557,10 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** asked for a copy at a site, models called `copy_file`, were refused and ended there.
 - **Reported by:** Validation (a panel's trials).
 - **Root cause class:** model; *Error hint* contributes.
-- **Decision:** Fixed: the refusal of such a call says which tool makes the copy. NOT VERIFIED.
+- **Decision:** Fixed: the refusal of such a call says which tool makes the copy. Shown live, 12 times in 12 trials.
 - **Change:** the fact at the end of the refusals that show the wish; the definition is as before.
 - **Evidence:** M-251.
-- **Effect for agents:** not measured.
+- **Effect for agents:** SR1, SR1i, SR1n passed, read: Bielik 11B 0 of 9 before, 8 of 9 with the mends; Claude Haiku 5.5 6 of 9 before, 8 of 9.
 
 ### 4. Results a model can act on
 
@@ -918,10 +918,10 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** told to remove a rule that the file did not have, a small model freed the site's copy and reported the rule removed.
 - **Reported by:** Validation (a panel's trials).
 - **Root cause class:** model; *Result shape* contributes.
-- **Decision:** Fixed: the summary says that there is nothing to remove, and a removal given the file's path for an id looks and says so too. The same said on a condition, without a look, was tried live and was harmful; saying nothing of it brought the freed copies back. NOT VERIFIED.
+- **Decision:** Fixed: the summary says that there is nothing to remove, and a removal given the file's path for an id looks and says so too. The same said on a condition, without a look, was tried live and was harmful; saying nothing of it brought the freed copies back. Shown live: where no rule is set, Bielik with the whole list passed 11 of 11 trials and freed nothing, and 8 of 8 with its own tools. A made-up id that holds no path stays open.
 - **Change:** one clause in the summary; a read of the file's rules behind the refusal of a value that holds its path (two requests).
 - **Evidence:** M-252.
-- **Effect for agents:** not measured.
+- **Effect for agents:** Bielik with the whole list, where no rule is set: 2 of 9 before, 11 of 11 after, with no copy freed.
 
 ### 5. Replication and copy completion
 
@@ -1468,7 +1468,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** words that said nothing needs to be protected refused the removal of a directory's rule.
 - **Reported by:** Validation (a panel's trials).
 - **Root cause class:** a word rule.
-- **Decision:** Fixed for a closed list of whole sentences; other words with a negation refuse as before. NOT VERIFIED.
+- **Decision:** Fixed for a closed list of whole sentences; other words with a negation refuse as before. Shown live once.
 - **Change:** the word rule behind `said_to_stay` of `remove_qos_requirement`.
 - **Evidence:** M-253, design/69.
 - **Effect for agents:** not measured.
