@@ -12891,3 +12891,36 @@ unchanged.
 
 **Decision:** Open: built; whether a model mends the file after reading it is not measured. Owed
 under design/10 for a stable tool's changed answer: a smoke re-run at K=3.
+
+## M-242. A refusal drawn with its source held the server up
+
+**Surface:** the server's log of a tool's error, on every transport.
+
+**Behaviour:** FastMCP logs every error of a tool with a traceback, a refusal of ours among them, and
+by default draws it with `rich`, which colours the source of each file it names. Measured over a fake
+federation on one host that other work was loading, one call and ten at once:
+
+| Refused call | Drawn (as released) | Plain |
+|---|---|---|
+| `download_file`, no such file: one | 0.77 s | 0.03 s |
+| – ten at once | 8.06 s | 0.32 s |
+| `create_file`, the path exists: one | 2.06 s | 0.03 s |
+| – ten at once | 21.51 s | 0.31 s |
+
+In live runs a refused `create_file` took 2.4 to 3.4 s.
+
+**Why this matters:** the drawing is done on the server's loop, so every other call waits for it, and
+the models that are refused most often pay most.
+
+**How it was found:** the times of a long task with a live model.
+
+**Root cause:** a default of the library, meant for a terminal, in a server.
+
+**Change:** rich tracebacks are turned off when the server starts, over stdio or http and in the
+panel's two servers. Who has set `FASTMCP_ENABLE_RICH_TRACEBACKS` keeps what was set.
+
+**Tried and left:** to log a refusal as one line without a traceback. Which errors are refusals cannot
+be told by their type (a `ValueError` can be a fault of ours), and the plain traceback costs little:
+a refused call takes 0.03 s with it.
+
+**Decision:** Fixed.
