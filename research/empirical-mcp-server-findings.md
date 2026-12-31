@@ -12999,3 +12999,41 @@ text, so naming the file there would change their output's type. `get_file_attri
 `attributes` chosen gives the name only. Refusals about what was given do not name the file.
 
 **Decision:** Fixed for the two reads and the writes: taken by the rule.
+
+## M-244. A refusal that names no file is laid to the file beside
+
+**Surface:** the errors of the tools that take one file.
+
+**Behaviour:** with the answers named (M-243), a model asked which of 20 marks was refused still
+named a wrong file in half of the batches, and Ministral's wrong picks were all the file just before
+the refused one. A refusal passed on from Onedata says "Onedata API request failed: PUT
+/data/<id>/metadata/json", a long id and no path.
+
+**Why this matters:** the model reports, or repairs, the wrong file.
+
+**How it was found:** the second round of M-243's test.
+
+**Root cause:** error shape.
+
+**Tried** (the same 20 batches and answers, the file put before the refusal's text; rule fixed before
+the first call):
+
+| Model | Refusal as it was | With the file |
+|---|---|---|
+| Ministral 3 8B | 11 of 20 | 20 of 20 (9 better, none worse, p = 0.004) |
+| Bielik 11B | 9 of 20 | 8 of 20 (6 better, 7 worse, p = 1.0) |
+
+**Change:** an error of a tool that takes one file or directory begins with what the caller gave, a
+path or an id, right after FastMCP's "Error calling tool 'name': ". The text after it is as before,
+the id in Onedata's address too: it is what a person searches the logs by. Where the text already
+names the file as given, outside such an address, nothing is added, and so where a write's refusal of
+a miscopied id names the file that was meant. An error about the inputs themselves (a wrong name, a
+value that is out of range) is as before. One middleware does it, in both servers. A call with two
+files (`copy_file`, `move_file`) and the search are left as they are.
+
+**Limits:** one refusal (no permission) on `set_file_metadata`, called by path, was tried. The other
+tools, other errors (the server's own refusals that named no file among them) and calls by id follow
+by likeness. The two arms were not run interleaved in time. Bielik's misses were mostly answers that
+named no file.
+
+**Decision:** Fixed: taken by the rule.

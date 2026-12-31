@@ -38,6 +38,7 @@ from test.unit.k2val.fakefed import (
     error,
 )
 from test.unit.k2val.whole_ids import SPACE, whole_id_of
+from test.unit.named import unnamed
 
 FILE, NEW, MOVED = "/sp/d/a.txt", "/sp/d/new.txt", "/sp/d/b.txt"
 NOW = 1_766_766_000
@@ -330,7 +331,9 @@ def _reason(fault: str) -> str:
 async def _call(client: Client, name: str, arguments: dict[str, Any]) -> tuple[bool, str]:
     result = await client.call_tool(name, arguments, raise_on_error=False)
     text = "\n".join(c.text for c in result.content)
-    return bool(result.is_error), text.removeprefix(f"Error calling tool '{name}': ")
+    return bool(result.is_error), unnamed(
+        text.removeprefix(f"Error calling tool '{name}': "), arguments
+    )
 
 
 def _may_have_written(text: str) -> bool:
