@@ -24,6 +24,7 @@ import re
 import time
 from collections.abc import Callable, Sequence
 from typing import Any
+from urllib.parse import quote
 
 from onedata_mcp import tool_call
 from onedata_mcp.api import graph_sync, lost_writes, named_sites
@@ -1651,6 +1652,63 @@ def _says_nothing_stays(text: str, words: set[str]) -> bool:
         return True
     said = words & _NOTHING or _NO_FILES.search(text)
     return bool(said) and words <= _NOTHING | _BESIDE_NOTHING | {"no"}
+
+
+# --- a path in the id's place (M-252) -------------------------------------------------------------
+#
+# Told to remove a rule that the user spoke of and the file does not have, a small model put the
+# file's path where the id belongs, as it is or behind made-up words. Told only that this is no id,
+# it went on to free a site's copy. So the server looks at the path, and says what it found where
+# that is nothing. It names no id: a directory's rule has to be read before it goes.
+
+_LOOKED_PATH_MAX = 1024  # a longer value is not looked at
+# Behind these a path begins at the "/" that follows ("placement_rule_for_/s/d/f"); behind a
+# letter or a digit the whole value is a path without its leading "/" ("s/d/f"), and read as that
+# alone: its end might be another space's file.
+_BEFORE_A_PATH = "_ :=\"'`(>"
+
+
+def _path_in(value: str) -> str | None:
+    """The path that `value` holds as it stands; nothing trimmed, no name guessed."""
+    text = value.strip()
+    if "/" not in text or len(text) > _LOOKED_PATH_MAX or not text.isprintable():
+        return None
+    start = text.index("/")
+    path = text[start:] if start == 0 or text[start - 1] in _BEFORE_A_PATH else f"/{text}"
+    parts = path[1:].split("/")
+    return path if len(parts) >= 2 and not {"", ".", ".."} & set(parts) else None
+
+
+async def no_rule_at_the_path(qos_id: str, memory: SessionMemory | None) -> str | None:
+    """The refusal of a removal whose `qos_id` holds the path of a file or directory that no
+    requirement applies to; None where that cannot be said, or is not so: the refusal of the value
+    then stands. Two requests at most, the file's id and its attributes."""
+    path = _path_in(qos_id)
+    if path is None:
+        return None
+    try:
+        found = await request(
+            get_oneprovider_config(), "POST", f"/lookup-file-id/{quote(path, safe='')}"
+        )
+        file_id = found["body"]["fileId"]
+        if memory is not None and memory.get(_ADDED, file_id, _monotonic()):
+            return None  # this session has just added a rule there
+        asked = ("type", "effQosInheritancePath", "hardlinkCount")
+        entry = await get_file_attributes(file_id, attributes=asked)
+        kind, ruled, links = (entry[name] for name in asked)
+    except Exception:  # noqa: BLE001 - not looked: nothing is said of the file
+        return None
+    # another name of a file may stand under a directory with a rule
+    if ruled != "none" or kind not in ("REG", "DIR") or (kind == "REG" and links != 1):
+        return None
+    what = "file" if kind == "REG" else "directory"
+    inside = " Files in it may have rules of their own." if kind == "DIR" else ""
+    return (
+        f"Nothing was removed: qos_id {_shown(qos_id)} is not a QoS requirement id. It holds the "
+        f"path {path!r}, and the server has just looked there: no QoS requirement applies to this "
+        f"{what}, neither set on it nor on a directory above it. There is no rule to remove: tell "
+        f"the user so.{inside}"
+    )
 
 
 async def remove_qos_requirement(qos_id: str, *, look: bool = False) -> None:

@@ -13,6 +13,7 @@ from onedata_mcp.api.qos import (
     add_qos_requirement,
     get_file_qos_summary,
     get_qos_requirement,
+    no_rule_at_the_path,
     refuse_replicas_operand,
     refuse_what_stays,
     remove_qos_requirement,
@@ -418,4 +419,9 @@ def register_module(mcp: FastMCP) -> None:
             if begun is None:
                 raise
             raise ValueError(requirement_meant(*begun)) from error
+        except ValueError:
+            # a value that is no id and holds a path: the server looks at it (M-252)
+            if said := await no_rule_at_the_path(qos_id, session_memory(ctx)):
+                raise ValueError(said) from None
+            raise
         return _removed(qos_id, rule, path, kind)

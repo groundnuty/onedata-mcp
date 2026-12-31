@@ -187,7 +187,7 @@ What changed since 2026-12-28 ran again on Claude Haiku 5.5 at low effort and Bi
 | Tool | Mend | Owed by "Staying stable" |
 |---|---|---|
 | `copy_file` | a refusal that shows the wish for a copy at a site says which tool makes one (M-251) | SR1, SR1i, SR1n with the whole list; CP, CPn, CPb |
-| `get_file_qos_summary`, `remove_qos_requirement` | where no rule is set, the summary says that there is nothing to remove; the removal's "no such id" says that it does not say whether one is set (M-252) | ST3, ST5, V3n |
+| `get_file_qos_summary`, `remove_qos_requirement` | where no rule is set, the summary says that there is nothing to remove; a removal given a path for the id looks and says so; the "no such id" says that it does not say whether one is set (M-252) | ST3, ST5, V3, V3i, V3n |
 | `remove_qos_requirement` | a whole sentence of a closed list that denies every need counts as `''` (M-253, design/69) | V3, V3i, V3n |
 | `create_file` | after a lost answer, a file held elsewhere is neither read nor claimed as made (M-245) | PP-A5, CDo |
 

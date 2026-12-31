@@ -13232,23 +13232,33 @@ where nothing frees storage, 6 of 8 passed; the other two added the rule and rem
 **Root cause:** the model; the answers said that no requirement applies and where ids are, not that
 there is therefore nothing to remove.
 
-**Change:** the summary says "so there is no rule to remove from it": it has looked at the file. No
-new refusal and no further request.
+**Change:** the summary says "so there is no rule to remove from it": it has looked at the file. The
+removal's refusal of a made-up id took three wordings, each shown live, and then a look.
 
-**Built, shown live, harmful, mended:** the same was first said in the removal's refusals too, on a
-condition: "Where that lists none, no rule is set on the file: there is nothing to remove." In live
-trials Bielik 11B skipped the condition and kept the end: told that no rule had the id it gave, it
-told the user that there was nothing to remove while the rule stood, and it no longer read the
-summary first. The sentence is gone from every refusal. The refusal of an id that exists now says
-instead that it does not say whether a rule is set, and where the ids are. The refusals of values
-that are no ids read as before the sentence: after those the model went on to the summary.
+1. As published: the value "is a path, not a QoS requirement id", and where the ids are. The
+   failures above came with these words.
+2. With a conclusion on a condition: "Where that lists none, no rule is set on the file: there is
+   nothing to remove." V3n with the whole list went from 2 of 9 to 11 of 11 with no copy freed. It
+   did harm where a rule stood: Bielik 11B skipped the condition and kept the end, told the user
+   that there was nothing to remove, and no longer read the summary first.
+3. Without it: an id that no rule has says that it does not say whether a rule is set; values that
+   are no ids read as published. V3n with the whole list fell to 3 of 8, the copy freed in 4.
+4. **The server looks.** In every stored V3n trial where the copy was freed, the value given as the
+   id held the file's path. Where it is a path, a path without its leading "/", or ends in one
+   behind made-up words, and that file or directory exists, the server reads whether a requirement
+   applies to it. Where none does, the refusal says so of that path, that there is no rule to remove,
+   and for a directory that files in it may have rules of their own. Where a requirement applies,
+   where the look fails or the session has just added a rule there, the refusal is as published:
+   no id is handed out, since a directory's rule has to be read before it goes. Nothing is trimmed
+   and no near name is taken. A file with another name (a hard link) is not spoken for. It costs
+   two requests, the file's id and its attributes, and only for such a value.
 
-**Lesson:** a condition in a refusal is skipped and its end is repeated. A refusal says only what
-the server has looked at.
+**Lesson:** a condition in a refusal is skipped and its end is repeated, and without the conclusion
+the model invents its own. Where a refusal can find the fact, it should state the fact; where it
+cannot, it should claim nothing.
 
-**Decision:** Fixed. With the first wording, V3n with the whole list went from 2 of 9 to 11 of 11
-with no copy freed; how much of that the removed sentence did is not known until the re-run. The
-refusal's new words: NOT VERIFIED. Nothing stops a model that frees the site all the same.
+**Decision:** Fixed, NOT VERIFIED: the look has been shown to no model. Nothing stops a model that
+frees the site all the same.
 
 ## M-253. Words that deny the need were read as a wish to keep
 

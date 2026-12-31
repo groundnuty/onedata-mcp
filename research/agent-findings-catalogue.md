@@ -918,8 +918,8 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** told to remove a rule that the file did not have, a small model freed the site's copy and reported the rule removed.
 - **Reported by:** Validation (a panel's trials).
 - **Root cause class:** model; *Result shape* contributes.
-- **Decision:** Fixed: the summary says that there is nothing to remove. The same in the removal's refusal, on a condition, was tried live, was harmful and was removed: a refusal says only what the server has looked at.
-- **Change:** one clause in the summary; the refusal of an id that exists now says that it does not say whether a rule is set (NOT VERIFIED).
+- **Decision:** Fixed: the summary says that there is nothing to remove, and a removal given the file's path for an id looks and says so too. The same said on a condition, without a look, was tried live and was harmful; saying nothing of it brought the freed copies back. NOT VERIFIED.
+- **Change:** one clause in the summary; a read of the file's rules behind the refusal of a value that holds its path (two requests).
 - **Evidence:** M-252.
 - **Effect for agents:** not measured.
 

@@ -122,13 +122,22 @@ async def test_an_unknown_id_tells_the_model_where_the_ids_are(
 
 
 @pytest.mark.asyncio
-async def test_a_path_is_refused_without_a_request(qos_mcp: FastMCP, httpx_mock: HTTPXMock) -> None:
+async def test_a_path_that_is_not_there_is_refused_after_one_look(
+    qos_mcp: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    httpx_mock.add_response(  # M-252: the server looks at the path in the id's place
+        method="POST",
+        url=re.compile(rf"https://{HOST}/api/v3/oneprovider/lookup-file-id/.+"),
+        status_code=400,
+        json={"error": {"id": "posix", "details": {"errno": "enoent"}}},
+    )
+
     result, text = await _call(qos_mcp, "/space/logs/log_20200107.dat")
 
     assert result.is_error is True
     assert "is a path, not a QoS requirement id" in text
     assert WHERE in text
-    assert httpx_mock.get_requests() == []
+    assert [r.method for r in httpx_mock.get_requests()] == ["POST"]
 
 
 @pytest.mark.asyncio
