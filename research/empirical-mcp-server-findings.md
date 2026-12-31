@@ -13089,3 +13089,25 @@ tools' descriptions keep "your provider": to change them would change published 
 
 **Decision:** Fixed: a fact in the answer. Whether a model then reports the site rightly is not
 measured.
+
+## M-247. An empty listing under a prefix says nothing of how the prefix matches
+
+**Surface:** `list_files_recursively` with `prefix`.
+
+**Behaviour:** in 23 stored trials a prefix found nothing while files of that name lay deeper; 10 of
+them failed. Bielik 11B made the same call 37 times, 600,000 tokens, and never answered. Three trials
+gave `*.csv`.
+
+**Why this matters:** the model takes "none" for "there is no such file".
+
+**How it was found:** a reading of the stored failures.
+
+**Root cause:** the answer did not say how the input matches; the description says it, far off.
+
+**Change:** where a whole first listing under a prefix is empty, the note is: "No file found whose
+path below this directory begins with "…". prefix is compared with the whole path, such as
+sub/name.txt, from its start: a file in a subdirectory is not found by its name." With a star in the
+prefix it adds that "*" is no pattern here. It names no call. It takes the place of the long note on
+directories.
+
+**Decision:** Fixed: a fact in the answer. Whether a model then finds the file is not measured.

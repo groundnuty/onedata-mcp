@@ -380,6 +380,17 @@ async def _listed_by_prefix(
     return await listed(None), PREFIX_READ_AS
 
 
+def _nothing_begins_with(prefix: str) -> str:
+    """The note of a whole listing that a prefix left empty (M-247): a model that took `prefix` for
+    the start of a file's name made the same call 37 times, and one gave it a star."""
+    said = (
+        f"No file found whose path below this directory begins with {json.dumps(prefix)}. prefix "
+        "is compared with the whole path, such as sub/name.txt, from its start: a file in a "
+        "subdirectory is not found by its name."
+    )
+    return f'{said} "*" is no pattern here.' if "*" in prefix else said
+
+
 def _with_files_only_note(result: Any) -> Any:
     """list_files_recursively's answer with FILES_ONLY_NOTE on every page, and `more` on a page
     with a token not marked last (M-48, M-70)."""
@@ -965,6 +976,9 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
                         if isinstance(rel, str) and not rel.startswith("/"):
                             entry["path"] = f"{prefix_path}/{rel.lstrip('/')}"
         result = _with_files_only_note(result)
+        whole = token is None and start_after is None and isinstance(result, dict)
+        if prefix and whole and read_as is None and _names_nothing(result):
+            result["note"] = _nothing_begins_with(_prefix_of(*_checked_prefix(prefix)))
         if read_as is not None and isinstance(result, dict):
             result["read_as"] = read_as  # said only when the prefix was read the other way
         return with_token_read_as(result, token_read_as)
