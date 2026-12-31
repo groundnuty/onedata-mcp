@@ -13111,3 +13111,22 @@ prefix it adds that "*" is no pattern here. It names no call. It takes the place
 directories.
 
 **Decision:** Fixed: a fact in the answer. Whether a model then finds the file is not measured.
+
+## M-248. A refused attribute is not named
+
+**Surface:** `get_file_attributes`, `list_children`, `list_files_recursively`.
+
+**Behaviour:** the refusal of an attribute name said "Onedata refused an attribute name" and listed
+some thirty allowed ones. 31 stored trials met it and 2 ended there.
+
+**Why this matters:** a model that asked for several names does not know which to leave out.
+
+**How it was found:** a reading of the stored failures.
+
+**Root cause:** error shape. Onedata says which names it allows and not which it refused.
+
+**Change:** the server compares the names it sent with Onedata's list and begins with the ones that
+are not in it: "Onedata knows no attribute 'author'. The names it allows are: …". `xattr.<name>` is
+Onedata's own form and is not counted.
+
+**Decision:** Fixed: a fact in the refusal. Whether a model then asks rightly is not measured.

@@ -784,9 +784,13 @@ def _with_hint(
     return cls(f"{hint} [{error}]", response=error.response)
 
 
-def _attribute_refusal(error: OnedataApiError) -> OnedataApiError | None:
-    """Onedata's `400 badValueNotAllowed` about `attributes` as a short error with its own list
-    of the allowed names (M-82); None for any other error."""
+MOST_NAMED = 10  # of the attribute names that a refusal names
+
+
+def _attribute_refusal(error: OnedataApiError, asked: Iterable[str] = ()) -> OnedataApiError | None:
+    """Onedata's `400 badValueNotAllowed` about `attributes` as a short error with the names of
+    `asked` that it does not allow (M-248) and its own list of the allowed ones (M-82); None for any
+    other error."""
     if error.error_id != "badValueNotAllowed":
         return None
     details = error.body["error"].get("details")
@@ -795,7 +799,16 @@ def _attribute_refusal(error: OnedataApiError) -> OnedataApiError | None:
     allowed = details.get("allowed")
     if not isinstance(allowed, list) or not allowed or not all(isinstance(a, str) for a in allowed):
         return None
-    message = f"Onedata refused an attribute name. The names it allows are: {', '.join(allowed)}."
+    # Onedata says which names it allows and not which it refused; `xattr.<name>` is its own form
+    unknown = [a for a in dict.fromkeys(asked) if a not in allowed and not a.startswith("xattr.")]
+    if not unknown:
+        said = "Onedata refused an attribute name."
+    else:
+        shown = ", ".join(repr(a[:80]) for a in unknown[:MOST_NAMED])
+        more = f" and {len(unknown) - MOST_NAMED} more" if len(unknown) > MOST_NAMED else ""
+        what = "attribute" if len(unknown) == 1 else "attributes"
+        said = f"Onedata knows no {what} {shown}{more}."
+    message = f"{said} The names it allows are: {', '.join(allowed)}."
     return OnedataApiError(message, response=error.response)
 
 
@@ -912,7 +925,7 @@ async def get_file_attributes(
             json_body={"attributes": list(requested_attributes)},
         )
     except OnedataApiError as e:
-        if refused := _attribute_refusal(e):
+        if refused := _attribute_refusal(e, requested_attributes):
             raise refused from e
         replacement = await _file_error(e, file_id_or_path, action, copied_id=copied_id)
         if replacement is e:
@@ -1039,7 +1052,7 @@ async def _children_page(
         if token is not None and isinstance(status, int) and status >= 500:
             # Onedata 25.0 answers a made-up, cut or stale page token with a 500.
             raise _with_hint(failed_on_token(request_body["limit"], LISTING_MOST), e) from e
-        if refused := _attribute_refusal(e):
+        if refused := _attribute_refusal(e, request_body.get("attributes") or ()):
             raise refused from e
         replacement = await _file_error(e, parent_id_or_path, "list", copied_id=True)
         if replacement is e:
@@ -1430,7 +1443,7 @@ async def _recursive_page(
             json_body=request_body,
         )
     except OnedataApiError as e:
-        if refused := _attribute_refusal(e):
+        if refused := _attribute_refusal(e, requested_attributes):
             raise refused from e
         if _is_client_error(e) and e.error_id == "spaceNotSupportedBy":
             # Read as the file tools read it, not as a missing space (issue #33).
