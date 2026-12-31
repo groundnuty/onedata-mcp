@@ -12772,6 +12772,18 @@ With the name, 1159 of 1160 results that were written are right; the rest were n
 of a job of 60 files in batches of 10 on a real Onedata, Ministral had 44 of 57 results right against
 35 of 57 before, and was still wrong in 3 of 18 results written after several reads at once.
 
+**Five pairs of such runs** (the same job and model, on a real Onedata, counted twice by separate
+scripts), of 285 results due:
+
+| | As before | With the name |
+|---|---|---|
+| Right | 161 | 201 |
+| A wrong number | 52 | 2 |
+| Never written | 72 | 82 |
+
+By the test fixed beforehand, with the batches as pairs, p = 0.16: the lead in right results is not
+proven. The wrong numbers all but went.
+
 **Decision:** Fixed for `download_file`: taken by the rule. It helps and does not make this model
 reliable. The other tools are as before.
 
@@ -12924,3 +12936,59 @@ be told by their type (a `ValueError` can be a fault of ours), and the plain tra
 a refused call takes 0.03 s with it.
 
 **Decision:** Fixed.
+
+## M-243. The other answers about one file name it too
+
+**Surface:** `get_file_metadata` and `get_file_qos_summary`; the writes and the search wait.
+
+**Behaviour:** M-239's mix-up, in other reads: asked about 20 files in one round, models could not
+tell the answers apart, which did not say their files.
+
+**Why this matters:** a model then says of one file what holds for another.
+
+**How it was found:** by likeness to M-239, then measured.
+
+**Root cause:** result shape; model capability contributes.
+
+**Tried** (20 files asked about in one round, the calls given to the model, the server's own answers
+over a fake federation; the test and its rule set before the first call that compares; "which files
+have a depth above 55" for the metadata, "which have no rule for a copy at one site" for the QoS
+summary):
+
+| Read | Model | Batches | As before | With the name |
+|---|---|---|---|---|
+| `get_file_metadata` | Ministral 3 8B | 16 | 53 of 320 | 275 of 320 |
+| | Bielik 11B | 19 | 198 of 380 | 377 of 380 |
+| | Gemma 4 31B | 10 | 194 of 200 | 200 of 200 |
+| | Qwen3.6 35B | 10 | 200 of 200 | 200 of 200 |
+| `get_file_qos_summary` | Ministral 3 8B | 20 | 266 of 400 | 343 of 400 |
+| | Bielik 11B | 10 | 118 of 200 | 194 of 200 |
+| | Gemma 4 31B | 10 | 129 of 200 | 200 of 200 |
+| | Qwen3.6 35B | 10 | 198 of 200 | 200 of 200 |
+
+The rule: the name goes in if Ministral or Bielik is better with it (p < 0.05) and none of the four is
+worse. Both reads met it (p < 0.001 on Ministral for both, p <= 0.002 on Bielik and on Gemma's QoS
+reads).
+
+**Limits:** a simulation, with 20 answers in one round, more than a job usually asks at once. With the
+old answers Ministral often wrote calls with an empty name, which the serving software refuses: 4
+batches of the metadata read were left out of the comparison, which counts against the name. With the
+name Ministral still left files out (45 of 320 and 57 of 400).
+
+**Change:** both answers begin with `file`: the path the call was about, or the id where the call gave
+one; no request is added. A file's own metadata may hold a key `file`: it is under `json`, and the
+new field is beside it. The warning that a rule cannot be met beside met ones still leads (M-128).
+Tool definitions are unchanged.
+
+**What it costs:** counted by three open models' tokenizers, a path of 57 characters adds 28 to 36
+tokens to an answer, an id of 156 characters about 142. In the stored trials of the open tasks 67 of
+18,784 calls about one file gave an id (0.4%); the median path had 53 characters.
+
+**Not in:** `get_file_distribution` keeps its answer, which holds the path already (no difference on
+Ministral, 117 and 120 of 120). The writes are built apart and wait for more batches (which of 20
+files was not marked: Ministral 1 and 5 of 10, Bielik 3 and 5, Gemma 3 and 10, Qwen 9 and 9). The
+search's echo of what was asked was not tested. `get_file_id` and `move_file` answer with a bare
+text, so naming the file there would change their output's type. `get_file_attributes` with
+`attributes` chosen gives the name only. Refusals about what was given do not name the file.
+
+**Decision:** Fixed for the two reads: taken by the rule.

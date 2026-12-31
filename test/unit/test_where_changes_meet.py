@@ -142,13 +142,14 @@ async def test_a_summary_of_a_miscopied_id_says_what_is_met_first_and_the_id_las
 
     assert not failed
     order = [
-        *("note", "summary", "expressions"),
+        *("note", "file", "summary", "expressions"),
         *("status", "requirements", "requirements_flat", "read_as"),
     ]
     assert list(got) == order
     assert got["note"].startswith(f"Fulfilled: {Ruled.MET} (geo=EU, 2 copies).")
     assert got["summary"] == "The 2 requirements on it ask for 1 to 2 copies each."
     assert got["read_as"] == READ.format(field="file_id_or_path")
+    assert got["file"] == ID  # the id it was read as, not the one that was miscopied (M-243)
 
 
 @pytest.mark.asyncio

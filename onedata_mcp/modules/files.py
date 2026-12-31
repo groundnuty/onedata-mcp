@@ -11,6 +11,7 @@ from fastmcp import Context, FastMCP
 from mcp.shared.exceptions import McpError
 from pydantic import BeforeValidator, Field, WithJsonSchema
 
+from onedata_mcp.answers import about_file
 from onedata_mcp.api import json_text, names_there, trash
 from onedata_mcp.api.files import (
     _ID_HEADER_ZEROS,
@@ -1257,7 +1258,8 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         get_file_attributes with metadata-related attributes.
         """
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
-        return await get_file_metadata(file_id_or_path, metadata_types, copied_id=True)
+        found = await get_file_metadata(file_id_or_path, metadata_types, copied_id=True)
+        return about_file(file_id_or_path, found)
 
     @mcp.tool(name="set_file_metadata", annotations=REPLACES_OR_REMOVES)
     @writes_file_id("file_id_or_path")

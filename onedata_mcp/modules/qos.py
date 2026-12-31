@@ -7,6 +7,7 @@ from typing import Any, Optional
 from fastmcp import Context, FastMCP
 from pydantic import Field
 
+from onedata_mcp.answers import about_file
 from onedata_mcp.api.files import _file_id_for, get_file_attributes
 from onedata_mcp.api.qos import (
     add_qos_requirement,
@@ -264,9 +265,10 @@ def register_module(mcp: FastMCP) -> None:
         flat = summary.get("requirements")
         if isinstance(flat, dict) and not flat:
             # SF2 (design/16): a status with nothing behind it was read as "stored here".
-            return {**summary, "meaning": _no_requirement_meaning(summary.get("status"))}
+            meaning = _no_requirement_meaning(summary.get("status"))
+            return about_file(file_id_or_path, {**summary, "meaning": meaning})
         if not isinstance(flat, dict) or not flat:
-            return summary
+            return about_file(file_id_or_path, summary)
 
         # Fetch per-rule detail in parallel; tolerate per-rule failure
         # so a single missing rule doesn't break the whole response.
@@ -311,9 +313,9 @@ def register_module(mcp: FastMCP) -> None:
             if met := _fulfilled_note(enriched, impossible):
                 # First, before `summary` too: Bielik added a rule that was met again until its
                 # context ended, and at any other place it passed over this (M-128).
-                return {"note": f"{met} {note}", **out}
+                return {"note": f"{met} {note}", "file": file_id_or_path, **out}
             out["note"] = note
-        return out
+        return about_file(file_id_or_path, out)
 
     @mcp.tool(name="add_file_qos_requirement", annotations=ADDS_AGAIN)
     @writes_file_id("file_id_or_path")

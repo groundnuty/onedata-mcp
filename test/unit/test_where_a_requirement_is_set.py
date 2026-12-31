@@ -122,7 +122,7 @@ async def test_an_inherited_requirement_is_said_to_be_the_directory_s(
         "The one requirement on it asks for 2 copies. It is set on the directory "
         f"{FOLDER}, not here, and covers everything in that directory. Remove it {ONLY_IF}"
     )
-    assert next(iter(answer)) == "summary"  # before the rest, where models read it
+    assert list(answer)[:2] == ["file", "summary"]  # before the rest, where models read it
     assert answer["requirements"][qid]["set_on"] == FOLDER
 
 
