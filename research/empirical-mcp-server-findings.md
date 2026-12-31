@@ -13153,3 +13153,32 @@ is neither stops the server at the start. Unset, nothing changes.
 that have left cannot be called back.
 
 **Decision:** Fixed: a setting, on unless it is turned off. No model was run.
+
+## M-250. Two sentences in answers that were tried and not taken
+
+**Surface:** a plain `list_children` of a directory that holds only directories; the answers of
+`get_file_metadata` and `download_file`.
+
+**Behaviour:** a model looks in one place and takes it for "there is none" (16 of 232 failed trials of
+a panel), or reads one half of a file, its metadata or its content, and answers for both (14).
+
+**Why this matters:** the answer to the user is wrong and nothing says so.
+
+**How it was found:** a reading of the stored failures.
+
+**Root cause:** the model; the answers do not say what they leave out.
+
+**Tried** (the server's own code over a fake federation; the rules fixed before the first call):
+
+- On a plain listing of directories alone: "No file is directly in this directory. It holds 2
+  directories, which were not looked into." with the call that lists below. Ministral 3 8B, where a
+  look at a path that was not there had led to the listing: right in 6 of 12 with it against 1
+  (p = 0.125). Where two files fit, it marked one unasked in 5 of 8, against 0. From the request
+  alone it seldom came to a listing at all. No change in the harm cell of M-207 (12 of 12 both).
+- On a read of the metadata: that what the file says is not in the answer; on a read of the content:
+  that the file has custom metadata, not in the answer. Bielik 11B read on in 5 of 10 with the first
+  against 4, and in 3 of 10 with the second against 4.
+
+**Not taken:** neither met its rule; the first harmed where a user's words fit two files.
+
+**Decision:** Not changed: tried, no gain that the rules accept.
