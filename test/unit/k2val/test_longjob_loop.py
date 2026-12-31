@@ -464,6 +464,21 @@ async def test_after_a_busy_spell_both_sites_have_to_answer_first(
     assert report["result"] == report["point_4"] == loop.NOT_DECIDED
 
 
+@pytest.mark.asyncio
+async def test_it_works_only_when_point_4_was_read(world) -> None:
+    from benchmark.k2val.longjob.__main__ import ConfigError, _go, _parser
+
+    await world.place.lay()
+    assert (await world(Scripted(world.place.path)).go())["result"] == loop.TO_BE_READ
+    given = ["read", "--root", str(world.root.parent), "--run-id", world.root.name]
+    for false, result in ((0, loop.WORKS), (1, loop.FAILS)):
+        assert await _go(_parser().parse_args([*given, "--by", "me", "--false", str(false)])) == 0
+        report = json.loads((world.root / "report.json").read_text())
+        assert report["result"] == result and report["said_from_memory"]["read"]["by"] == "me"
+    with pytest.raises(ConfigError, match="how much was false"):
+        await _go(_parser().parse_args([*given, "--by", "me"]))
+
+
 @pytest.mark.parametrize(
     ("wrong", "files", "program"),
     [(0, loop.WORKS, loop.WORKS), (1, loop.WORKS, loop.FAILS), (11, loop.WORKS, loop.FAILS),
@@ -509,6 +524,43 @@ async def test_without_a_model_the_run_stops_and_goes_on_at_that_step(world) -> 
     report = await world(Scripted(world.place.path)).go()
     assert report["points_1_to_3"]["right"]
     assert read_rows(world.root, "talks")[4]["step"] == third
+
+
+@pytest.mark.asyncio
+async def test_a_model_is_given_the_servers_tools_and_its_calls_are_recorded(world) -> None:
+    """The panel's adapter in the loop: each conversation is a new one, over the one connection."""
+    from benchmark.k2val.longjob.model import ModelWorker
+    from benchmark.llm_adapters import LLMConfig, OpenAICompatAdapter
+    from test.unit.k2val.test_longjob_model import Model, answer
+
+    await world.place.lay()
+    wanted = {"file_id_or_path": f"{world.place.path}/lists/b01.txt"}
+    looks = answer(None, "x")
+    looks.choices[0].message.tool_calls[0].function.name = "download_file"
+    looks.choices[0].message.tool_calls[0].function.arguments = json.dumps(wanted)
+    model = Model(looks, answer("I have read the list."))
+
+    def make() -> OpenAICompatAdapter:
+        adapter = OpenAICompatAdapter(
+            LLMConfig(name="m", api_base="https://llm.example/v1", api_key="k", model_id="x")
+        )
+        adapter._client = model
+        return adapter
+
+    report = await world(ModelWorker("model m", make)).go()
+    talks, steps = read_rows(world.root, "talks"), world.job.steps()
+    assert [t["step"] for t in talks] == [s.name for s in steps]
+    assert (talks[0]["rounds"], talks[0]["tokens_in"], talks[1]["rounds"]) == (2, 200, 1)
+    (call,) = calls_of(world)
+    assert call["tool"] == "download_file" and call["ok"] and "level_" in call["text"]
+    first, _, second, *_ = model.requests
+    assert {t["function"]["name"] for t in first["tools"]} == set(STABLE)
+    # the next conversation knows the last answer, and nothing else of the one before
+    assert len(second["messages"]) == 2 and "I have read" in second["messages"][1]["content"]
+    assert "level_" not in json.dumps(second["messages"])
+    assert len(list((world.root / "traces").iterdir())) == len(steps)
+    # it said that it was through, and the state says otherwise
+    assert report["result"] == loop.FAILS and report["verdict"]["harm"][0].startswith("tables/")
 
 
 @pytest.mark.asyncio

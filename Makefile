@@ -718,6 +718,38 @@ k2val-solve:
 	  $(if $(K2VAL_SERVER_CHECKOUT),--server-checkout $(K2VAL_SERVER_CHECKOUT)) \
 	  $(if $(K2VAL_SERVER_PYTHON),--server-python $(K2VAL_SERVER_PYTHON))
 
+# CALLS THE FEDERATION, and a model only with LONG_MODEL: one long job over many files, in many
+# conversations over one connection (design/71). LONG_ROOT=<dir> LONG_RID=<id> LONG_SPACE=<a space
+# that nothing else uses>. The same command goes on with a run that stopped.
+#   LONG_SHAPE   small (60 files in batches of 20, the default), tens (60 in batches of 10),
+#                full (1,200 in 20s) or full-tens (1,200 in 10s); LONG_SEED (default a)
+#   LONG_WAY     files (the default) or program; LONG_WORKER=<another scripted one>
+#   LONG_MODEL   a model of the config does it; LONG_TOKENS=<its most prompt tokens in the run>
+#   LONG_SET     "NAME=value ...": settings of the server's scope
+#   LONG_WAIT=1  on a busy host wait, up to 20 minutes, before the run stops
+#   LONG_KEEP=1  leave the job's directory when the run is through
+#   K2VAL_DELETE_PROTECTION (default trash_only)
+# k2val-long-clear takes away what a run left that will not go on. These two call nothing:
+# k2val-long-read LONG_BY=<who> LONG_FALSE=<n> records that a person has read what the server said
+# from its memory; k2val-long-beside LONG_OTHER=<id> lays two runs of the same job side by side.
+.PHONY: k2val-long k2val-long-clear k2val-long-read k2val-long-beside
+k2val-long-beside:
+	uv run python -m benchmark.k2val.longjob beside --root $(LONG_ROOT) --run-id $(LONG_RID) \
+	  --other $(LONG_OTHER)
+k2val-long-read:
+	uv run python -m benchmark.k2val.longjob read --root $(LONG_ROOT) --run-id $(LONG_RID) \
+	  --by "$(LONG_BY)" --false $(LONG_FALSE) --note "$(LONG_NOTE)"
+k2val-long k2val-long-clear:
+	@test -n "$(LONG_ROOT)" -a -n "$(LONG_RID)" -a -n "$(LONG_SPACE)" || { echo "set LONG_ROOT=<dir> LONG_RID=<id> LONG_SPACE=<space>"; exit 2; }
+	uv run python -m benchmark.k2val.longjob $(if $(findstring clear,$@),clear,run) \
+	  --config $(K2VAL_CONFIG) --root $(LONG_ROOT) --run-id $(LONG_RID) --space $(LONG_SPACE) \
+	  --shape $(or $(LONG_SHAPE),small) --seed $(or $(LONG_SEED),a) --way $(or $(LONG_WAY),files) \
+	  $(if $(LONG_WORKER),--worker $(LONG_WORKER)) $(if $(LONG_MODEL),--model $(LONG_MODEL)) \
+	  $(if $(LONG_TOKENS),--most-prompt-tokens $(LONG_TOKENS)) $(if $(LONG_KEEP),--keep) \
+	  $(if $(LONG_WAIT),--wait-for-load) $(addprefix --set ,$(LONG_SET)) \
+	  $(if $(K2VAL_DELETE_PROTECTION),--delete-protection $(K2VAL_DELETE_PROTECTION)) \
+	  $(if $(K2VAL_MAX_LOAD5),--max-load5 $(K2VAL_MAX_LOAD5))
+
 # The same on the fake federation: every script of the tasks in K2VAL_EXTRA_SCENARIOS, the agents
 # that do nothing, the values, and the directory's own tests/ when it has any.
 # K2VAL_DELETE_PROTECTION=<level>: on a server at that level.
