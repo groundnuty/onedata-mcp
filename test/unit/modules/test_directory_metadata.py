@@ -121,7 +121,10 @@ async def _set(mcp: FastMCP, target: str, **extra: Any) -> Any:
 
 def _answer(result: Any) -> Any:
     """What the model reads: the text the harness records (`_result_to_text`)."""
-    return json.loads(result.content[0].text)
+    answer = json.loads(result.content[0].text)
+    assert next(iter(answer)) == "file"  # M-243: what was written is this file's subject
+    del answer["file"]
+    return answer
 
 
 def test_the_note_says_how_to_tag_the_files_and_names_no_tool_path_or_digit() -> None:
@@ -156,7 +159,8 @@ async def test_with_the_gate_off_the_files_are_not_looked_at(
     fed = Fed(_a2(), files=["msg00.txt"])
     httpx_mock.add_callback(fed, is_reusable=True)
     result = await _set(files_mcp, INBOX)
-    assert result.content[0].text == json.dumps(ON_A_DIRECTORY, separators=(",", ":"))
+    named = {"file": INBOX, **ON_A_DIRECTORY}
+    assert result.content[0].text == json.dumps(named, separators=(",", ":"))
     assert not [request for request in fed.requests if request.endswith("/files")]
 
 

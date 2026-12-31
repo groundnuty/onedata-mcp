@@ -1,14 +1,15 @@
 """download_file's answer names its file first (M-239).
 
 A model that reads many files in one round has only the order of the answers to go by: Ministral 3
-8B, after reading 17 and 20 in a round, mixed them up. The answer begins with `file`: the path, as
-the attribute read that the tool makes anyway has it, or else what the caller gave. No request is
-added and the content is as before, byte for byte.
+8B, after reading 17 and 20 in a round, mixed them up. The answer begins with `file`: the path the
+call gave; for an id, the path as the attribute read that the tool makes anyway has it, or else the
+id. No request is added and the content is as before, byte for byte.
 """
 
 from __future__ import annotations
 
 import json
+from urllib.parse import quote
 
 import pytest
 from fastmcp import Client, FastMCP
@@ -83,3 +84,18 @@ async def test_the_start_of_a_file_is_named_too(httpx_mock: HTTPXMock, mcp: Fast
     answer = await _download(mcp, file_id_or_path=FID, first_characters=4)
     assert list(answer) == ["file", "size_bytes", "content", "note"]
     assert (answer["file"], answer["content"]) == (PATH, "file")
+
+
+@pytest.mark.asyncio
+async def test_a_path_is_named_as_given_though_the_read_has_another(
+    httpx_mock: HTTPXMock, mcp: FastMCP
+) -> None:
+    """Of a file with two names (a hard link) the attribute read gives one, perhaps the other."""
+    httpx_mock.add_response(
+        method="POST",
+        url=f"{API}/lookup-file-id/{quote(PATH, safe='')}",
+        json={"fileId": FID},
+        is_reusable=True,
+    )
+    _attributes(httpx_mock, path="/space/records/other-name.txt")
+    assert (await _download(mcp, file_id_or_path=PATH))["file"] == PATH

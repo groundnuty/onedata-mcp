@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Collection
+import os
+from collections.abc import Collection, Mapping
 from typing import Any
 
 from onedata_mcp.api import files, transfers
@@ -69,6 +70,20 @@ async def _files_at(file_id: str) -> tuple[list[tuple[str, str]], bool, int]:
     return itself + named, not token, len(listed)
 
 
+QUESTION_ENV = "ONEDATA_MCP_SITE_QUESTION"  # on (unset) or off
+
+
+def asked(environ: Mapping[str, str] | None = None) -> bool:
+    """Whether the question is asked at all (M-249); ValueError with what a value may be. Off for a
+    server whose data may go to any site: nothing of the files' metadata is read for it, and no
+    answer speaks of it."""
+    env = os.environ if environ is None else environ
+    text = env.get(QUESTION_ENV, "").strip().lower()
+    if text not in ("", "on", "off"):
+        raise ValueError(f"{QUESTION_ENV} must be on or off; it is {env[QUESTION_ENV]!r}.")
+    return text != "off"
+
+
 async def refuse_once(
     file_id: str,
     targets: Collection[str],
@@ -84,7 +99,9 @@ async def refuse_once(
     Says in a few words what could not be checked, for the answer, or None."""
     parts, now = files._file_id_parts(file_id), files._monotonic()
     about = (file_id, frozenset(targets))
-    if memory is None or parts is None or not targets or memory.get(_ASKED, about, now):
+    if not asked() or memory is None or parts is None or not targets:
+        return None
+    if memory.get(_ASKED, about, now):
         return None
     try:
         providers = await transfers._providers_of_space(parts[1]) or []

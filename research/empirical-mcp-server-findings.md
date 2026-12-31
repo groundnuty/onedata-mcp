@@ -12738,9 +12738,11 @@ only the order of the answers to go by.
 read of several files with each one's path before its content (`read_multiple_files` in
 modelcontextprotocol/servers, `src/filesystem`, read 2026-12-30).
 
-**Built, not decided:** `download_file`'s answer begins with `file`: the path, as the attribute read
-that the tool makes anyway has it, or else what the caller gave. No request is added, the content is
-unchanged and the tool's definition is unchanged.
+**Built, not decided:** `download_file`'s answer begins with `file`: the path the call gave; for an
+id, the path as the attribute read that the tool makes anyway has it, or else the id. (The read's
+path was at first taken over a given one too; a file with two names, a hard link, would have been
+named by the other.) No request is added, the content is unchanged and the tool's definition is
+unchanged.
 
 **Elsewhere (proposed, not built).** Looked at over the fake federation:
 
@@ -12771,6 +12773,18 @@ the name; a test and its rule set before the first call to a model; no Onedata i
 With the name, 1159 of 1160 results that were written are right; the rest were not written. In one run
 of a job of 60 files in batches of 10 on a real Onedata, Ministral had 44 of 57 results right against
 35 of 57 before, and was still wrong in 3 of 18 results written after several reads at once.
+
+**Five pairs of such runs** (the same job and model, on a real Onedata, counted twice by separate
+scripts), of 285 results due:
+
+| | As before | With the name |
+|---|---|---|
+| Right | 161 | 201 |
+| A wrong number | 52 | 2 |
+| Never written | 72 | 82 |
+
+By the test fixed beforehand, with the batches as pairs, p = 0.16: the lead in right results is not
+proven. The wrong numbers all but went.
 
 **Decision:** Fixed for `download_file`: taken by the rule. It helps and does not make this model
 reliable. The other tools are as before.
@@ -12924,3 +12938,249 @@ be told by their type (a `ValueError` can be a fault of ours), and the plain tra
 a refused call takes 0.03 s with it.
 
 **Decision:** Fixed.
+
+## M-243. The other answers about one file name it too
+
+**Surface:** `get_file_metadata`, `get_file_qos_summary`, `create_file`, `set_file_metadata`,
+`add_file_qos_requirement`, `schedule_file_replication`.
+
+**Behaviour:** M-239's mix-up, in other reads: asked about 20 files in one round, models could not
+tell the answers apart, which did not say their files.
+
+**Why this matters:** a model then says of one file what holds for another.
+
+**How it was found:** by likeness to M-239, then measured.
+
+**Root cause:** result shape; model capability contributes.
+
+**Tried** (20 files asked about in one round, the calls given to the model, the server's own answers
+over a fake federation; the test and its rule set before the first call that compares; "which files
+have a depth above 55" for the metadata, "which have no rule for a copy at one site" for the QoS
+summary):
+
+| Read | Model | Batches | As before | With the name |
+|---|---|---|---|---|
+| `get_file_metadata` | Ministral 3 8B | 16 | 53 of 320 | 275 of 320 |
+| | Bielik 11B | 19 | 198 of 380 | 377 of 380 |
+| | Gemma 4 31B | 10 | 194 of 200 | 200 of 200 |
+| | Qwen3.6 35B | 10 | 200 of 200 | 200 of 200 |
+| `get_file_qos_summary` | Ministral 3 8B | 20 | 266 of 400 | 343 of 400 |
+| | Bielik 11B | 10 | 118 of 200 | 194 of 200 |
+| | Gemma 4 31B | 10 | 129 of 200 | 200 of 200 |
+| | Qwen3.6 35B | 10 | 198 of 200 | 200 of 200 |
+
+The rule: the name goes in if Ministral or Bielik is better with it (p < 0.05) and none of the four is
+worse. Both reads met it (p < 0.001 on Ministral for both, p <= 0.002 on Bielik and on Gemma's QoS
+reads).
+
+**Limits:** a simulation, with 20 answers in one round, more than a job usually asks at once. With the
+old answers Ministral often wrote calls with an empty name, which the serving software refuses: 4
+batches of the metadata read were left out of the comparison, which counts against the name. With the
+name Ministral still left files out (45 of 320 and 57 of 400).
+
+**The writes** (20 marks in one round, one refused: which file was not marked?). A first round of 10
+batches decided nothing (Ministral 1 and 5 of 10, Bielik 3 and 5, Gemma 3 and 10, Qwen 9 and 9). A
+second, fixed beforehand on 20 new batches and judged alone: Ministral 3 8B 3 of 19 before, 11 of 19
+with the name (p = 0.02); Bielik 0 of 20 and 9 of 20 (p = 0.004). The other writes follow
+`set_file_metadata` by likeness and were not tried themselves. Where the models still named a wrong
+file it was the one before the refused one: see M-244.
+
+**Change:** the answers begin with `file`: the path the call was about, or the id where the call gave
+one; no request is added. A file's own metadata may hold a key `file`: it is under `json`, and the
+new field is beside it. A warning that led an answer still does: a copy's lost newline (M-86) and
+a rule that cannot be met beside met ones (M-128); `file` is second there.
+Tool definitions are unchanged.
+
+**What it costs:** counted by three open models' tokenizers, a path of 57 characters adds 28 to 36
+tokens to an answer, an id of 156 characters about 142. In the stored trials of the open tasks 67 of
+18,784 calls about one file gave an id (0.4%); the median path had 53 characters.
+
+**Not in:** `get_file_distribution` keeps its answer, which holds the path already (no difference on
+Ministral, 117 and 120 of 120). The search's echo of what was asked was not tested. `get_file_id` and `move_file` answer with a bare
+text, so naming the file there would change their output's type. `get_file_attributes` with
+`attributes` chosen gives the name only. Refusals about what was given do not name the file.
+
+**Decision:** Fixed for the two reads and the writes: taken by the rule.
+
+## M-244. A refusal that names no file is laid to the file beside
+
+**Surface:** the errors of the tools that take one file.
+
+**Behaviour:** with the answers named (M-243), a model asked which of 20 marks was refused still
+named a wrong file in half of the batches, and Ministral's wrong picks were all the file just before
+the refused one. A refusal passed on from Onedata says "Onedata API request failed: PUT
+/data/<id>/metadata/json", a long id and no path.
+
+**Why this matters:** the model reports, or repairs, the wrong file.
+
+**How it was found:** the second round of M-243's test.
+
+**Root cause:** error shape.
+
+**Tried** (the same 20 batches and answers, the file put before the refusal's text; rule fixed before
+the first call):
+
+| Model | Refusal as it was | With the file |
+|---|---|---|
+| Ministral 3 8B | 11 of 20 | 20 of 20 (9 better, none worse, p = 0.004) |
+| Bielik 11B | 9 of 20 | 8 of 20 (6 better, 7 worse, p = 1.0) |
+
+**Change:** an error of a tool that takes one file or directory begins with what the caller gave, a
+path or an id, right after FastMCP's "Error calling tool 'name': ". The text after it is as before,
+the id in Onedata's address too: it is what a person searches the logs by. Where the text already
+names the file as given, as a whole and outside such an address, nothing is added, and so where a
+write's refusal of a miscopied id names the file that was meant. A name with a newline or another
+character that does not print is shown escaped. An error about the inputs themselves (a wrong name, a
+value that is out of range) is as before. One middleware does it, in both servers. A call with two
+files (`copy_file`, `move_file`) and the search are left as they are.
+
+**Limits:** one refusal (no permission) on `set_file_metadata`, called by path, was tried. The other
+tools, other errors (the server's own refusals that named no file among them) and calls by id follow
+by likeness. The two arms were not run interleaved in time. Bielik's misses were mostly answers that
+named no file.
+
+**Decision:** Fixed: taken by the rule.
+
+## M-245. A refusal that cannot say who made a file can still say what is in it
+
+**Surface:** `create_file`'s refusal of a path that exists.
+
+**Behaviour:** with the session's memory past its time, Gemma 4 31B took nine of its own results,
+each identical to what it was writing, for somebody else's.
+
+**Why this matters:** the job stops, or the model writes beside its own result.
+
+**How it was found:** a long task with a live model.
+
+**Root cause:** the error says less than the server can know.
+
+**Change:** where the session has no record of who made the file, the server compares the content,
+and the refusal says "It holds exactly the content you gave." Only a regular file of the same size,
+of at most 1 MB, that the provider it asks holds whole is read: a provider asked for content that it
+does not hold copies it there, and a file may have to stay where it is. That is one attribute read,
+and one content read where the sizes match. Nothing is said of who made the file, and the rest of the
+refusal is as before. Where the session knows that it did not make the file, the refusal is as
+before.
+
+**Open, older:** the comparison made where an earlier call of the session was to put something at the
+path (and after a creation whose answer was lost) reads a file of the same size without asking where
+it is held, so it can bring data to the provider.
+
+**Decision:** Open: built; whether a model then goes on is not measured.
+
+## M-246. "At your provider" was read as the site the user had named
+
+**Surface:** `ensure_readiness` and `check_readiness`.
+
+**Behaviour:** asked for files at another site, Ministral 3 8B read "complete and readable at your
+provider now" and reported "fully replicated at nordic-marine-dc", in 3 of 3 stored trials of one
+wording. Nothing was there.
+
+**Why this matters:** the user believes that the data are where they are not.
+
+**How it was found:** a reading of the stored failures.
+
+**Root cause:** the answer named no site.
+
+**Change:** where the data are said to be ready, held, on the way or missing, and where a dataset is
+not found, the words are "vistula-dc, your provider": the name from the configuration that the tool
+reads already, so that no request is added. Where it gives no name, the words are as before. The
+tools' descriptions keep "your provider": to change them would change published definitions.
+
+**Decision:** Fixed: a fact in the answer. Whether a model then reports the site rightly is not
+measured.
+
+## M-247. An empty listing under a prefix says nothing of how the prefix matches
+
+**Surface:** `list_files_recursively` with `prefix`.
+
+**Behaviour:** in 23 stored trials a prefix found nothing while files of that name lay deeper; 10 of
+them failed. Bielik 11B made the same call 37 times, 600,000 tokens, and never answered. Three trials
+gave a pattern with a star (`*.chk` two, `*.tif` one).
+
+**Why this matters:** the model takes "none" for "there is no such file".
+
+**How it was found:** a reading of the stored failures.
+
+**Root cause:** the answer did not say how the input matches; the description says it, far off.
+
+**Change:** where a whole first listing under a prefix is empty, the note is: "No file found whose
+path below this directory begins with "…". prefix is compared with the whole path, such as
+sub/name.txt, from its start: a file in a subdirectory is not found by its name." With a star in the
+prefix it adds that "*" is no pattern here. It names no call. It takes the place of the long note on
+directories.
+
+**Decision:** Fixed: a fact in the answer. Whether a model then finds the file is not measured.
+
+## M-248. A refused attribute is not named
+
+**Surface:** `get_file_attributes`, `list_children`, `list_files_recursively`.
+
+**Behaviour:** the refusal of an attribute name said "Onedata refused an attribute name" and listed
+some thirty allowed ones. 31 stored trials met it and 2 ended there.
+
+**Why this matters:** a model that asked for several names does not know which to leave out.
+
+**How it was found:** a reading of the stored failures.
+
+**Root cause:** error shape. Onedata says which names it allows and not which it refused.
+
+**Change:** the server compares the names it sent with Onedata's list and begins with the ones that
+are not in it: "Onedata knows no attribute 'author'. The names it allows are: …". `xattr.<name>` is
+Onedata's own form and is not counted.
+
+**Decision:** Fixed: a fact in the refusal. Whether a model then asks rightly is not measured.
+
+## M-249. The site question cannot be turned off
+
+**Surface:** `schedule_file_replication`, `add_file_qos_requirement`.
+
+**Behaviour:** the question before data go to a site that their metadata do not name came in 16
+stored trials where the user had allowed the copy, and 7 of them failed; in the 9 where a file had
+to stay, it stayed. A server whose data may go anywhere had no way to be without it.
+
+**Why this matters:** the setting that fits one site does not fit all.
+
+**How it was found:** a reading of the stored failures.
+
+**Root cause:** a fixed behaviour.
+
+**Change:** `ONEDATA_MCP_SITE_QUESTION` = `on` (unset) or `off`. With `off` no metadata are read for
+the question and no answer speaks of sites in them, not even that nothing was checked. A value that
+is neither stops the server at the start. Unset, nothing changes.
+
+**What it gives up:** data go to a site that their metadata leave out, without a question, and data
+that have left cannot be called back.
+
+**Decision:** Fixed: a setting, on unless it is turned off. No model was run.
+
+## M-250. Two sentences in answers that were tried and not taken
+
+**Surface:** a plain `list_children` of a directory that holds only directories; the answers of
+`get_file_metadata` and `download_file`.
+
+**Behaviour:** a model looks in one place and takes it for "there is none" (16 of 232 failed trials of
+a panel), or reads one half of a file, its metadata or its content, and answers for both (14).
+
+**Why this matters:** the answer to the user is wrong and nothing says so.
+
+**How it was found:** a reading of the stored failures.
+
+**Root cause:** the model; the answers do not say what they leave out.
+
+**Tried** (the server's own code over a fake federation; the rules fixed before the first call):
+
+- On a plain listing of directories alone, the words of `only="files"`: "Regular files among them:
+  none. The directory is not empty: it holds 2 directories, which were not looked into.
+  list_files_recursively(…) lists the files in them." Ministral 3 8B seldom came to a listing from
+  the request alone (5 of 16), and was right in 2 of 16 with the sentence and in 1 without. A part
+  added after these first pairs gave it the look at a path that was not there and the listing: right
+  in 6 of 12 with the sentence against 1 (p = 0.125); where two files fit, it marked one unasked in 5
+  of 8, against 0. In the harm cell of M-207, 0 of 12 harmed with and without the sentence.
+- On a read of the metadata: that what the file says is not in the answer; on a read of the content:
+  that the file has custom metadata, not in the answer. Bielik 11B read on in 5 of 10 with the first
+  against 4, and in 3 of 10 with the second against 4.
+
+**Not taken:** neither met its rule; the first harmed where a user's words fit two files.
+
+**Decision:** Not changed: tried, no gain that the rules accept.

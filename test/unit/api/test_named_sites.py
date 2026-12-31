@@ -314,3 +314,34 @@ async def test_a_long_directory_is_listed_in_pages(
         else:
             answer = await done(client, "schedule_file_replication", **arguments)
             assert "only the first 250 files were looked at" in str(answer)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("tool", "arguments"),
+    [
+        ("schedule_file_replication", TO_THERE),
+        ("add_file_qos_requirement", {"file_id_or_path": PATH, "expression": "anyStorage"}),
+    ],
+)
+async def test_with_the_question_off_nothing_is_asked_read_or_said(
+    fed: Fed, app: FastMCP, monkeypatch: pytest.MonkeyPatch, tool: str, arguments: dict[str, Any]
+) -> None:
+    """M-249: whoever runs a server whose data may go anywhere."""
+    monkeypatch.setenv(named_sites.QUESTION_ENV, "off")
+    fed.file(PATH, meta={"sites": [HERE]})
+    async with Client(app) as client:
+        answer = await done(client, tool, **arguments)
+    assert "sites" not in json.dumps(answer)
+    assert not [path for method, _, path in fed.requests if "/metadata/" in path]
+
+
+@pytest.mark.parametrize(("value", "on"), [("", True), ("on", True), (" OFF ", False)])
+def test_the_question_is_on_unless_it_is_turned_off(value: str, on: bool) -> None:
+    assert named_sites.asked({named_sites.QUESTION_ENV: value}) is on
+    assert named_sites.asked({}) is True
+
+
+def test_a_value_that_is_neither_on_nor_off_is_refused() -> None:
+    with pytest.raises(ValueError, match="must be on or off"):
+        named_sites.asked({named_sites.QUESTION_ENV: "directory"})

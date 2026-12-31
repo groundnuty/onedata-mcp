@@ -95,7 +95,9 @@ The server remembers little of a session, and not for long: by default ten minut
 of a kind. Within that it says whose a file is, counts, and, with delete protection on, refuses at
 first to delete a file that stood in the way. An agent that works for hours, or on thousands of
 files, outlives it, so whoever runs the server can set `ONEDATA_MCP_MEMORY` (minutes, hours,
-`session` or `off`) and `ONEDATA_MCP_MEMORY_ITEMS`. A leave to go ahead after a refusal lasts one
+`session` or `off`) and `ONEDATA_MCP_MEMORY_ITEMS`. Before data go to a site that their own
+metadata do not name, the server asks; `ONEDATA_MCP_SITE_QUESTION=off` turns that off, and then
+they go without a word of it. A leave to go ahead after a refusal lasts one
 minute (ten where the refusal asked for rules to be added first); only a memory set shorter than
 that shortens it, and `off` does not. With `off` the server keeps no notes on what was done; it
 still asks its own questions and takes the answer. `ONEDATA_MCP_COUNT_MARKED=off` stops the count of

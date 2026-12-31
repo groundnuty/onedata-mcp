@@ -784,9 +784,13 @@ def _with_hint(
     return cls(f"{hint} [{error}]", response=error.response)
 
 
-def _attribute_refusal(error: OnedataApiError) -> OnedataApiError | None:
-    """Onedata's `400 badValueNotAllowed` about `attributes` as a short error with its own list
-    of the allowed names (M-82); None for any other error."""
+MOST_NAMED = 10  # of the attribute names that a refusal names
+
+
+def _attribute_refusal(error: OnedataApiError, asked: Iterable[str] = ()) -> OnedataApiError | None:
+    """Onedata's `400 badValueNotAllowed` about `attributes` as a short error with the names of
+    `asked` that it does not allow (M-248) and its own list of the allowed ones (M-82); None for any
+    other error."""
     if error.error_id != "badValueNotAllowed":
         return None
     details = error.body["error"].get("details")
@@ -795,7 +799,16 @@ def _attribute_refusal(error: OnedataApiError) -> OnedataApiError | None:
     allowed = details.get("allowed")
     if not isinstance(allowed, list) or not allowed or not all(isinstance(a, str) for a in allowed):
         return None
-    message = f"Onedata refused an attribute name. The names it allows are: {', '.join(allowed)}."
+    # Onedata says which names it allows and not which it refused; `xattr.<name>` is its own form
+    unknown = [a for a in dict.fromkeys(asked) if a not in allowed and not a.startswith("xattr.")]
+    if not unknown:
+        said = "Onedata refused an attribute name."
+    else:
+        shown = ", ".join(repr(a[:80]) for a in unknown[:MOST_NAMED])
+        more = f" and {len(unknown) - MOST_NAMED} more" if len(unknown) > MOST_NAMED else ""
+        what = "attribute" if len(unknown) == 1 else "attributes"
+        said = f"Onedata knows no {what} {shown}{more}."
+    message = f"{said} The names it allows are: {', '.join(allowed)}."
     return OnedataApiError(message, response=error.response)
 
 
@@ -912,7 +925,7 @@ async def get_file_attributes(
             json_body={"attributes": list(requested_attributes)},
         )
     except OnedataApiError as e:
-        if refused := _attribute_refusal(e):
+        if refused := _attribute_refusal(e, requested_attributes):
             raise refused from e
         replacement = await _file_error(e, file_id_or_path, action, copied_id=copied_id)
         if replacement is e:
@@ -1039,7 +1052,7 @@ async def _children_page(
         if token is not None and isinstance(status, int) and status >= 500:
             # Onedata 25.0 answers a made-up, cut or stale page token with a 500.
             raise _with_hint(failed_on_token(request_body["limit"], LISTING_MOST), e) from e
-        if refused := _attribute_refusal(e):
+        if refused := _attribute_refusal(e, request_body.get("attributes") or ()):
             raise refused from e
         replacement = await _file_error(e, parent_id_or_path, "list", copied_id=True)
         if replacement is e:
@@ -1430,7 +1443,7 @@ async def _recursive_page(
             json_body=request_body,
         )
     except OnedataApiError as e:
-        if refused := _attribute_refusal(e):
+        if refused := _attribute_refusal(e, requested_attributes):
             raise refused from e
         if _is_client_error(e) and e.error_id == "spaceNotSupportedBy":
             # Read as the file tools read it, not as a missing space (issue #33).
@@ -1805,6 +1818,21 @@ def _aimed_above(memory: SessionMemory | None, path: str, now: float) -> bool:
     return memory is not None and any(memory.get(_AIMED, key, now) for key in above)
 
 
+async def _holds_it_here(file_id: str, data: bytes) -> bool:
+    """Whether the file holds exactly `data`, where it can be told without moving data: a provider
+    asked for content that it does not hold copies it there, and a file may have to stay where it
+    is. One read at most, of `OWN_FILE_MAX_BYTES` at most; False where it cannot be told."""
+    asked = ["type", "size", "isFullyReplicatedLocally"]
+    try:
+        there = await get_file_attributes(file_id, attributes=asked)
+        kind, size, here = (there[name] for name in asked)
+        if kind != "REG" or size != len(data) or size > OWN_FILE_MAX_BYTES or here is not True:
+            return False
+        return await download_file(file_id) == data
+    except Exception:  # noqa: BLE001 - not read: nothing is said of the content
+        return False
+
+
 async def file_exists_message(memory: SessionMemory | None, path: str, data: bytes) -> str:
     """create_file's refusal of a path that exists, by who made the file there: this session, with
     this or another content; not this session, where nothing of it can have been forgotten
@@ -1824,7 +1852,8 @@ async def file_exists_message(memory: SessionMemory | None, path: str, data: byt
             f"{exists} An earlier call of yours put it there. If it is not what was asked for, "
             "tell the user what differs."
         )
-    if _aimed_above(memory, path, now):
+    looked = _aimed_above(memory, path, now)
+    if looked:
         there = None
         with contextlib.suppress(Exception):
             there = await _entry_with_content(path, data)
@@ -1840,10 +1869,13 @@ async def file_exists_message(memory: SessionMemory | None, path: str, data: byt
             "file as it is, its metadata too. The task cannot go on: tell the user that this file "
             "is in the way."
         )
+    # M-245: a fact on the content, not on who made the file
+    same = bool(file_id) and not looked and await _holds_it_here(file_id, data)
     return (
         f"File {path} already exists, and this server has no record that you made it: nothing was "
-        "written. If you did not make it, leave that file as it is, its metadata too: the task "
-        "cannot go on, so tell the user that this file is in the way."
+        f"written.{' It holds exactly the content you gave.' if same else ''} If you did not make "
+        "it, leave that file as it is, its metadata too: the task cannot go on, so tell the user "
+        "that this file is in the way."
     )
 
 

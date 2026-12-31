@@ -502,9 +502,9 @@ def out_of_time(dataset: str = SPACE) -> str:
     )
 
 
-def no_such_directory(dataset: str) -> str:
+def no_such_directory(dataset: str, there: str = "local, your provider") -> str:
     return (
-        f"dataset '{dataset}' not found at your provider: no such directory, or one this "
+        f"dataset '{dataset}' not found at {there}: no such directory, or one this "
         "token cannot see. Give a space name or an existing absolute directory path."
     )
 
@@ -746,7 +746,8 @@ async def test_check_ready(fed: Fed) -> None:
         "resolved_files": 2,
         "ready_files": 2,
         "bytes": 150,
-        "advice": "Ready: all declared files are complete and readable at your provider now.",
+        "advice": "Ready: all declared files are complete and readable at local, your provider, "
+        "now.",
     }
     # check is read-only: no rule is created
     assert not any(p.endswith("/qos_requirements") for _, p in fed.requests)
@@ -826,7 +827,7 @@ async def test_check_local_partial_with_a_pending_rule_is_in_transfer(fed: Fed) 
 
     assert result["not_ready"] == {"in_transfer": {"files": 1, "examples": [f.path]}}
     assert result["bytes_local"] == 50
-    assert result["advice"].startswith("Not ready: 1 file is on the way to your provider.")
+    assert result["advice"].startswith("Not ready: 1 file is on the way to local, your provider.")
 
 
 @pytest.mark.parametrize("status", ["fulfilled", "impossible"])
@@ -1529,7 +1530,7 @@ async def test_ensure_places_one_rule_per_file_waits_and_turns_ready(
         "ready_files": 3,
         "bytes": 300,
         "advice": (
-            "Ready: all declared files are complete and readable at your provider now, "
+            "Ready: all declared files are complete and readable at local, your provider, now, "
             "and each is held there."
         ),
         "waited_s": 10,
@@ -2520,7 +2521,10 @@ async def test_m57_data_complete_elsewhere_the_advice_gives_the_bytes_still_miss
     reasons = set(result["not_ready"])
     assert reasons and reasons <= {"in_transfer", "at_other_site"}, result["not_ready"]
     assert result["bytes"] - result["bytes_local"] == 2 * 2**20
-    assert "Still missing at your provider: 2 MiB of data complete elsewhere." in result["advice"]
+    assert (
+        "Still missing at local, your provider: 2 MiB of data complete elsewhere."
+        in result["advice"]
+    )
     assert "This call took 10 s." in result["advice"]
     assert result["advice"].endswith(CALL_AGAIN)
 
@@ -2592,7 +2596,7 @@ def test_m57_the_bytes_still_missing_are_said_only_when_every_count_is_sound() -
 
 
 def _missing_said(result: dict) -> bool:
-    return "Still missing at your provider" in result["advice"]
+    return "Still missing at local, your provider" in result["advice"]
 
 
 @pytest.mark.asyncio
@@ -2755,7 +2759,7 @@ async def test_ensure_reports_hold_failed_and_holds_the_rest(fed: Fed) -> None:
         "causes": {"refused": 1},
     }
     assert result["advice"] == (
-        "Not ready after 0 s: the data are complete and readable at your provider now "
+        "Not ready after 0 s: the data are complete and readable at local, your provider, now "
         "(data_ready), but 1 file is not held there. A hold could not be placed for 1 file: the "
         "provider refused this token the right to add QoS requirements."
     )
@@ -3071,7 +3075,8 @@ async def test_check_an_empty_file_is_ready(fed: Fed, logical: int | None) -> No
         "resolved_files": 1,
         "ready_files": 1,
         "bytes": 0,
-        "advice": "Ready: all declared files are complete and readable at your provider now.",
+        "advice": "Ready: all declared files are complete and readable at local, your provider, "
+        "now.",
     }
 
 
@@ -3137,7 +3142,8 @@ async def test_check_a_dataset_without_its_leading_slash_resolves_when_its_first
         "resolved_files": 1,
         "ready_files": 1,
         "bytes": 100,
-        "advice": "Ready: all declared files are complete and readable at your provider now.",
+        "advice": "Ready: all declared files are complete and readable at local, your provider, "
+        "now.",
     }
     looked_up = [
         unquote(path) for m, path in fed.requests if m == "POST" and "lookup-file-id" in path
@@ -5418,7 +5424,7 @@ async def test_hold_failures_are_counted_by_the_cause_the_provider_showed(fed: F
 
     assert result["hold_failed"]["causes"] == {"refused": 1, "rejected": 1}
     assert result["advice"] == (
-        "Not ready after 0 s: the data are complete and readable at your provider now "
+        "Not ready after 0 s: the data are complete and readable at local, your provider, now "
         "(data_ready), but 2 files are not held there. A hold could not be placed for 1 file: "
         "the provider refused this token the right to add QoS requirements. A hold could not "
         "be placed for 1 file: the provider rejected the request; the next call tries again."
@@ -6218,7 +6224,8 @@ async def test_m67_the_dataset_hint_reads_nothing_past_the_deadline(
         readiness._Run(LOCAL, clock() + 60), readiness._normalise_extent([{"dataset": dataset}])[0]
     )
 
-    assert result.problems == [no_such_directory(dataset)]
+    there = "your provider"  # no configuration was read
+    assert result.problems == [no_such_directory(dataset, there)]
     assert not any(path.endswith("/children") for _, path in fed.requests)
 
 

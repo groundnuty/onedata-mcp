@@ -86,7 +86,9 @@ async def _set(
     text = result.content[0].text
     if result.is_error:
         return True, text.removeprefix("Error calling tool 'set_file_metadata': ")
-    return False, json.loads(text)
+    answer = json.loads(text)
+    assert answer.pop("file") == path  # M-243
+    return False, answer
 
 
 # --- what stays, what is set, what goes -----------------------------------------------------------
@@ -487,6 +489,7 @@ async def test_on_a_directory_that_is_said_first(client: Client, fed: Fed) -> No
     arguments = {"file_id_or_path": OTHER, "metadata_type": "custom", "metadata": '{"a": 1}'}
     answer = (await client.call_tool("set_file_metadata", arguments)).structured_content
     assert answer == {
+        "file": OTHER,
         "json": {"a": 1},
         "note": f"{files_module.DIRECTORY_METADATA_NOTE} a was set.",
     }

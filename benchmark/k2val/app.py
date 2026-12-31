@@ -83,6 +83,7 @@ def base_instructions() -> str:
 
 
 def build_app() -> FastMCP:
+    from onedata_mcp.answers import FileNamedInErrors
     from onedata_mcp.inputs import InputNames
     from onedata_mcp.modules import (  # imported late: after configure_environment
         files,
@@ -109,6 +110,7 @@ def build_app() -> FastMCP:
     plain_tracebacks()  # as main does (M-242)
     app = FastMCP(name="Onedata MCP Server (k2val)", instructions=base_instructions())
     app.add_middleware(InputNames())  # as main does (M-133); its telemetry is left out
+    app.add_middleware(FileNamedInErrors())  # as main does (M-244)
     app.add_middleware(ToolCalls())  # as main does (M-141); its telemetry is left out
     for name, module in modules.items():
         if name in PREVIEW_MODULES:

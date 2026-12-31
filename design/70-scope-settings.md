@@ -142,6 +142,7 @@ answer says so), *silent*. The column "Sort": `informs`, `guards` and `permits` 
 | files whose metadata a search reads | `MAX_FILES_VISITED` (`api/metadata`) | 1000 | said (`truncated`); no page to go on from | bounds | `ONEDATA_MCP_SEARCH_MAX_FILES` (to 10,000), new |
 | time a search goes on reading | `MAX_S` (`api/metadata`) | 45 s | said (`truncated`, `not_searched`); no page to go on from | bounds | `ONEDATA_MCP_SEARCH_MAX_S` (to 3600), new |
 | files of a directory checked for names of sites | `MOST_FILES` (`api/named_sites`) | 50 | said; the rest is brought over unasked | guards | `ONEDATA_MCP_SITE_CHECK_FILES` (to 1000), new |
+| whether the site question is asked at all | `asked` (`api/named_sites`) | on | off: data go unasked, and nothing is said | guards | `ONEDATA_MCP_SITE_QUESTION` (`on`, `off`), new (M-249) |
 | files that one `free_storage_at_site` takes on | `MAX_FILES` (`api/site_storage`) | 200 | refused | bounds | `ONEDATA_MCP_FREE_MAX_FILES` (to 10,000), new |
 | size that `copy_file` copies | `COPY_MAX_MB` (`api/files`) | 100 MB | refused | bounds | `ONEDATA_MCP_COPY_MAX_MB`, had |
 | longest wait of `ensure_readiness` | `MAX_WAIT_DEFAULT_S` (`api/readiness`) | 150 s | returns; said | bounds | `ONEDATA_MCP_ENSURE_MAX_WAIT_S` (lowers only), had |
@@ -222,7 +223,7 @@ sites. So a job that moves files one by one pays a refused call more for each su
 directory asks once, looks at its first `ONEDATA_MCP_SITE_CHECK_FILES` files and brings the rest over
 with a note.
 
-**Chosen: nothing changes.** Where a job moves a whole directory, it makes one call for it, and
+**Chosen: the question stays as it is.** Where a job moves a whole directory, it makes one call for it, and
 whoever runs the server raises the number of files checked. What goes through unasked: the files past
 that number, files added between the question and the repeat, and the same call of another
 conversation of the connection within the minute.
@@ -233,6 +234,12 @@ question holds for the files of the same directory whose metadata say the same u
 for the same sites, until a minute passes without one of them. What would go through: such files
 that the user did not mean, such files added later, and another conversation of the connection inside
 that time. Whoever runs the server takes that on knowingly; unset, nothing changes.
+
+**Built since (M-249): turning the question off.** `ONEDATA_MCP_SITE_QUESTION` = `on` (unset) or
+`off`, for a server whose data may go to any site, or whose metadata name sites for another reason.
+With `off` no file's metadata are read for it and no answer speaks of them. What it gives up: data
+go to a site that their metadata leave out, without a question, and data that have left cannot be
+called back.
 
 **Considered:**
 

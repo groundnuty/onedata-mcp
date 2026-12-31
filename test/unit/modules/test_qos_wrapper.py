@@ -315,6 +315,7 @@ async def test_a_summary_with_no_requirement_says_what_its_status_means(
     async with Client(qos_mcp) as client:
         result = await client.call_tool("get_file_qos_summary", {"file_id_or_path": "/space/f"})
     assert result.structured_content == {
+        "file": "/space/f",
         "status": "fulfilled",
         "requirements": {},
         "meaning": NO_REQUIREMENT,
@@ -478,7 +479,7 @@ async def test_what_is_met_is_said_first_when_others_cannot_be(
     assert answer["note"] == f"{first} {then}"  # M-119's note whole, after it
     # before the number of copies too (M-136): the note is what ends the adding, only when first
     assert list(answer) == [
-        *("note", "summary", "expressions"),
+        *("note", "file", "summary", "expressions"),  # the note still leads (M-128)
         *("status", "requirements", "requirements_flat"),
     ]
     assert result.content[0].text.startswith('{"note":"Fulfilled: ')  # what a model reads first
@@ -517,7 +518,7 @@ async def test_less_than_what_is_impossible_is_not_said_first(
     assert answer["note"] == f"1 of the 2 requirements is impossible: {_ONE}"
     known = all(isinstance(rule, tuple) for rule in rules.values())
     copies = ["summary", "expressions"] if known else []
-    assert list(answer) == [*copies, "status", "requirements", "requirements_flat", "note"]
+    assert list(answer) == ["file", *copies, "status", "requirements", "requirements_flat", "note"]
 
 
 @pytest.mark.asyncio
@@ -549,7 +550,7 @@ async def test_the_summary_first_says_how_many_copies_the_requirements_ask_for(
     if summary:
         assert answer["expressions"] == ["geo=EU"] * len(copies)  # M-154
         assert list(answer) == [
-            *("summary", "expressions"),
+            *("file", "summary", "expressions"),
             *("status", "requirements", "requirements_flat"),
         ]
 

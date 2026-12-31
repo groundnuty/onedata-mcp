@@ -261,14 +261,16 @@ def _note_resolved(files: list[FileInfo]) -> None:
 
 # Process-level state (reset by `reset_state`, which tests call).
 _local_provider_id: str | None = None
+_local_provider_name: str | None = None  # as the same configuration names it (M-246)
 _rules: dict[str, str] = {}  # file id -> id of the placement rule this process created
 _hold_plain = False  # True once Onedata rejected the primary expression form
 
 
 def reset_state() -> None:
     """Forget the cached provider id, the placement rules and the expression form."""
-    global _local_provider_id, _hold_plain
+    global _local_provider_id, _local_provider_name, _hold_plain
     _local_provider_id = None
+    _local_provider_name = None
     _hold_plain = False
     _rules.clear()
     _placing.clear()
@@ -1029,8 +1031,16 @@ async def _local_id_within(deadline: float) -> str:
     return await asyncio.wait_for(_local_id(), remaining)
 
 
+def _here(after: str = "") -> str:
+    """The provider that the data are brought to and held at, in words: by name first, where the
+    configuration gave one, else as before. "At your provider" alone was read as the site that the
+    user had named, and the data were said to be there (M-246). `after` follows a name."""
+    name = _local_provider_name
+    return f"{name}, your provider{after}" if name else "your provider"
+
+
 async def _local_id() -> str:
-    global _local_provider_id
+    global _local_provider_id, _local_provider_name
     if _local_provider_id is None:
         response = await request(get_oneprovider_config(), "GET", "/configuration")
         body = response["body"]
@@ -1038,6 +1048,8 @@ async def _local_id() -> str:
         if not isinstance(provider_id, str) or not provider_id:
             raise OnedataApiError("Oneprovider configuration carried no providerId")
         _local_provider_id = provider_id
+        name = body.get("name") if isinstance(body, dict) else None
+        _local_provider_name = name if isinstance(name, str) and name.isprintable() else None
     return _local_provider_id
 
 
@@ -1067,7 +1079,7 @@ def _no_such_directory(item: _Item) -> str:
     # A bare 404 does not say why (no such directory, or one this token cannot see): the
     # text names both and claims neither.
     return (
-        f"dataset '{item.dataset}' not found at your provider: no such directory, or one this "
+        f"dataset '{item.dataset}' not found at {_here()}: no such directory, or one this "
         "token cannot see. Give a space name or an existing absolute directory path."
     )
 
@@ -1986,7 +1998,7 @@ def _phrase(reason: str, n: int, *, ensure: bool) -> str:
     if reason == "at_other_site":
         return f"{_noun(n)} {be} complete at another provider and not yet at yours."
     if reason == "in_transfer":
-        return f"{_noun(n)} {be} on the way to your provider."
+        return f"{_noun(n)} {be} on the way to {_here()}."
     return f"the only copies of {_noun(n)} are at a provider that is down."
 
 
@@ -2250,7 +2262,7 @@ def _still_to_come(counts: Mapping[str, int], missing_bytes: int) -> list[str]:
     out: list[str] = []
     if missing_bytes > 0 and any(counts.get(r) for r in _COMPLETE_ELSEWHERE):
         out.append(
-            f"Still missing at your provider: {_size(missing_bytes)} of data complete elsewhere."
+            f"Still missing at {_here()}: {_size(missing_bytes)} of data complete elsewhere."
         )
     return out
 
@@ -2285,7 +2297,7 @@ def _advice(
     """
     ensure = waited_s is not None
     if ready:
-        text = "Ready: all declared files are complete and readable at your provider now"
+        text = f"Ready: all declared files are complete and readable at {_here(',')} now"
         return text + (", and each is held there." if ensure else ".")
 
     hold_causes = hold_causes or {}
@@ -2299,7 +2311,7 @@ def _advice(
         if unknown:
             halves.append(f"the hold of {_noun(unknown)} could not be confirmed")
         sentences.append(
-            "the data are complete and readable at your provider now (data_ready), but "
+            f"the data are complete and readable at {_here(',')} now (data_ready), but "
             f"{' and '.join(halves)}."
         )
     for reason in REASONS:

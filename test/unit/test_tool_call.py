@@ -113,7 +113,7 @@ async def test_a_lookup_that_got_no_answer_is_made_once_more(
     is_error, text = await call(mcp, READ, file_id_or_path="/s/f.txt", metadata_types=["json"])
 
     assert is_error is False, text
-    assert text == '{"json":{"a":1}}'  # nothing in the answer tells of it
+    assert text == '{"file":"/s/f.txt","json":{"a":1}}'  # nothing in the answer tells of it
     assert [s.split()[0] for s in sent(httpx_mock)] == ["POST", "POST", "GET"]
 
 

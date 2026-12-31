@@ -212,12 +212,10 @@ async def test_a_deprecated_attribute_name_is_refused_with_its_new_name(
 # 25.0 answers it with `400 badValueNotAllowed`, key `attributes`, listing the names it allows;
 # the list is passed on in a short error.
 
-ALLOWED = ["fileId", "name", "path", "size", "ownerUserId", "xattr.*"]
+ALLOWED = ["fileId", "name", "path", "size", "type", "ownerUserId", "xattr.*"]  # type: as 25.0
 NOT_ALLOWED = onedata_error(400, "badValueNotAllowed", key="attributes", allowed=ALLOWED)
-SAYS = (
-    "Onedata refused an attribute name. The names it allows are: fileId, name, path, size, "
-    "ownerUserId, xattr.*."
-)
+LIST = " The names it allows are: fileId, name, path, size, type, ownerUserId, xattr.*."
+SAYS = f"Onedata knows no attribute 'qos'.{LIST}"
 
 
 @pytest.mark.asyncio
@@ -249,6 +247,28 @@ async def test_the_listings_pass_the_list_on_too(
         await getattr(files, listing)(WHOLE, **kwargs)
 
     assert str(caught.value) == SAYS
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("asked", "said"),
+    [
+        (["author"], "Onedata knows no attribute 'author'."),
+        (["author", "name", "qos", "author"], "Onedata knows no attributes 'author', 'qos'."),
+        (["xattr.license", "qos"], "Onedata knows no attribute 'qos'."),  # Onedata's own form
+        (["name"], "Onedata refused an attribute name."),  # none of them found wanting
+    ],
+)
+async def test_the_refused_names_are_named(
+    httpx_mock: HTTPXMock, asked: list[str], said: str
+) -> None:
+    """A model asked for `author`, was told that a name was refused, and not which (M-248)."""
+    httpx_mock.add_response(method="GET", url=f"{API}/data/{FID}", **NOT_ALLOWED)
+
+    with pytest.raises(OnedataApiError) as caught:
+        await files.get_file_attributes(FID, attributes=asked)
+
+    assert str(caught.value) == said + LIST
 
 
 @pytest.mark.asyncio

@@ -194,7 +194,12 @@ async def test_create_file_defaults_create_parents_true(
         )
 
     # the id beside what was written (M-86, design/24)
-    assert result.data == {"fileId": "auto-fid", "size_bytes": 1, "ends_with_newline": False}
+    assert result.data == {
+        "file": "/space/d/note.txt",
+        "fileId": "auto-fid",
+        "size_bytes": 1,
+        "ends_with_newline": False,
+    }
     put = next(
         r
         for r in httpx_mock.get_requests()
@@ -269,7 +274,12 @@ async def test_create_file_allows_explicit_extension_with_empty_content(
         result = await client.call_tool("create_file", {"path": "/space/empty.txt", "content": ""})
 
     assert result.is_error is False
-    assert result.data == {"fileId": "empty-fid", "size_bytes": 0, "ends_with_newline": False}
+    assert result.data == {
+        "file": "/space/empty.txt",
+        "fileId": "empty-fid",
+        "size_bytes": 0,
+        "ends_with_newline": False,
+    }
 
 
 @pytest.mark.asyncio
