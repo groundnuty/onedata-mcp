@@ -1438,6 +1438,13 @@ _COPY_QOS_ID_AGAIN = "Copy the id exactly as it was given to you or as an earlie
 _WHERE_IDS_ARE = (
     "A file's current QoS requirement ids are the keys of `requirements` in its QoS summary."
 )
+# Behind a removal's "no such id", in place of `_WHERE_IDS_ARE`. The refusal has looked at no file,
+# so it claims nothing about one: told "where that lists none, ... there is nothing to remove", a
+# small model dropped the condition and reported a standing rule gone (M-252).
+_NOT_WHETHER_SET = (
+    "That does not say whether a rule is set. The ids are the keys of `requirements` in the QoS "
+    "summary of the file or directory: read that first."
+)
 # After a removal that is not confirmed. "Check the provider" stood here: no caller can (M-176).
 _STILL_LISTED = "While this id is among them, the requirement is still there."
 _SHOWN_ID_MAX = 80
@@ -1533,7 +1540,7 @@ def _remove_error_hint(error: OnedataApiError, qos_id: str) -> str | None:
             "the token has it is not affected."
         )
     if client_error and not_found:
-        return f"No QoS requirement with id {shown} exists now. {_WHERE_IDS_ARE}"
+        return f"No QoS requirement with id {shown} exists now. {_NOT_WHETHER_SET}"
     if status == 404:
         return (
             "Onedata answered 404 without saying the requirement is missing, so the removal is not "

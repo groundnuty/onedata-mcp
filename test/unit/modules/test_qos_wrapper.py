@@ -116,7 +116,8 @@ async def test_an_unknown_id_tells_the_model_where_the_ids_are(
 
     assert result.is_error is True
     assert f"No QoS requirement with id '{QID}' exists" in text
-    assert WHERE in text
+    # says where the ids are, and nothing about a file that it has not looked at (M-252)
+    assert "That does not say whether a rule is set. The ids are the keys of `requirements`" in text
     assert HOST not in text
 
 
@@ -296,8 +297,8 @@ async def test_the_summary_carries_replicas_num_from_25_0s_replicas_num(
 
 
 NO_REQUIREMENT = (
-    "No QoS requirement applies to this file (inherited ones included); "
-    "'fulfilled' here says nothing about where its data are."
+    "No QoS requirement applies to this file (inherited ones included), so there is no rule "
+    "to remove from it; 'fulfilled' here says nothing about where its data are."
 )
 
 

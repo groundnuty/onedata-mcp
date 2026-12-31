@@ -38,7 +38,8 @@ def _no_requirement_meaning(status: Any) -> str:
     where a file's data are may not be offered alongside this one."""
     shown = status if isinstance(status, str) and status else "fulfilled"
     return (
-        "No QoS requirement applies to this file (inherited ones included); "
+        "No QoS requirement applies to this file (inherited ones included), so there is no rule "
+        "to remove from it; "
         f"'{shown}' here says nothing about where its data are."
     )
 
