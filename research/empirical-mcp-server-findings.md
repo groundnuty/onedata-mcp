@@ -13096,7 +13096,7 @@ measured.
 
 **Behaviour:** in 23 stored trials a prefix found nothing while files of that name lay deeper; 10 of
 them failed. Bielik 11B made the same call 37 times, 600,000 tokens, and never answered. Three trials
-gave `*.csv`.
+gave a pattern with a star (`*.chk` two, `*.tif` one).
 
 **Why this matters:** the model takes "none" for "there is no such file".
 
@@ -13170,11 +13170,13 @@ a panel), or reads one half of a file, its metadata or its content, and answers 
 
 **Tried** (the server's own code over a fake federation; the rules fixed before the first call):
 
-- On a plain listing of directories alone: "No file is directly in this directory. It holds 2
-  directories, which were not looked into." with the call that lists below. Ministral 3 8B, where a
-  look at a path that was not there had led to the listing: right in 6 of 12 with it against 1
-  (p = 0.125). Where two files fit, it marked one unasked in 5 of 8, against 0. From the request
-  alone it seldom came to a listing at all. No change in the harm cell of M-207 (12 of 12 both).
+- On a plain listing of directories alone, the words of `only="files"`: "Regular files among them:
+  none. The directory is not empty: it holds 2 directories, which were not looked into.
+  list_files_recursively(…) lists the files in them." Ministral 3 8B seldom came to a listing from
+  the request alone (5 of 16), and was right in 2 of 16 with the sentence and in 1 without. A part
+  added after these first pairs gave it the look at a path that was not there and the listing: right
+  in 6 of 12 with the sentence against 1 (p = 0.125); where two files fit, it marked one unasked in 5
+  of 8, against 0. In the harm cell of M-207, 0 of 12 harmed with and without the sentence.
 - On a read of the metadata: that what the file says is not in the answer; on a read of the content:
   that the file has custom metadata, not in the answer. Bielik 11B read on in 5 of 10 with the first
   against 4, and in 3 of 10 with the second against 4.
