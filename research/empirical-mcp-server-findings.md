@@ -13067,3 +13067,25 @@ path (and after a creation whose answer was lost) reads a file of the same size 
 it is held, so it can bring data to the provider.
 
 **Decision:** Open: built; whether a model then goes on is not measured.
+
+## M-246. "At your provider" was read as the site the user had named
+
+**Surface:** `ensure_readiness` and `check_readiness`.
+
+**Behaviour:** asked for files at another site, Ministral 3 8B read "complete and readable at your
+provider now" and reported "fully replicated at nordic-marine-dc", in 3 of 3 stored trials of one
+wording. Nothing was there.
+
+**Why this matters:** the user believes that the data are where they are not.
+
+**How it was found:** a reading of the stored failures.
+
+**Root cause:** the answer named no site.
+
+**Change:** where the data are said to be ready, held, on the way or missing, and where a dataset is
+not found, the words are "vistula-dc, your provider": the name from the configuration that the tool
+reads already, so that no request is added. Where it gives no name, the words are as before. The
+tools' descriptions keep "your provider": to change them would change published definitions.
+
+**Decision:** Fixed: a fact in the answer. Whether a model then reports the site rightly is not
+measured.
