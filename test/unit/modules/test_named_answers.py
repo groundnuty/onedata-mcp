@@ -11,14 +11,15 @@ import os
 from collections.abc import AsyncIterator
 from typing import Any
 
+import httpx
 import pytest
 import pytest_asyncio
 from fastmcp import Client, FastMCP
 from pytest_httpx import HTTPXMock
 
-from onedata_mcp.modules import files, qos
+from onedata_mcp.modules import files, qos, transfers
 from onedata_mcp.tool_call import ToolCalls
-from test.unit.k2val.fakefed import FakeFed, Node
+from test.unit.k2val.fakefed import OWNER_ID, FakeFed, Node
 from test.unit.object_ids import file_id
 
 FILE = "/sp/d/data_1.bin"
@@ -33,6 +34,11 @@ class Fed(FakeFed):
         parent = Node(self.new_id("dir"), "d", self.add_space("sp"), "DIR")
         file = Node(FID, "data_1.bin", parent.fid, "REG", meta=dict(OWN))
         self.nodes |= {parent.fid: parent, file.fid: file}
+
+    async def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.method == "PUT" and request.url.path.endswith("/metadata/xattrs"):
+            return httpx.Response(204)  # the fake federation keeps JSON metadata only
+        return await super().__call__(request)
 
 
 @pytest.fixture
@@ -52,7 +58,7 @@ def fed(monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock) -> Fed:
 async def client(fed: Fed) -> AsyncIterator[Client]:
     app = FastMCP(name="onedata-mcp-test")
     app.add_middleware(ToolCalls())
-    for module in (files, qos):
+    for module in (files, qos, transfers):
         module.register_module(app)
     async with Client(app) as client:
         yield client
@@ -68,6 +74,10 @@ ABOUT_ONE_FILE = [
     ("get_file_metadata", {}),
     ("get_file_qos_summary", {}),
     ("get_file_metadata", {"metadata_types": ["xattrs"]}),
+    ("set_file_metadata", {"metadata_type": "json", "metadata": '{"grant": "G-1"}'}),
+    ("set_file_metadata", {"metadata_type": "xattrs", "metadata": '{"a": "1"}'}),
+    ("add_file_qos_requirement", {"expression": "anyStorage"}),
+    ("schedule_file_replication", {"target_provider_id": OWNER_ID}),
 ]
 
 
@@ -79,7 +89,7 @@ async def test_the_answer_begins_with_the_path(client: Client, tool: str, more: 
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(("tool", "more"), ABOUT_ONE_FILE[:2])
+@pytest.mark.parametrize(("tool", "more"), ABOUT_ONE_FILE[:3])
 async def test_asked_by_id_the_answer_has_the_id(client: Client, tool: str, more: dict) -> None:
     answer = await _answer(client, tool, file_id_or_path=FID, **more)
     assert next(iter(answer)) == "file" and answer["file"] == FID
@@ -90,3 +100,17 @@ async def test_a_key_file_of_the_file_s_own_stays_under_its_type(client: Client)
     answer = await _answer(client, "get_file_metadata", file_id_or_path=FILE)
     assert answer["file"] == FILE and answer["json"] == OWN
     assert list(answer) == ["file", "json", "rdf", "xattrs"]
+    written = await _answer(
+        client,
+        "set_file_metadata",
+        file_id_or_path=FILE,
+        metadata_type="json",
+        metadata='{"level": 1}',
+    )
+    assert written["file"] == FILE and written["json"] == {**OWN, "level": 1}
+
+
+@pytest.mark.asyncio
+async def test_a_new_file_is_named(client: Client) -> None:
+    answer = await _answer(client, "create_file", path="/sp/d/new.txt", content="1\n")
+    assert list(answer)[:2] == ["file", "fileId"] and answer["file"] == "/sp/d/new.txt"

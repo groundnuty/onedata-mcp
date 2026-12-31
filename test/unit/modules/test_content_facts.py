@@ -141,7 +141,9 @@ async def _create(files_mcp: FastMCP, content: str, **extra: object) -> dict:
         )
     assert not result.is_error
     assert isinstance(result.data, dict)
-    return result.data
+    answer = dict(result.data)
+    assert answer.pop("file") == "/space/archive/data.csv"  # M-243
+    return answer
 
 
 def _body_sent(httpx_mock: HTTPXMock) -> bytes:

@@ -1171,7 +1171,8 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             last["note"] = EMPTY_CONTENT
         if content.endswith("\\n"):
             last["note"] = " ".join(filter(None, [last.get("note"), ENDS_IN_BACKSLASH_N]))
-        return {**first, "fileId": file_id, **_content_facts(data), **last}
+        # what a copy lost stays first (M-86)
+        return {**first, "file": path, "fileId": file_id, **_content_facts(data), **last}
 
     @mcp.tool(name="create_directory", annotations=ADDS_ONCE)
     async def mcp_create_directory(
@@ -1331,8 +1332,8 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             if gate_on(NAME_DIRECTORY_FILES):
                 what, how = await _about_a_directory(file_id_or_path)
                 note = " ".join(part for part in (what, written.get("note", ""), how) if part)
-            return {**written, "note": note}
-        return written
+            written = {**written, "note": note}
+        return about_file(file_id_or_path, written)
 
     @mcp.tool(name="get_file_distribution", annotations=READS)
     @reads_file_id("file_id_or_path")

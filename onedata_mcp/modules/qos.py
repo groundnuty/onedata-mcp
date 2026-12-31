@@ -360,7 +360,7 @@ def register_module(mcp: FastMCP) -> None:
         except ValueError:
             refuse_replicas_operand(expression)  # M-124: said before what is wrong with the path
             raise
-        return await add_qos_requirement(
+        added = await add_qos_requirement(
             file_id_or_path,
             expression,
             replicas_num=replicas_num,
@@ -371,6 +371,7 @@ def register_module(mcp: FastMCP) -> None:
             look=True,  # M-173: after a lost answer, the server looks whether the rule is there
             memory=session_memory(ctx),
         )
+        return about_file(file_id_or_path, added)
 
     @mcp.tool(name="get_qos_requirement", annotations=READS)
     async def mcp_get_qos_requirement(

@@ -198,6 +198,7 @@ async def test_a_schedule_answers_the_transfer_id_and_what_the_target_holds(
 
     assert result.is_error is False
     assert result.structured_content == {
+        "file": FILE_ID,
         "transferId": "t1",
         "target_holds_whole_file": True,
         "bytes_at_target": SIZE,

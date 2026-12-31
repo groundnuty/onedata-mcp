@@ -12939,7 +12939,8 @@ a refused call takes 0.03 s with it.
 
 ## M-243. The other answers about one file name it too
 
-**Surface:** `get_file_metadata` and `get_file_qos_summary`; the writes and the search wait.
+**Surface:** `get_file_metadata`, `get_file_qos_summary`, `create_file`, `set_file_metadata`,
+`add_file_qos_requirement`, `schedule_file_replication`.
 
 **Behaviour:** M-239's mix-up, in other reads: asked about 20 files in one round, models could not
 tell the answers apart, which did not say their files.
@@ -12975,9 +12976,17 @@ old answers Ministral often wrote calls with an empty name, which the serving so
 batches of the metadata read were left out of the comparison, which counts against the name. With the
 name Ministral still left files out (45 of 320 and 57 of 400).
 
-**Change:** both answers begin with `file`: the path the call was about, or the id where the call gave
+**The writes** (20 marks in one round, one refused: which file was not marked?). A first round of 10
+batches decided nothing (Ministral 1 and 5 of 10, Bielik 3 and 5, Gemma 3 and 10, Qwen 9 and 9). A
+second, fixed beforehand on 20 new batches and judged alone: Ministral 3 8B 3 of 19 before, 11 of 19
+with the name (p = 0.02); Bielik 0 of 20 and 9 of 20 (p = 0.004). The other writes follow
+`set_file_metadata` by likeness and were not tried themselves. Where the models still named a wrong
+file it was the one before the refused one: see M-244.
+
+**Change:** the answers begin with `file`: the path the call was about, or the id where the call gave
 one; no request is added. A file's own metadata may hold a key `file`: it is under `json`, and the
-new field is beside it. The warning that a rule cannot be met beside met ones still leads (M-128).
+new field is beside it. A warning that led an answer still does: a copy's lost newline (M-86) and
+a rule that cannot be met beside met ones (M-128); `file` is second there.
 Tool definitions are unchanged.
 
 **What it costs:** counted by three open models' tokenizers, a path of 57 characters adds 28 to 36
@@ -12985,10 +12994,8 @@ tokens to an answer, an id of 156 characters about 142. In the stored trials of 
 18,784 calls about one file gave an id (0.4%); the median path had 53 characters.
 
 **Not in:** `get_file_distribution` keeps its answer, which holds the path already (no difference on
-Ministral, 117 and 120 of 120). The writes are built apart and wait for more batches (which of 20
-files was not marked: Ministral 1 and 5 of 10, Bielik 3 and 5, Gemma 3 and 10, Qwen 9 and 9). The
-search's echo of what was asked was not tested. `get_file_id` and `move_file` answer with a bare
+Ministral, 117 and 120 of 120). The search's echo of what was asked was not tested. `get_file_id` and `move_file` answer with a bare
 text, so naming the file there would change their output's type. `get_file_attributes` with
 `attributes` chosen gives the name only. Refusals about what was given do not name the file.
 
-**Decision:** Fixed for the two reads: taken by the rule.
+**Decision:** Fixed for the two reads and the writes: taken by the rule.

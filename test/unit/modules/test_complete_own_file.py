@@ -160,7 +160,9 @@ async def create(client: Client, content: str, path: str = PATH, **extra: object
         text = result.content[0].text.removeprefix("Error calling tool 'create_file': ")
         exists = f"File {path} already exists"
         return exists if text.startswith(f"{exists},") else text
-    return result.structured_content
+    answer = dict(result.structured_content)
+    assert answer.pop("file") == path  # M-243; what else is answered is this file's subject
+    return answer
 
 
 # --- the second write ----------------------------------------------------------------------------

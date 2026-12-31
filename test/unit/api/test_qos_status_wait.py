@@ -383,6 +383,7 @@ async def test_the_tool_answers_the_status_and_its_description_says_so(
             {"file_id_or_path": FILE_ID, "expression": "anyStorage"},
         )
     assert json.loads(result.content[0].text) == {
+        "file": FILE_ID,
         "qosRequirementId": QID,
         "status": "fulfilled",
         "checked_after_s": 1.2,

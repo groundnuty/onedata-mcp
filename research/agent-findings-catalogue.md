@@ -864,8 +864,8 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** as C-275, for the tools that are called once per file: their answers did not say which file they were about.
 - **Reported by:** Design review (after C-275).
 - **Root cause class:** *Result shape*; model capability contributes.
-- **Decision:** Fixed for `get_file_metadata` and `get_file_qos_summary`: taken by a test whose rule was set before the first call.
-- **Change:** the two reads begin with the file; the writes wait for their own test.
+- **Decision:** Fixed for two reads and the writes: taken by tests whose rules were set before their first calls.
+- **Change:** `get_file_metadata`, `get_file_qos_summary` and four writes begin with the file.
 - **Evidence:** M-243.
 - **Effect for agents:** 20 answers in one round, a simulation: Ministral 3 8B 53 to 275 of 320 on metadata, Gemma 4 31B 129 to 200 of 200 on QoS summaries.
 
