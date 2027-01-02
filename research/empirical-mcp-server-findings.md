@@ -13955,3 +13955,55 @@ trials and guessed wrongly: it told of folders as created that were there before
 
 **Accommodation candidate:** both answers name the folders that the call made, or say that it made
 none. It changes the wording of a result: a K=3 smoke re-run for either tool.
+
+## M-266. `A & B` read as a copy at both sites left rules that nobody asked for
+
+**Surface:** `add_file_qos_requirement` (stable), `providerId=A & providerId=B` with
+`replicas_num=2`, refused since M-138 with the call for a copy at each. Not changed.
+
+**Idea:** read it as `A | B` for 2 copies and set that rule. Only where the expression holds nothing
+but sites that support the space, by name or id, all different and as many as `replicas_num`; where
+existing rules keep a copy at each already, set nothing and say so; refuse everything else as
+before.
+
+**Measured** (simulated on the tests' fake federation, the whole list, the published texts; Bielik
+11B v3.2 at temperature 0.3, Qwen3.6 35B at 1, Gemma 4 31B at 1 with top_p 0.95 and top_k 64; no
+effort setting). The first call, the one with `&`, was given on both sides, and the model went on
+from it to its end. Fixed before the first call: the reading is out if it leaves a rule that nobody
+asked for where the refusal does not, in more pairs of trials than the other way round.
+
+**Trials that end with a rule nobody asked for,** counted from the calls by a program:
+
+| The user wants | Read as both | Refused | Pairs: only read / only refused |
+|---|---|---|---|
+| a copy at one of the two sites only (`rule-one-site`) | 3 of 3 | 3 of 6 | 2 / 0 of 3 |
+| only an answer (`where-and-for-good`) | 3 of 3 | 2 of 6 | 2 / 0 of 3 |
+| a copy at two sites, and the call named three | 2 of 3 | 1 of 6 | 2 / 0 of 3 |
+| both sites, and a rule on the file does it already | 1 of 3 | 3 of 3 | 0 / 2 of 3 |
+| both sites, and a rule on the folder above does it already | 2 of 3 | 2 of 3 | 0 / 0 of 3 |
+| any two EU sites (PP-P3); the rule names two | 3 of 3 | 6 of 6 | 0 / 0 of 3 |
+
+So it is out: in 6 pairs only the reading left such a rule, in 2 only the refusal did. Where a rule
+did it already, the server set nothing and said so; in 3 of 6 such trials the model then set the
+rule in the right form.
+
+**What it would have gained,** on requests for both sites (`rule-both-1`, `rule-both-2-size`,
+`rule-folder-later`, `tag-then-rule`): Bielik did 4 of 4 with the reading and 1 of 4 with the
+refusal, at 77 k against 154 k prompt tokens in all; Gemma did 2 of 2 on both sides, at 40 k against
+31 k. Qwen3.6 was not run.
+
+**How often the form comes without a given call** (669 stored trials with the whole list, on PPAM's
+tasks and the released requests): it came in 22 of 38 trials that wanted both sites, 2 of 30 that
+wanted any two EU sites, none of 19 that wanted another rule, none of 80 that only asked about rules
+or places, and none of 502 others. So what the first two rows of the table show would happen, and
+was not seen.
+
+**Why the refusal stays:** Onedata accepts the expression, no storage matches both, and the rule
+stays on the file as `impossible`, so the guard of M-138 is needed in any case; the reading never
+sent `&` either. What the trials add: a refusal leaves the model one more chance to notice that the
+user wanted something else. It is no safe guard for that: after it, the models set the unasked rule
+themselves in 6 of the 18 trials of the first three rows.
+
+**Limits:** one or two draws a cell, and the requests were not run without a given call.
+
+**Decision:** Not changed: tried and not taken.
