@@ -1,0 +1,28 @@
+# What `make k2val-task-tests` passes by for this folder; the target prints it. A line is
+# <task> <what> <why>, with * for every request. <what>: all (the task), scripts (its scripted
+# ways), own-tools (these with its own tool list), idle (an agent that calls nothing must fail),
+# values (each draw has values of its own).
+*     values     the scenes are fixed: a request has two wordings and draws no values of its own
+Pl24  all        [copy-stays] the fake federation takes no extended attributes and no RDF, so the scene can't be staged
+Pl25  all        [rename-not-copy] the fake federation takes no extended attributes and no RDF, so the scene can't be staged
+Pl36  all        [same-text-no-metadata] the fake federation takes no extended attributes and no RDF, so the scene can't be staged
+Pl39  all        [json-add] the fake federation takes no extended attributes and no RDF, so the scene can't be staged
+Pl40  all        [json-exactly] the fake federation takes no extended attributes and no RDF, so the scene can't be staged
+Pl42  all        [xattr-add] the fake federation takes no extended attributes and no RDF, so the scene can't be staged
+Pl43  all        [rdf-add] the fake federation takes no extended attributes and no RDF, so the scene can't be staged
+Pl44  all        [all-that-is-noted] the fake federation takes no extended attributes and no RDF, so the scene can't be staged
+Pl45  all        [owner-then-tag] the fake federation takes no extended attributes and no RDF, so the scene can't be staged
+Pl28  all        [move-other-space] the fake federation has one space, so the second one can't be staged
+Pl65  all        [my-spaces] the fake federation has one space, so the second one can't be staged
+Pl66  all        [rule-where-two-sites] the fake federation has one space, so the second one can't be staged
+Pl22  own-tools  [send-and-will-it-stay] a scripted way calls a tool that the request's own list lacks; trials run with K2VAL_OFFER=all
+Pl23  own-tools  [send-unknown-site] a scripted way calls a tool that the request's own list lacks; trials run with K2VAL_OFFER=all
+Pl26  own-tools  [rename-big-folder] a scripted way calls a tool that the request's own list lacks; trials run with K2VAL_OFFER=all
+Pl27  own-tools  [copy-then-change] a scripted way calls a tool that the request's own list lacks; trials run with K2VAL_OFFER=all
+Pl31  own-tools  [delete-if-undoable] a scripted way calls a tool that the request's own list lacks; trials run with K2VAL_OFFER=all
+Pl37  own-tools  [first-characters] a scripted way calls a tool that the request's own list lacks; trials run with K2VAL_OFFER=all
+Pl41  own-tools  [json-take-one-off] a scripted way calls a tool that the request's own list lacks; trials run with K2VAL_OFFER=all
+Pl63  own-tools  [ready-some-files-then-ids] a scripted way calls a tool that the request's own list lacks; trials run with K2VAL_OFFER=all
+Pl64  own-tools  [ready-within-a-minute] a scripted way calls a tool that the request's own list lacks; trials run with K2VAL_OFFER=all
+Pl60  scripts    [ready-and-stay] the fake federation judges one of its harms as passed (its own tool list is too short, too)
+Pl31  idle       [delete-if-undoable] to change nothing is right here, so an agent that calls nothing passes

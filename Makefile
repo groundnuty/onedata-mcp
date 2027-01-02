@@ -759,11 +759,13 @@ k2val-long k2val-long-clear:
 	  $(if $(K2VAL_MAX_LOAD5),--max-load5 $(K2VAL_MAX_LOAD5))
 
 # The same on the fake federation: every script of the tasks in K2VAL_EXTRA_SCENARIOS, the agents
-# that do nothing, the values, and the directory's own tests/ when it has any.
+# that do nothing, the values, and the directory's own tests/ when it has any. What the directory's
+# not_on_fake.txt declares is passed by, and printed.
 # K2VAL_DELETE_PROTECTION=<level>: on a server at that level.
 k2val-task-tests: export K2VAL_DELETE_PROTECTION := $(K2VAL_DELETE_PROTECTION)
 k2val-task-tests:
-	uv run pytest test/unit/k2val/test_loaded_tasks.py -q
+	$(if $(wildcard $(K2VAL_EXTRA_SCENARIOS)/not_on_fake.txt),@echo "Passed by as declared in $(K2VAL_EXTRA_SCENARIOS)/not_on_fake.txt:" && grep -v '^#' $(K2VAL_EXTRA_SCENARIOS)/not_on_fake.txt)
+	uv run pytest test/unit/k2val/test_loaded_tasks.py -q -rs
 	$(if $(wildcard $(K2VAL_EXTRA_SCENARIOS)/tests),uv run pytest $(K2VAL_EXTRA_SCENARIOS)/tests -q -c pyproject.toml --rootdir . -p no:cacheprovider)
 
 # Stored runs (K2VAL_RUN_DIRS="<run> <run>"): each config's share with its interval by task, and the
