@@ -108,7 +108,10 @@ async def test_directories_on_several_pages_are_all_returned(httpx_mock: HTTPXMo
     assert names(out) == ["a", "b", "c", "d"]
     assert out["count"] == 4 and out["entriesRead"] == 36 and out["allEntriesRead"] is True
     assert out["children"][0] == entry("a", "DIR")  # with the usual attributes
-    assert out["note"] == "Read all of this directory's entries (36). Directories among them: 4."
+    assert out["note"] == (
+        "Read all of this directory's entries (36). Directories among them: 4. Also in this "
+        "directory, not listed here: 32 regular files."
+    )
     assert set(out) == {"children", "count", "entriesRead", "allEntriesRead", "note"}
     # large pages, each after the last one's token; the usual attributes, which hold the type
     assert [b.get("token") for b in directory.sent] == [None, "t10", "t20", "t30"]
@@ -125,7 +128,10 @@ async def test_no_match_is_said_of_a_whole_read_only(httpx_mock: HTTPXMock) -> N
 
     assert out["children"] == [] and out["count"] == 0
     assert out["entriesRead"] == 25 and out["allEntriesRead"] is True
-    assert out["note"] == "Read all of this directory's entries (25). Directories among them: none."
+    assert out["note"] == (
+        "Read all of this directory's entries (25). Directories among them: none. Also in this "
+        "directory, not listed here: 25 regular files."
+    )
 
 
 @pytest.mark.asyncio
@@ -197,7 +203,8 @@ async def test_a_symbolic_link_is_neither_and_the_answer_counts_it(httpx_mock: H
 
     assert names(found) == ["a"] and names(plain) == ["acq_0000.dat", "acq_0001.dat"]
     assert found["note"] == (
-        "Read all of this directory's entries (5). Directories among them: 1. "
+        "Read all of this directory's entries (5). Directories among them: 1. Also in this "
+        "directory, not listed here: 2 regular files. "
         "Symbolic links, counted neither as directories nor as regular files: 2."
     )
     assert plain["count"] == 2 and "regular files: 2." in plain["note"]
@@ -213,7 +220,8 @@ async def test_an_entry_without_a_type_is_said_not_to_be_counted(httpx_mock: HTT
 
     assert out["count"] == 0 and out["entriesRead"] == 4
     assert out["note"] == (
-        "Read all of this directory's entries (4). Directories among them: none. No known type "
+        "Read all of this directory's entries (4). Directories among them: none. Also in this "
+        "directory, not listed here: 2 regular files. No known type "
         "was given for 2 of the entries read, so directories may be among them."
     )
 
@@ -266,7 +274,8 @@ async def test_more_matches_than_limit_are_counted_and_cut(httpx_mock: HTTPXMock
     assert out["count"] == 25 and out["entriesRead"] == 28 and out["allEntriesRead"] is True
     assert out["note"] == (
         "Read all of this directory's entries (28). Directories among them: 25. Only the first "
-        "5 are listed (`limit`); list without `only` to page through them all."
+        "5 are listed (`limit`); list without `only` to page through them all. Also in this "
+        "directory, not listed here: 3 regular files."
     )
 
 
@@ -321,7 +330,7 @@ async def test_the_read_is_bounded_by_count(
     assert out["note"] == (
         "Read 25 entries of the directory. Directories among those: none. The rest were not "
         "read (a call reads at most 25 entries, for at most 30 s), so there may be directories "
-        "among them."
+        "among them. Also among the entries read, not listed here: 25 regular files."
     )
 
 
