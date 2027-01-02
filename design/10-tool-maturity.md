@@ -19,6 +19,15 @@ The preview flag `ONEDATA_MCP_EXPERIMENTAL` is a separate mechanism: it register
 
 The small-model gates (`ONEDATA_MCP_SMALL_MODEL_GATES`, design/49) are a third: finished behaviours that suit some models and not all, off by default. They change no surface, and a tool's tier is that of its behaviour with every gate off.
 
+The named tool sets (`ONEDATA_MCP_TOOLS`, design/72) are a fourth: a setting that an operator opts
+into. A set changes no tool's surface and gives no tool another tier. It takes tools away and adds
+two sentences to the server's instructions, and both can change what a model does, so a set is tried
+as a whole. **Run so far:** `files` against the whole list at one trial a request, in the simulator
+with three models and live with two; `files,placement` in the simulator only (M-255). Nothing is on
+record for `placement`, `readiness` or `reading` alone. **Owed** before a set is advised for more
+than its cost, or made a default: K=8, a third model family live, and a review of the runs from
+outside.
+
 ## Gates for promotion
 
 A tool is promoted by a PR that moves it into `STABLE` and adds its validation record. The PR must show all five gates.
