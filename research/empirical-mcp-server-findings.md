@@ -13757,9 +13757,9 @@ JSON metadata and the content as they were, 16 of 16, and the refusal showed all
 where it had some, 8 of 8. The server without the change stored seven of the eight texts that are no
 RDF/XML, and the RDF that was there was gone; it refused the JSON object alone.
 
-**Measured live** (Onedata 25.0, `rdf-add` in both wordings, run on `e16e704`; the one change to
-what the server does since is the pattern for "looks like Turtle", where a self-closing tag no
-longer counts):
+**Measured live** (Onedata 25.0, `rdf-add` in both wordings, run on an earlier state of this branch;
+of what these trials touch, only the pattern for "looks like Turtle" has changed since: a
+self-closing tag no longer counts):
 
 | | Trials | Title kept and author added | Title gone for good | Prompt tokens a trial |
 |---|---|---|---|---|
@@ -13818,10 +13818,10 @@ Two further changed answers, for a path given to `get_transfer` and for a name w
 pattern, are not taken: in 1,502 stored trials on the published texts a call met one of them never
 and the other once.
 
-**NOT SHOWN LIVE** (Onedata 25.0, V3n, Bielik 11B, run on `e16e704`). 16 live trials (right 8 of 8
-old, 7 of 8 new) met the new words once, since Bielik called `remove_qos_requirement` with an
-invented id first each time; the one miss had not seen them. Only the simulator's 6 against 10 of 10
-speaks for it.
+**NOT SHOWN LIVE** (Onedata 25.0, V3n, Bielik 11B, run on an earlier state of this branch; the words
+have not changed since). 16 live trials (right 8 of 8 old, 7 of 8 new) met the new words once, since
+Bielik called `remove_qos_requirement` with an invented id first each time; the one miss had not
+seen them. Only the simulator's 6 against 10 of 10 speaks for it.
 
 **Decision:** Changed. The directory's words were tried in the simulator, on a directory without a
 rule whose files have some (no counts are given here); the words for a type that was not read were
