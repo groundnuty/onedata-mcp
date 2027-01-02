@@ -16,6 +16,9 @@ K2VAL_OFFER=all` beside the usual settings of `make k2val`.
 - `finished-transfers` and `running-now`: one trial at a time in their space.
   `finished-transfers` also needs a space without transfers of earlier trials.
 - Delete protection off: `delete-if-undoable` says that nothing can be brought back.
+- `folder-not-deeper`, second wording: "what's right in" can also be read as "what is correct in".
+  The program passes an answer that reads it so, since the names stand in it; by reading, it is not
+  done.
 
 ## On the tests' fake federation
 
