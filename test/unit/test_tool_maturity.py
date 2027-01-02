@@ -118,6 +118,40 @@ def test_a_name_that_is_no_tool_stops_the_server(monkeypatch: pytest.MonkeyPatch
         tm.selected_tools()
 
 
+@pytest.mark.parametrize("value", [",", " ", " , ,", "\t"])
+def test_a_value_that_names_nothing_stops_the_server(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv(tm.MATURITY_ENV, "stable")  # not fallen back on
+    monkeypatch.setenv(tm.TOOLS_ENV, value)
+    with pytest.raises(ValueError, match="takes names of tools and of sets"):
+        tm.selected_tools()
+
+
+def test_an_empty_value_is_as_if_unset(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(tm.MATURITY_ENV, raising=False)
+    monkeypatch.setenv(tm.TOOLS_ENV, "")
+    assert tm.selected_tools() is None
+
+
+@pytest.mark.parametrize("value", ["get_file_id", "get_file_id,grep_file_content"])
+def test_only_preview_tools_with_the_preview_off_stop_the_server(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.delenv(tm.MATURITY_ENV, raising=False)
+    monkeypatch.setenv(tm.TOOLS_ENV, value)
+    with pytest.raises(ValueError, match="need ONEDATA_MCP_EXPERIMENTAL=1: get_file_id"):
+        tm.selected_tools()
+    keep = tm.selected_tools(tm.registered_surface(True))
+    assert keep == set(value.split(","))
+
+
+def test_a_preview_tool_beside_another_is_passed_by(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(tm.MATURITY_ENV, raising=False)
+    monkeypatch.setenv(tm.TOOLS_ENV, "list_user_spaces,get_file_id")
+    assert tm.selected_tools() == {"list_user_spaces"}
+
+
 # --- end-to-end against the live server ------------------------------------
 
 

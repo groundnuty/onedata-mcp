@@ -355,11 +355,13 @@ async def test_what_may_mean_two_things_is_refused_before_any_request(
     assert fed.requests == [] and fed.meta == HAD
 
 
-@pytest.mark.parametrize("kind", ["rdf", "xattrs"])
+@pytest.mark.parametrize(("kind", "text"), [("rdf", "<a>grant=G-12</a>"), ("xattrs", "grant=G-12")])
 @pytest.mark.asyncio
-async def test_other_metadata_is_sent_as_it_comes(client: Client, fed: Fed, kind: str) -> None:
-    await _set(client, "grant=G-12", kind=kind)
-    assert fed.sent == [("PUT", "grant=G-12")]
+async def test_other_metadata_is_sent_as_it_comes(
+    client: Client, fed: Fed, kind: str, text: str
+) -> None:
+    await _set(client, text, kind=kind)
+    assert fed.sent == [("PUT", text)]
 
 
 @pytest.mark.asyncio

@@ -29,16 +29,23 @@ def _build(exp: bool) -> FastMCP:
 # --- gate parsing ----------------------------------------------------------
 
 
-@pytest.mark.parametrize("val", ["", "0", "false", "False", "no", "off"])
+@pytest.mark.parametrize("val", ["", "  ", "0", "false", "False", "FALSE", "no", "Off", " off "])
 def test_gate_off_for_falsy(monkeypatch: pytest.MonkeyPatch, val: str) -> None:
     monkeypatch.setenv("ONEDATA_MCP_EXPERIMENTAL", val)
     assert experimental.experimental_enabled() is False
 
 
-@pytest.mark.parametrize("val", ["1", "true", "yes", "on", "anything"])
+@pytest.mark.parametrize("val", ["1", "true", "TRUE", "yes", "On", " on "])
 def test_gate_on_for_truthy(monkeypatch: pytest.MonkeyPatch, val: str) -> None:
     monkeypatch.setenv("ONEDATA_MCP_EXPERIMENTAL", val)
     assert experimental.experimental_enabled() is True
+
+
+@pytest.mark.parametrize("val", ["anything", "2", "enabled", "fasle"])
+def test_a_word_that_is_neither_stops_the_server(monkeypatch: pytest.MonkeyPatch, val: str) -> None:
+    monkeypatch.setenv("ONEDATA_MCP_EXPERIMENTAL", val)
+    with pytest.raises(ValueError, match="ONEDATA_MCP_EXPERIMENTAL must be on or off"):
+        experimental.experimental_enabled()
 
 
 def test_gate_off_when_unset(monkeypatch: pytest.MonkeyPatch) -> None:

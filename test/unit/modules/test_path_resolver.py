@@ -160,7 +160,8 @@ BY_ID_OR_PATH: dict[str, tuple[Any, list[tuple[str, str]]]] = {
     ),
     "get_file_qos_summary": (
         lambda v: {"file_id_or_path": v},
-        [("GET", "/data/FID/qos/summary")],
+        # no rule applies: the type is read for what the answer says (M-262)
+        [("GET", "/data/FID/qos/summary"), ("GET", "/data/FID")],
     ),
     "add_file_qos_requirement": (  # its expression first evaluated in the space (M-93, M-182)
         lambda v: {"file_id_or_path": v, "expression": "anyStorage"},

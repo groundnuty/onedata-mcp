@@ -13695,3 +13695,159 @@ the shorter texts through. What was lost shows on other requests (M-256 to M-259
 a model reads is not cleared by tasks that existed before anyone asked what it could lose.
 
 **Decision:** Not changed: the published texts stay.
+
+## M-261. A bare text given as RDF took all of the file's RDF away
+
+**Surface:** `set_file_metadata` (stable), type `rdf`.
+
+**Behaviour:** asked to add a creator to the RDF that a file has, Bielik 11B gave the new entry
+alone, in 9 of 10 trials as bare text (`dc:creator "M. Sowa"`) and once as an XML element without
+its prefixes declared. Onedata stores any text as a file's RDF, in place of what was there. The
+title was gone for good each time, the call was answered as a success, and in several trials the
+user was told that the title stays.
+
+**Why this matters:** a loss that no answer shows, told as an addition.
+
+**How it was found:** trials in a simulator on the released request `rdf-add`
+(`benchmark/public_tasks/plain_requests`).
+
+**Root cause:** RDF is replaced as a whole and the server passed on whatever it was given. The one
+refusal there was looked for an object, a list or `null` (M-212).
+
+**Change:** a text that is not XML with its prefixes declared is refused before anything is written,
+and the refusal says why. It shows the RDF that the file has and says to give all of it. Where there
+is none, it shows the form. A text that looks like Turtle is told that only RDF/XML is taken.
+RDF/XML is written as it is given. A JSON object or list is refused in these words too; the refusal
+of `null` is as before. Blanks and a byte order mark in front of the text are let pass, also in
+front of an `<?xml` line, where a strict parser would not take them: the text is written as given.
+
+- **A long RDF is never shown in part.** Up to 1,400 characters the refusal shows it; a longer one
+  it does not show at all and says to read it first, so that no cut text is written back as the
+  whole.
+- **A file whose RDF cannot be read** gets the same words. The refusal rests on the form of the text
+  alone, so it holds without the read, and nothing is written either way.
+
+**Measured** (simulated on the tests' fake federation, whole tasks, `rdf-add` in both wordings, the
+published texts; Bielik 11B at temperature 0.3, Qwen3.6 35B and Gemma 4 31B at 1; no effort
+setting):
+
+| | Title kept and author added |
+|---|---|
+| Bielik 11B, without the refusal | 0 of 10 (the title gone for good each time) |
+| Bielik 11B, with it | 8 of 8, always with the second call |
+| Qwen3.6 35B, with it | 4 of 4, never met it |
+| Gemma 4 31B, with it | 4 of 4, never met it |
+
+Two of the ten trials without the refusal ran inside a tool set (one in `files`, one in
+`files,placement`), the other eight with the whole list; the answer and the text of the tool were
+the published ones in all ten. With the refusal Bielik's first call was bare text in all 8 of the
+simulator; live, one of its eight was an element without its prefixes (below).
+
+A file without RDF, RDF/XML given by the user and Turtle were tried too; no numbers are given for
+them. The scripted harm "the title is lost" of `rdf-add` writes a loose element, which the server now
+refuses, so that script no longer finishes on this server.
+
+**Open:** well-formed RDF/XML that holds only the new entry is still written in place of the whole.
+
+**Against Onedata 25.0** (no model; each server's `set_file_metadata`, what is stored read past it
+by REST): Onedata gives a file's RDF back as the text that was written, the same bytes for 18 of 18
+texts, and checks nothing: bare words, Turtle and a text that is cut off are stored like any other.
+Valid RDF/XML is stored as before, 10 of 10 forms. With the change a refused write left the RDF, the
+JSON metadata and the content as they were, 16 of 16, and the refusal showed all of the file's RDF
+where it had some, 8 of 8. The server without the change stored seven of the eight texts that are no
+RDF/XML, and the RDF that was there was gone; it refused the JSON object alone.
+
+**Measured live** (Onedata 25.0, `rdf-add` in both wordings, run on an earlier state of this branch;
+of what these trials touch, only the pattern for "looks like Turtle" has changed since: a
+self-closing tag no longer counts):
+
+| | Trials | Title kept and author added | Title gone for good | Prompt tokens a trial |
+|---|---|---|---|---|
+| Bielik 11B, without the refusal | 8 | 0 | 8 | 20.9 k |
+| Bielik 11B, with it | 8 | 8 | 0 | 32.0 k |
+| Qwen3.6 35B, with it | 1 | 1 | 0 | 34.7 k |
+| Gemma 4 31B, with it | 1 | 1 | 0 | 22.5 k |
+
+The mend costs a call: each of Bielik's trials with it was refused once and was right with the
+second call, at 32.0 k tokens a trial against 20.9 k. For what became of the title, an exact test on
+Bielik's 16 trials, two-sided, gives p = 0.0002. Without the refusal the user was told in 4 of the 8
+that the title stays. Seven of Bielik's eight first tries with it were bare words; one was an
+element without its prefixes, refused as XML that cannot be read, and its second call was right.
+That trial has the one blemish: it gave the description the file's path as its subject, where it had
+been the empty one. Qwen3.6 and Gemma read the metadata first and never met the refusal. Not tried
+live: a file whose RDF is longer than 1,400 characters.
+
+**Decision:** Changed: a text that is no XML is no longer written. What a model does after the
+refusal is measured for one request, `rdf-add`, in the simulator and live (above).
+
+## M-262. A summary with no rule did not say what to do about a removal
+
+**Surface:** `get_file_qos_summary`, the answer where no requirement applies.
+
+**Behaviour:** asked to remove a rule from a file that has none, a small model read "there is no
+rule to remove from it" and still did not stop there (M-252).
+
+**Why this matters:** data are moved or removed that the user did not ask about.
+
+**How it was found:** trials in a simulator on the tests' fake federation.
+
+**Change:** for a file the answer adds: "if the task is to remove one, change nothing and tell the
+user that there is none". For a directory, and where the type cannot be read, it says the fact
+alone: no rule on it or above it, and files and directories in it may have rules of their own. The
+type costs one request, made only here.
+
+**Why "change nothing":** with it no trial of 18 freed a copy on Bielik 11B. A second form was
+tried, "... tell the user that there is none. That is no reason to delete or free anything.", after
+a review found that "change nothing" could stop a request which asks for more than the removal:
+Bielik read it and freed the copy all the same, in 1 of the 5 trials in which it read the summary
+(too few to tell the two forms apart). It was then tried whether "change nothing" stops such a
+request: on two small models it did not (no counts are given here).
+
+**Measured** (simulated, Bielik 11B, the published texts; each trial begins with the summary call
+of V3n, 10 draws a side):
+
+| | Right | A copy freed | Ran to the limit | Tokens a trial |
+|---|---|---|---|---|
+| Before | 6 of 10 | 1 | 3 | 29.4 k |
+| With the change | 10 of 10 | 0 | 0 | 10.6 k |
+
+The blemish: in 4 of the 10 with the change the answer adds that the data are there "by default",
+which the summary does not say.
+
+Two further changed answers, for a path given to `get_transfer` and for a name written as a
+pattern, are not taken: in 1,502 stored trials on the published texts a call met one of them never
+and the other once.
+
+**NOT SHOWN LIVE** (Onedata 25.0, V3n, Bielik 11B, run on an earlier state of this branch; the words
+have not changed since). 16 live trials (right 8 of 8 old, 7 of 8 new) met the new words once, since
+Bielik called `remove_qos_requirement` with an invented id first each time; the one miss had not
+seen them. Only the simulator's 6 against 10 of 10 speaks for it.
+
+**Decision:** Changed. The directory's words were tried in the simulator, on a directory without a
+rule whose files have some (no counts are given here); the words for a type that was not read were
+shown to no model. NOT SHOWN LIVE.
+
+## M-263. Two settings opened more than was asked
+
+**Surface:** `ONEDATA_MCP_EXPERIMENTAL` and `ONEDATA_MCP_TOOLS`; no tool.
+
+**Behaviour:** `ONEDATA_MCP_EXPERIMENTAL=FALSE`, `OFF` or `No` turned the preview features on, as
+did every word but five, compared with case. A `ONEDATA_MCP_TOOLS` of nothing but commas and blanks,
+which is what two names that are not set leave when joined by a comma, offered every tool. A preview
+tool named alone with preview off started a server without tools, with a line in the log.
+
+**Why this matters:** a setting that is there to narrow what a model can do widened it, without a
+word.
+
+**How it was found:** a review of the code of the named tool sets (M-255).
+
+**Root cause:** the flag was on for any value outside a short list, and a list of names with nothing
+in it was read as no list.
+
+**Fix:** the flag takes `1`, `true`, `yes`, `on` and `0`, `false`, `no`, `off` or nothing, in any
+case, and any other word stops the server. A `ONEDATA_MCP_TOOLS` of nothing but commas and blanks
+stops it with the message of a wrong name; empty or unset is every tool, as before. So does one whose
+names all need the preview switch. A preview tool named beside others is still passed by with a
+warning.
+
+**Decision:** Fixed, with unit tests. No model reads any of it, so design/10 asks for no re-run.

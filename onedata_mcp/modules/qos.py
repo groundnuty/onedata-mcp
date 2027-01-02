@@ -1,6 +1,7 @@
 """MCP tool registration for QoS operations."""
 
 import asyncio
+import contextlib
 import re
 from typing import Any, Optional
 
@@ -34,15 +35,37 @@ from onedata_mcp.utils import OnedataApiError
 _MET_SHOWN_MAX = 3  # requirements that `_fulfilled_note` names
 
 
-def _no_requirement_meaning(status: Any) -> str:
-    """What a summary with an empty `requirements` says. It names no tool: the one that shows
-    where a file's data are may not be offered alongside this one."""
+def _no_requirement_meaning(status: Any, kind: str | None) -> str:
+    """What a summary with an empty `requirements` says (M-262). It names no tool: the one that
+    shows where a file's data are may not be offered alongside this one. `kind` is the type that
+    was read, or None. Of a file: there is no rule to remove, and a task to remove one changes
+    nothing; of the two wordings tried only this one freed no copy, in too few trials to tell
+    them apart. Of a directory, and where the type was not read, the fact alone: the summary says
+    nothing of the rules of what lies in a directory."""
     shown = status if isinstance(status, str) and status else "fulfilled"
+    where = f"'{shown}' here says nothing about where its data are."
+    if kind == "REG":
+        return (
+            "No QoS requirement applies to this file (inherited ones included), so there is no "
+            "rule to remove from it: if the task is to remove one, change nothing and tell the "
+            f"user that there is none. {where}"
+        )
+    if kind == "DIR":
+        return (
+            "No QoS requirement applies to this directory: none is set on it or on a directory "
+            f"above it. Files and directories in it may have rules of their own. {where}"
+        )
     return (
-        "No QoS requirement applies to this file (inherited ones included), so there is no rule "
-        "to remove from it; "
-        f"'{shown}' here says nothing about where its data are."
+        "No QoS requirement applies here: none is set on it or on a directory above it. If it is "
+        f"a directory, files and directories in it may have rules of their own. {where}"
     )
+
+
+async def _kind_of(file_id: str) -> str | None:
+    """REG, DIR or SYMLNK; None where it cannot be read."""
+    with contextlib.suppress(Exception):
+        return (await get_file_attributes(file_id, attributes=("type",)))["type"]
+    return None
 
 
 # An expression that is one provider and nothing else, in the parentheses Onedata puts around it
@@ -267,7 +290,7 @@ def register_module(mcp: FastMCP) -> None:
         flat = summary.get("requirements")
         if isinstance(flat, dict) and not flat:
             # SF2 (design/16): a status with nothing behind it was read as "stored here".
-            meaning = _no_requirement_meaning(summary.get("status"))
+            meaning = _no_requirement_meaning(summary.get("status"), await _kind_of(file_id))
             return about_file(file_id_or_path, {**summary, "meaning": meaning})
         if not isinstance(flat, dict) or not flat:
             return about_file(file_id_or_path, summary)

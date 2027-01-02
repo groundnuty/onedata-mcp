@@ -205,6 +205,23 @@ What changed since 2026-12-28 ran again on Claude Haiku 5.5 at low effort and Bi
 
 **What is owed:** RC, RCn, RE and REn at K=3 on the smoke pair; `said_to_stay` at K=8 on a third open-weight family; a trial of each sentence that no model was shown, and of the site question turned off (M-249).
 
+### Two changed answers: RDF that is no RDF/XML, and a summary with no rule
+
+Both change what a tool says and no definition. By "Staying stable" (description wording, error
+hints, the shape of a result) the tool's scenarios run again on the smoke pair at K=3, and it stays
+stable if no new tool-attributable failure shows. A sentence that no model was shown stays NOT
+VERIFIED.
+
+| Tool | Change | Run so far |
+|---|---|---|
+| `set_file_metadata` | RDF that is no XML is refused, with what the file has (M-261) | simulated, `rdf-add`: Bielik 11B 0 of 10 before, 8 of 8 with it; live on Onedata 25.0: 0 of 8 before, 8 of 8 with it, and a refused write changed nothing |
+| `get_file_qos_summary` | where no rule applies, what to do about a removal, by the type (M-262) | simulated, V3n from its summary call on: Bielik 11B 6 of 10 right before, 10 of 10 with it; not shown live (its words were met once in 16 live trials of V3n) |
+
+**What is owed:** for `set_file_metadata`, PP-A1, PP-A2, PP-A3 and `rdf-add` at K=3 on the smoke
+pair, and a model that meets the sentence for a long or unreadable RDF; for `get_file_qos_summary`,
+V3, V3i, V3n, ST3 and ST5 at K=3 on the smoke pair, and a live trial in which a model reads the new
+words.
+
 ## The standing panel
 
 The panel is defined by role, so that it survives model churn. The current instance is configured in the benchmark harness. Models are chosen for the failures they expose, not for their scores.
