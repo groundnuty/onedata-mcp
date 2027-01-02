@@ -265,6 +265,47 @@ The storage that supports the spaces at each provider carries the QoS labels of
 To go back, set `enabled = false` and run `make valfed-up`: each provider's line reads
 `set to none`, and every count of the verification is 0.
 
+## A second federation, and one on another machine
+
+A file `valfed.toml` in `VALFED_HOME` makes that home another federation than the layout's own.
+Without it everything is as `layout.toml` and `valfed.py` have it.
+
+```toml
+project = "omcp-val2"      # another Compose project than the layout's
+[zone]
+port = 28443               # each port free on its machine, published on 127.0.0.1 only
+cpus = 2
+[local]                    # by role; what is left out stays as it is
+port = 28444
+memory_limit = "6g"
+cpus = 4
+[owner]
+port = 28445
+memory_limit = "6g"
+cpus = 4
+```
+
+Spaces, provider names, domain and storage labels stay the layout's, so a model sees the same
+federation. The panel's config is written to `$VALFED_HOME/k2val.valfed.toml`, so one checkout
+serves several federations: `make k2val K2VAL_CONFIG=$VALFED_HOME/k2val.valfed.toml`.
+
+**The federation on another machine, the panel here.** No model key and no login goes there.
+
+1. There: a checkout, a `VALFED_HOME` with the file above, and `make valfed-up`. The containers'
+   own users read the directories that are mounted, so run it with `umask 002` (or 022) below a
+   directory that only you may enter. With `umask 077` the zone's database does not start.
+2. Here: a `VALFED_HOME` with the same file and one line more, which says how `docker` reaches that
+   machine: `docker_host = "ssh://user@machine"`. A shared connection (`ControlMaster`,
+   `ControlPersist`) makes a probe take 0.1 s, not 1 s.
+3. Here: forward the three ports to the same numbers on 127.0.0.1 (`ssh -N -L`). Copy `fed/facts.json`,
+   the admin token's file that it names, `ca/federation-ca.pem` and `tokens/` from there, 0600.
+4. Here: `make valfed-attach`. It checks both tokens and the labels, and writes the bundle and the
+   panel's config. `make valfed-check` and the panel then run as ever, with `--federation-gate`.
+
+`valfed-up`, `valfed-reset` and `valfed-down` are refused from here: they work on directories there.
+The load that `valfed` reads is that machine's. The panel's own load limit (`--max-load5`) stays the
+load of the machine where it runs.
+
 ## Restarting the providers between long runs
 
 **The providers' memory grows with uptime.** Before 2026-12-21 one provider's op_worker was

@@ -103,7 +103,7 @@ class Meter:
 
 
 def _sizes(container: str) -> dict[str, float] | None:
-    argv = ["docker", "exec", container, "du", "-sk", *IN_CONTAINER.values()]
+    argv = valfed.docker_cmd("exec", container, "du", "-sk", *IN_CONTAINER.values())
     try:
         out = subprocess.run(argv, capture_output=True, text=True, timeout=DU_TIMEOUT_S)
     except (subprocess.TimeoutExpired, OSError):

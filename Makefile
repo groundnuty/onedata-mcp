@@ -25,7 +25,7 @@
         k2val-phaseb-queue k2val-phaseb-plan-check k2val-phaseb-check k2val-phaseb-report \
         k2val-phasec-queue k2val-phasec-report \
         test-k2val-jail-live \
-        valfed-up valfed-reset valfed-down valfed-status valfed-restart valfed-check \
+        valfed-up valfed-attach valfed-reset valfed-down valfed-status valfed-restart valfed-check \
         valfed-readiness-live \
         valfed-qos-live valfed-transfer-live test-transfer-live \
         test-files-live valfed-files-live \
@@ -165,6 +165,8 @@ help:
 	@echo "  Validation federation  (design/10; Onedata 25.0 in Compose on 127.0.0.1; VALFED_HOME=<dir>)"
 	@echo "    valfed-up          bring it up (or check it), cap CPUs, mint tokens, write"
 	@echo "                       benchmark/k2val/k2val.valfed.toml (VALFED_CORE_REPO, VALFED_KEY_DIR)"
+	@echo "    valfed-attach      for a federation on another machine: check it from here and write"
+	@echo "                       the panel's config (benchmark/valfed/README.md)"
 	@echo "    valfed-reset       empty every space; ids, users and tokens stay"
 	@echo "    valfed-down        remove it, its data and its tokens"
 	@echo "    valfed-status      containers, CPU and memory caps, peak memory, host load, and"
@@ -840,6 +842,9 @@ VALFED = uv run python -m benchmark.valfed.valfed
 
 valfed-up:
 	$(VALFED) up
+
+valfed-attach:
+	$(VALFED) attach
 
 valfed-reset:
 	$(VALFED) reset
