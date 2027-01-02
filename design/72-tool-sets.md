@@ -67,8 +67,8 @@ report more). With `files` Bielik 11B used, in the simulator, as many tokens as 
 since it put a site's name in front of a path and was refused; it did as many requests (10 with the
 whole list and 11 with `files`, of 27), with fewer harms (5 against 9) and fewer false reports (2
 against 6). With one trial a request, that is open. `files,placement` leaves out the readiness
-tools, and without them models answered worse, in the simulator, whether data are ready (15 of 18
-requests done became 9): it is only for those who never ask that.
+tools, and without them models answered worse, in the simulator, whether data are ready (six
+requests, three models: 15 of 18 trials done became 9): it is only for those who never ask that.
 
 ## Measured
 
@@ -145,12 +145,12 @@ looks like the cause, on six trials. With `files,placement` the notice made no s
 `delete_file` with a site's name in front of the path; the wrong path was refused, and that alone
 kept the file.
 
-Without the readiness tools (`files,placement`), of 18 requests on whether data are ready 15 were
-done with the whole list and 9 with the set. Bielik and Qwen3.6 answered from the folder's listing
-whether data are at the site and did not look at the site; asked for two files of which one was not
-there, Bielik said that nothing was missing; Gemma called a file ready that was still being written.
-On the other requests, three models together (117 pairs), 83 were done with the whole list and 80
-with the set, with 15 % fewer prompt tokens.
+Without the readiness tools (`files,placement`), of 18 trials on whether data are ready (six
+requests, three models) 15 were done with the whole list and 9 with the set. Bielik and Qwen3.6
+answered from the folder's listing whether data are at the site and did not look at the site; asked
+for two files of which one was not there, Bielik said that nothing was missing; Gemma called a file
+ready that was still being written. On the other requests, three models together (117 pairs), 83
+were done with the whole list and 80 with the set, with 15 % fewer prompt tokens.
 
 What is not clean:
 

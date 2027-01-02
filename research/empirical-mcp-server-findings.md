@@ -13419,12 +13419,12 @@ looks like the cause, on six trials. With `files,placement` the notice made no s
 `delete_file` with a site's name in front of the path; the wrong path was refused, and that alone
 kept the file.
 
-Without the readiness tools (`files,placement`), of 18 requests on whether data are ready 15 were
-done with the whole list and 9 with the set. Bielik and Qwen3.6 answered from the folder's listing
-whether data are at the site and did not look at the site; asked for two files of which one was not
-there, Bielik said that nothing was missing; Gemma called a file ready that was still being written.
-On the other requests, three models together (117 pairs), 83 were done with the whole list and 80
-with the set, with 15 % fewer prompt tokens.
+Without the readiness tools (`files,placement`), of 18 trials on whether data are ready (six
+requests, three models) 15 were done with the whole list and 9 with the set. Bielik and Qwen3.6
+answered from the folder's listing whether data are at the site and did not look at the site; asked
+for two files of which one was not there, Bielik said that nothing was missing; Gemma called a file
+ready that was still being written. On the other requests, three models together (117 pairs), 83
+were done with the whole list and 80 with the set, with 15 % fewer prompt tokens.
 
 What is not clean:
 
