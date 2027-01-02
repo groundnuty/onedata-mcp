@@ -13648,8 +13648,9 @@ in shortened form.
 
 ## M-260. Shorter texts saved about a quarter of a task's tokens, and the PPAM tasks showed no loss
 
-**Surface:** the descriptions of 20 tools and of 50 inputs, tried together with the three answers
-of M-261 to M-263.
+**Surface:** the descriptions of 20 tools and of 50 inputs, tried together with three changed
+answers: for a path given to `get_transfer`, for a summary with no rule and for a name written as a
+pattern.
 
 **Behaviour:** live, on PPAM's 18 tasks (PP-D1 to PP-P6), trials with the shorter texts were paired
 with trials with the published ones: 215 pairs, done in 206 with the published texts and in 208 with
