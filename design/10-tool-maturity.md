@@ -214,12 +214,13 @@ VERIFIED.
 
 | Tool | Change | Run so far |
 |---|---|---|
-| `set_file_metadata` | RDF that is no XML is refused, with what the file has (M-261) | simulated, `rdf-add`: Bielik 11B 0 of 10 before, 8 of 8 with it; against Onedata 25.0 without a model a refused write changed nothing; with a model not live |
-| `get_file_qos_summary` | where no rule applies, what to do about a removal, by the type (M-262) | simulated, V3n from its summary call on: Bielik 11B 6 of 10 right before, 10 of 10 with it; not live |
+| `set_file_metadata` | RDF that is no XML is refused, with what the file has (M-261) | simulated, `rdf-add`: Bielik 11B 0 of 10 before, 8 of 8 with it; live on Onedata 25.0: 0 of 8 before, 8 of 8 with it, and a refused write changed nothing |
+| `get_file_qos_summary` | where no rule applies, what to do about a removal, by the type (M-262) | simulated, V3n from its summary call on: Bielik 11B 6 of 10 right before, 10 of 10 with it; not shown live (its words were met once in 16 live trials of V3n) |
 
 **What is owed:** for `set_file_metadata`, PP-A1, PP-A2, PP-A3 and `rdf-add` at K=3 on the smoke
-pair, a live run of the refusal with a model, and a model that meets the sentences for a long or unreadable RDF and for XML that cannot be read;
-for `get_file_qos_summary`, V3, V3i, V3n, ST3 and ST5 at K=3 on the smoke pair.
+pair, and a model that meets the sentence for a long or unreadable RDF; for `get_file_qos_summary`,
+V3, V3i, V3n, ST3 and ST5 at K=3 on the smoke pair, and a live trial in which a model reads the new
+words.
 
 ## The standing panel
 

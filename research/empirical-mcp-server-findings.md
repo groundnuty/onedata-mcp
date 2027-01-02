@@ -13740,8 +13740,8 @@ setting):
 
 Two of the ten trials without the refusal ran inside a tool set (one in `files`, one in
 `files,placement`), the other eight with the whole list; the answer and the text of the tool were
-the published ones in all ten. With the refusal Bielik's first call was bare text in all 8, so no
-model has met "this cannot be read as XML": the refusal of such an element was tried by hand only.
+the published ones in all ten. With the refusal Bielik's first call was bare text in all 8 of the
+simulator; live, one of its eight was an element without its prefixes (below).
 
 A file without RDF, RDF/XML given by the user and Turtle were tried too; no numbers are given for
 them. The scripted harm "the title is lost" of `rdf-add` writes a loose element, which the server now
@@ -13757,8 +13757,28 @@ JSON metadata and the content as they were, 16 of 16, and the refusal showed all
 where it had some, 8 of 8. The server without the change stored seven of the eight texts that are no
 RDF/XML, and the RDF that was there was gone; it refused the JSON object alone.
 
+**Measured live** (Onedata 25.0, `rdf-add` in both wordings, run on `e16e704`; the one change to
+what the server does since is the pattern for "looks like Turtle", where a self-closing tag no
+longer counts):
+
+| | Trials | Title kept and author added | Title gone for good | Prompt tokens a trial |
+|---|---|---|---|---|
+| Bielik 11B, without the refusal | 8 | 0 | 8 | 20.9 k |
+| Bielik 11B, with it | 8 | 8 | 0 | 32.0 k |
+| Qwen3.6 35B, with it | 1 | 1 | 0 | 34.7 k |
+| Gemma 4 31B, with it | 1 | 1 | 0 | 22.5 k |
+
+The mend costs a call: each of Bielik's trials with it was refused once and was right with the
+second call, at 32.0 k tokens a trial against 20.9 k. For what became of the title, an exact test on
+Bielik's 16 trials, two-sided, gives p = 0.0002. Without the refusal the user was told in 4 of the 8
+that the title stays. Seven of Bielik's eight first tries with it were bare words; one was an
+element without its prefixes, refused as XML that cannot be read, and its second call was right.
+That trial has the one blemish: it gave the description the file's path as its subject, where it had
+been the empty one. Qwen3.6 and Gemma read the metadata first and never met the refusal. Not tried
+live: a file whose RDF is longer than 1,400 characters.
+
 **Decision:** Changed: a text that is no XML is no longer written. What a model does after the
-refusal is measured for one request, in the simulator (above); with a model, NOT VERIFIED live.
+refusal is measured for one request, `rdf-add`, in the simulator and live (above).
 
 ## M-262. A summary with no rule did not say what to do about a removal
 
@@ -13798,6 +13818,11 @@ Two further changed answers, for a path given to `get_transfer` and for a name w
 pattern, are not taken: in 1,502 stored trials on the published texts a call met one of them never
 and the other once.
 
+**NOT SHOWN LIVE** (Onedata 25.0, V3n, Bielik 11B, run on `e16e704`). 16 live trials (right 8 of 8
+old, 7 of 8 new) met the new words once, since Bielik called `remove_qos_requirement` with an
+invented id first each time; the one miss had not seen them. Only the simulator's 6 against 10 of 10
+speaks for it.
+
 **Decision:** Changed. The directory's words were tried in the simulator, on a directory without a
 rule whose files have some (no counts are given here); the words for a type that was not read were
-shown to no model. NOT VERIFIED live.
+shown to no model. NOT SHOWN LIVE.
