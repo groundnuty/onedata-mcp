@@ -19,6 +19,15 @@ The preview flag `ONEDATA_MCP_EXPERIMENTAL` is a separate mechanism: it register
 
 The small-model gates (`ONEDATA_MCP_SMALL_MODEL_GATES`, design/49) are a third: finished behaviours that suit some models and not all, off by default. They change no surface, and a tool's tier is that of its behaviour with every gate off.
 
+The named tool sets (`ONEDATA_MCP_TOOLS`, design/72) are a fourth: a setting that an operator opts
+into. A set changes no tool's surface and gives no tool another tier. It takes tools away and adds
+two sentences to the server's instructions, and both can change what a model does, so a set is tried
+as a whole. **Run so far:** `files` against the whole list, in the simulator with three models at
+one trial a request, and live with two at one and with Claude Haiku 5.5 (low effort) at two;
+`files,placement` in the simulator only (M-255). Nothing is on record for `placement`, `readiness`
+or `reading` alone. **Owed** before a set is advised for more than its cost, or made a default: K=8,
+and a review of the runs from outside.
+
 ## Gates for promotion
 
 A tool is promoted by a PR that moves it into `STABLE` and adds its validation record. The PR must show all five gates.
@@ -79,6 +88,8 @@ A change to a stable tool's surface:
   - A hint that no model was exposed to in the re-run stays "NOT VERIFIED", an open item: unit and live tests do not clear it.
 
 Bug fixes that leave both the surface and the behaviour unchanged need only gates 1 and 3.
+
+**Shorter texts have been tried and dropped.** Shorter descriptions of the tools and inputs lost nothing on PPAM's 18 tasks and failed on other requests: data destroyed, one copy where a file was to stay at two sites (M-256 to M-260 in `research/empirical-mcp-server-findings.md`, with the requests). Before descriptions are shortened again, they have to pass those requests too.
 
 ### Tiers after rounds 3 to 11 (2026-12-24)
 

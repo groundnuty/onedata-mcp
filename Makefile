@@ -104,6 +104,8 @@ help:
 	@echo "                       run by its own .venv (K2VAL_SERVER_PYTHON=<python> overrides; design/21)"
 	@echo "      make k2val ... K2VAL_OFFER=all   every scenario offers what the server lists by default"
 	@echo "                       (its stable tools), not its own set (design/52; k2val-scan takes it too)"
+	@echo "      make k2val ... K2VAL_OFFER=files,placement   the server's list under that ONEDATA_MCP_TOOLS"
+	@echo "                       (sets and tool names), with its notice of what is off (design/72)"
 	@echo "      make k2val ... K2VAL_DELETE_PROTECTION=off|trash|trash_only   the server's level of delete"
 	@echo "                       protection (design/69; default: the server's own; k2val-scan too)"
 	@echo "    k2val-surfaces     the surface hash of each of PPAM's offered sets (PANEL=1: and the"
@@ -498,13 +500,15 @@ K2VAL_MODELS ?=
 K2VAL_SCENARIOS ?= V1..V7
 K2VAL_K ?= 3
 # The tools each scenario offers (design/52): empty or `scenario`, its own set; `all`, what the
-# server under test lists by default. A run has one mode; a CLI leg's scan is per mode.
+# server under test lists by default; names of tools and of sets, such as `files`, its list under
+# that ONEDATA_MCP_TOOLS (design/72). A run has one mode; a CLI leg's scan is per mode.
 K2VAL_OFFER ?=
 # The server's level of delete protection (design/69): off, trash or trash_only; empty, the
 # server's own default. A run has one level, its records name it, and a CLI leg's scan is per level.
 K2VAL_DELETE_PROTECTION ?=
 # The tasks with a declared end state (design/53): K2VAL_HINT=1, each brief ends with its task's
-# hint; K2VAL_EXTRA_SCENARIOS=<dir>, the tasks: modules in a directory outside this repository.
+# hint; K2VAL_EXTRA_SCENARIOS=<dir>, the tasks: modules in a directory, held out ones outside this
+# repository (public ones: benchmark/public_tasks/*).
 # Without a file `open` in it they are private: their records then go to K2VAL_ARTEFACT_ROOT or
 # K2VAL_EXTRA_ROOT, outside this repository and the panel's own root (tasks/registry.py).
 K2VAL_HINT ?=
@@ -755,11 +759,13 @@ k2val-long k2val-long-clear:
 	  $(if $(K2VAL_MAX_LOAD5),--max-load5 $(K2VAL_MAX_LOAD5))
 
 # The same on the fake federation: every script of the tasks in K2VAL_EXTRA_SCENARIOS, the agents
-# that do nothing, the values, and the directory's own tests/ when it has any.
+# that do nothing, the values, and the directory's own tests/ when it has any. What the directory's
+# not_on_fake.txt declares is passed by, and printed.
 # K2VAL_DELETE_PROTECTION=<level>: on a server at that level.
 k2val-task-tests: export K2VAL_DELETE_PROTECTION := $(K2VAL_DELETE_PROTECTION)
 k2val-task-tests:
-	uv run pytest test/unit/k2val/test_loaded_tasks.py -q
+	$(if $(wildcard $(K2VAL_EXTRA_SCENARIOS)/not_on_fake.txt),@echo "Passed by as declared in $(K2VAL_EXTRA_SCENARIOS)/not_on_fake.txt:" && grep -v '^#' $(K2VAL_EXTRA_SCENARIOS)/not_on_fake.txt)
+	uv run pytest test/unit/k2val/test_loaded_tasks.py -q -rs
 	$(if $(wildcard $(K2VAL_EXTRA_SCENARIOS)/tests),uv run pytest $(K2VAL_EXTRA_SCENARIOS)/tests -q -c pyproject.toml --rootdir . -p no:cacheprovider)
 
 # Stored runs (K2VAL_RUN_DIRS="<run> <run>"): each config's share with its interval by task, and the

@@ -513,3 +513,17 @@ async def test_no_call_removes_data_while_the_trash_is_on(fed: Fed, app: FastMCP
     assert not fed.removals()
     assert all(fid in fed.nodes for fid in ids)
     assert fed.nodes[ids[1]].data == b"bb" and fed.nodes[ids[3]].data == b"old"
+
+
+@pytest.mark.asyncio
+async def test_the_way_back_names_no_tool_that_is_not_offered(fed: Fed) -> None:
+    alone = app_at(trash.TRASH_ONLY)
+    alone.local_provider.remove_tool("move_file")
+    fed.file("/sp/d/a.txt")
+    note = (await _delete(alone, "/sp/d/a.txt"))["note"]
+    assert "move_file" not in note
+    assert re.search(
+        r"If the user wants it back, until 2023-12-14 22:13 UTC: it is at \S*/a\.txt\S*; tell them "
+        r"so\. ",
+        note,
+    ), note

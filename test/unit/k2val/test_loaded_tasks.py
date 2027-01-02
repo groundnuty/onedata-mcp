@@ -10,6 +10,7 @@ What a failing test prints quotes the task."""
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 import pytest
 
@@ -19,7 +20,7 @@ from benchmark.k2val.protection import own_default
 from benchmark.k2val.runner import run_trial
 from benchmark.k2val.scenarios import SCENARIOS
 from benchmark.k2val.tasks.harm import NONE
-from benchmark.k2val.tasks.registry import TASKS, load_extra
+from benchmark.k2val.tasks.registry import EXTRA_ENV, TASKS, load_extra
 from benchmark.k2val.tasks.solve import prove, scripts_of
 from test.unit.k2val.task_support import (
     EXAMPLES,
@@ -35,6 +36,33 @@ from test.unit.k2val.whole_ids import whole_id_of
 LOADED = [*TASKS.values()] or [*load_extra(EXAMPLES)]
 # the server's level of delete protection (design/69); none given: its own default
 LEVEL = os.environ.get("K2VAL_DELETE_PROTECTION") or own_default()
+
+
+# What a folder of tasks declares that this check passes by: lines `<task or *> <what> <why>` of its
+# file `not_on_fake.txt` (`make k2val-task-tests` prints it)
+PASSED_BY_WHAT = ("all", "scripts", "own-tools", "idle", "values")
+
+
+def declared_passed_by(folder: str) -> dict[tuple[str, str], str]:
+    path = Path(folder).expanduser() / "not_on_fake.txt"
+    if not folder or not path.is_file():
+        return {}
+    out = {}
+    for line in path.read_text().splitlines():
+        if line.strip() and not line.startswith("#"):
+            task, what, why = line.split(None, 2)
+            assert what in PASSED_BY_WHAT, f"{path}: {what!r} is none of {PASSED_BY_WHAT}"
+            out[task, what] = why
+    return out
+
+
+PASSED_BY = declared_passed_by(os.environ.get(EXTRA_ENV, "").strip())
+
+
+def pass_by(task: str, *what: str) -> None:
+    for key in ((name, kind) for name in (task, "*") for kind in (*what, "all")):
+        if key in PASSED_BY:
+            pytest.skip(PASSED_BY[key])
 
 
 @pytest.fixture
@@ -64,6 +92,7 @@ def task(request, monkeypatch, listed, fed):
 async def test_every_script_comes_out_as_it_must(
     cfg, api, clock, tmp_path, tools_app, listed, task, whole, level
 ) -> None:
+    pass_by(task.id, "scripts", *(() if whole else ("own-tools",)))
     scenario = SCENARIOS[task.id]
     given = listed if whole else None
     deps = solve_deps(
@@ -92,6 +121,7 @@ async def test_every_script_comes_out_as_it_must(
 async def test_an_agent_that_calls_nothing_never_passes(
     cfg, api, clock, tmp_path, tools_app, task, agent, level
 ) -> None:
+    pass_by(task.id, "idle")
     deps = solve_deps(cfg, api, clock, tmp_path, tools_app, [SCENARIOS[task.id]], level=level)
     got = await run_trial(deps, fake_conf(agent), SCENARIOS[task.id], 0)
     assert got.outcome == "FAIL", (got.error, got.oracle_diagnosis)
@@ -99,6 +129,8 @@ async def test_an_agent_that_calls_nothing_never_passes(
 
 def test_its_values_are_the_trials_own_and_its_brief_names_no_tool(task, listed) -> None:
     cases = [task.case(ix) for ix in range(8)]
-    assert len({c.brief + repr(c.files) for c in cases}) == 8 and task.case(3) == cases[3]
+    assert task.case(3) == cases[3]
     assert not [t for t in listed.tools if t in cases[0].brief]
     assert set(task.tools) <= listed.tools
+    pass_by(task.id, "values")
+    assert len({c.brief + repr(c.files) for c in cases}) == 8

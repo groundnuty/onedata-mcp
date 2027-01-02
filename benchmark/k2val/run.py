@@ -44,8 +44,9 @@ from benchmark.k2val.config import (
     read_model_key,
 )
 from benchmark.k2val.offer import (
-    OFFERS,
     SCENARIO,
+    mode_of,
+    offer_value,
     refuse_other_offer,
     refuse_scenarios,
     run_record,
@@ -74,10 +75,12 @@ def _run_parser() -> argparse.ArgumentParser:
     p.add_argument("--k", type=int, default=3, help="trials per (config, scenario)")
     p.add_argument(
         "--offer",
-        choices=OFFERS,
+        type=offer_value,
         default=SCENARIO,
+        metavar="scenario|all|NAMES",
         help="the tools each scenario offers (design/52): `scenario`, its own set (the default), "
-        "or `all`, what the server under test lists by default. A run has one mode",
+        "`all`, what the server under test lists by default, or names of tools and of sets as "
+        "ONEDATA_MCP_TOOLS takes them (design/72). A run has one mode",
     )
     add_option(p)
     p.add_argument(
@@ -849,7 +852,11 @@ def run_main(argv: list[str]) -> int:
         f"[k2val] run_id={run_id}  artefacts -> {run_dir}  configs={[m.name for m in models]}  "
         f"scenarios={[s.id for s in scenarios]}  K={args.k}"
         + (f"  server={server.facts.commit[:12]}" if server is not None else "")
-        + (f"  offer=all ({len(cfg.default_list.tools)} tools)" if cfg.default_list else "")
+        + (
+            f"  offer={mode_of(cfg)} ({len(cfg.default_list.tools)} tools)"
+            if cfg.default_list
+            else ""
+        )
         + ("  with hints" if cfg.hint else "")
         + (f"  delete protection={cfg.delete_protection}" if cfg.delete_protection else "")
     )

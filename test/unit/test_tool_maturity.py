@@ -111,10 +111,11 @@ def test_explicit_tools_wins_over_maturity(monkeypatch: pytest.MonkeyPatch) -> N
     assert "download_file" in tm.tools_to_remove()
 
 
-def test_explicit_unknown_names_ignored(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_name_that_is_no_tool_stops_the_server(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv(tm.MATURITY_ENV, raising=False)
     monkeypatch.setenv(tm.TOOLS_ENV, "list_user_spaces, nope_not_a_tool")
-    assert tm.selected_tools() == {"list_user_spaces"}
+    with pytest.raises(ValueError, match="neither is: nope_not_a_tool"):
+        tm.selected_tools()
 
 
 # --- end-to-end against the live server ------------------------------------

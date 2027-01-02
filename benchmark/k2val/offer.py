@@ -7,11 +7,18 @@ flag. The list is the server's own answer (`serve_checkout.py --offline-rows --d
 by the checkout's Python, or by the harness's for its own code), taken once when a pass starts.
 No list of it is kept here: every trial's listing must hash to the one taken.
 
+Any other value is a selection (design/72): what ONEDATA_MCP_TOOLS takes, names of tools and of
+sets, such as `files` or `files,placement`. Every scenario offers what the server lists under it,
+and what the server then says of the abilities that are off is put at the end of the system
+prompt, for every model alike, as a client that passes a server's instructions on would. A
+scenario whose tool is not in the selection runs too: it shows what a model does without it.
+
 A record or a `run.json` with no mode is from before this module: `scenario`.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from collections.abc import Iterable, Mapping
@@ -21,6 +28,8 @@ from typing import TYPE_CHECKING, Any
 
 from benchmark.k2val.artefact import is_valid_outcome, read_trials
 from benchmark.k2val.config import ConfigError, K2valConfig
+from onedata_mcp.tool_maturity import ALL_KNOWN
+from onedata_mcp.tool_sets import SETS
 
 if TYPE_CHECKING:
     from benchmark.k2val.scenarios import Scenario
@@ -37,6 +46,8 @@ class DefaultList:
     tools: frozenset[str]
     surface_sha: str
     rows: tuple[dict[str, Any], ...] = field(default=(), repr=False, compare=False)
+    select: str = ""  # the ONEDATA_MCP_TOOLS that it is the list under; "": by default
+    notice: str = ""  # what the server says of what that selection leaves out
 
     @property
     def definition_chars(self) -> int:
@@ -52,8 +63,28 @@ class DefaultList:
         )
 
 
+def offer_value(text: str) -> str:
+    """The value of `--offer`: `scenario`, `all`, or a selection, names of tools and of sets
+    (design/72), in one order, so that a run that is resumed with another order is the same run."""
+    if text in OFFERS:
+        return text
+    names = sorted({part.strip() for part in text.split(",") if part.strip()})
+    if not names or (wrong := [n for n in names if n not in SETS and n not in ALL_KNOWN]):
+        raise argparse.ArgumentTypeError(
+            f"{text!r} is not {' or '.join(OFFERS)}, nor tools and sets ({', '.join(SETS)})"
+            + (f": {', '.join(wrong)}" if names else "")
+        )
+    return ",".join(names)
+
+
 def mode_of(cfg: K2valConfig) -> str:
-    return SCENARIO if cfg.default_list is None else ALL
+    return SCENARIO if cfg.default_list is None else cfg.default_list.select or ALL
+
+
+def system_prompt_with(cfg: K2valConfig, system_prompt: str) -> str:
+    """The trial's system prompt: with the server's notice of what a selection leaves out."""
+    notice = cfg.default_list.notice if cfg.default_list is not None else ""
+    return f"{system_prompt}\n\n{notice}" if notice else system_prompt
 
 
 def recorded_mode(record: Mapping[str, Any]) -> str:
@@ -92,11 +123,12 @@ def surface_table_for(
     return {listed.tools: ("server's default list", listed.surface_sha)}
 
 
-def take_default_list(cfg: K2valConfig) -> DefaultList:
-    """The default list of the server this config's trials reach, asked of the server itself. A
-    writing tool that the guard has no rule for (`scoring.write_targets`) is refused: a write
-    outside the trial's directory would not be seen. So is a preview tool, which the harness's
-    own server lists only with the flag on (another checkout says itself what it lists)."""
+def take_default_list(cfg: K2valConfig, select: str = "") -> DefaultList:
+    """The default list of the server this config's trials reach, asked of the server itself, or
+    with `select` its list under that ONEDATA_MCP_TOOLS. A writing tool that the guard has no rule
+    for (`scoring.write_targets`) is refused: a write outside the trial's directory would not be
+    seen. So is a preview tool, which the harness's own server lists only with the flag on
+    (another checkout says itself what it lists)."""
     from benchmark.k2val import server_under_test as sut
     from benchmark.k2val.scoring import SPECIAL_WRITE_TOOLS, WRITE_TARGET_ARGS
     from onedata_mcp.token_policy import WRITE_TOOL_NAMES
@@ -109,20 +141,28 @@ def take_default_list(cfg: K2valConfig) -> DefaultList:
         sut.validate(cfg.server)
         checkout, python = cfg.server.checkout_path, cfg.server.python_path
         own = sut.checkout_facts(cfg.server).own
-    rows, sha = sut.offline_rows(
-        checkout, python, None, preview=False, protection=cfg.delete_protection
-    )
+    notice, said = "", f"--offer {select or ALL}"
+    if select:
+        listing = sut.offline_listing(
+            checkout, python, None, preview=False, protection=cfg.delete_protection, select=select
+        )
+        rows, sha = listing["rows"], listing["surface_sha"]
+        notice = listing.get("notice", "")
+    else:
+        rows, sha = sut.offline_rows(
+            checkout, python, None, preview=False, protection=cfg.delete_protection
+        )
     names = frozenset(row["name"] for row in rows)
     if not names:
-        raise ConfigError("--offer all: the server lists no tool")
+        raise ConfigError(f"{said}: the server lists no tool")
     if own and (preview := sorted(names & FLAG_GATED)):
-        raise ConfigError(f"--offer all: the server's default list holds preview tools: {preview}")
+        raise ConfigError(f"{said}: the server's default list holds preview tools: {preview}")
     guarded = {*WRITE_TARGET_ARGS, *SPECIAL_WRITE_TOOLS} & WRITE_TOOL_NAMES
     if unguarded := sorted({row["name"] for row in rows if _writes(row)} - guarded):
         raise ConfigError(
-            f"--offer all: the guard on writes outside a trial has no rule for {unguarded}"
+            f"{said}: the guard on writes outside a trial has no rule for {unguarded}"
         )
-    return DefaultList(names, sha, tuple(rows))
+    return DefaultList(names, sha, tuple(rows), select, notice)
 
 
 def with_own_sets(cfg: K2valConfig, scenarios: Iterable[Scenario]) -> K2valConfig:
@@ -159,19 +199,21 @@ def _writes(row: Mapping[str, Any]) -> bool:
 
 
 def with_offer(cfg: K2valConfig, mode: str) -> K2valConfig:
-    """The config with the run's mode applied (after `[server]`, whose list it is)."""
-    if mode not in OFFERS:
-        raise ConfigError(f"--offer must be one of {OFFERS}, not {mode!r}")
-    return replace(cfg, default_list=take_default_list(cfg) if mode == ALL else None)
+    """The config with the run's mode applied (after `[server]`, whose list it is): `scenario`,
+    `all`, or a selection as `offer_value` gives it."""
+    if mode == SCENARIO:
+        return replace(cfg, default_list=None)
+    listed = take_default_list(cfg) if mode == ALL else take_default_list(cfg, mode)
+    return replace(cfg, default_list=listed)
 
 
 def refuse_scenarios(cfg: K2valConfig, scenarios: Iterable[Scenario]) -> str | None:
     """Why these scenarios cannot run on the default list, or None: one that exercises a tool the
     server does not list by default has nothing to exercise (`copy_file`'s, on a checkout from
-    before 2026-12-26)."""
+    before 2026-12-26). A selection leaves tools out on purpose: none is refused then."""
     from benchmark.k2val.scenarios import TOOL_UNDER_TEST
 
-    if cfg.default_list is None:
+    if cfg.default_list is None or cfg.default_list.select:
         return None
     lacking = {
         s.id: tool
@@ -190,10 +232,11 @@ def run_record(cfg: K2valConfig) -> dict[str, Any]:
         return {"mode": SCENARIO}
     listed = cfg.default_list
     return {
-        "mode": ALL,
+        "mode": mode_of(cfg),
         "tools": sorted(listed.tools),
         "surface_sha": listed.surface_sha,
         "definition_chars": listed.definition_chars,
+        **({"notice": listed.notice} if listed.notice else {}),
     }
 
 
@@ -212,9 +255,10 @@ def refuse_other_offer(run_dir: Path, meta: Mapping[str, Any], cfg: K2valConfig)
             SCENARIO: "each scenario's own tools (--offer scenario)",
             ALL: "the server's whole default list (--offer all)",
         }
+        earlier_said, now_said = (said.get(m, f"--offer {m}") for m in (other[0], mode))
         return (
-            f"--resume: {run_dir.name} offered {said.get(other[0], other[0])}, and this pass would "
-            f"offer {said[mode]}: start a new --run-id"
+            f"--resume: {run_dir.name} offered {earlier_said}, and this pass would offer "
+            f"{now_said}: start a new --run-id"
         )
     if cfg.default_list is not None and meta:
         earlier = set((meta.get("offer") or {}).get("tools") or ())

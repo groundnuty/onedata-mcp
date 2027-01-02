@@ -1612,12 +1612,16 @@ async def refuse_what_stays(path: str | None, said: str, memory: SessionMemory |
                     entry = await get_file_attributes(file_id, attributes=("path",))
                     if path and str(entry.get("path")).startswith(f"{path.rstrip('/')}/"):
                         return
+    own = ""
+    if await tool_call.offers("add_file_qos_requirement"):  # named only where it is offered
+        own = (
+            " Or give each file that has to stay protected a requirement of its own first, with "
+            "add_file_qos_requirement; then this call removes the directory's."
+        )
     raise ValueError(
         f"Nothing was removed: this requirement is set on the directory {path or ''}, covers "
         f"everything in it and cannot be taken off one file alone, and the user wants this to stay "
-        f"protected: {json.dumps(text, ensure_ascii=False)}. Tell the user so. Or give each file "
-        "that has to stay protected a requirement of its own first, with add_file_qos_requirement; "
-        "then this call removes the directory's."
+        f"protected: {json.dumps(text, ensure_ascii=False)}. Tell the user so.{own}"
     )
 
 

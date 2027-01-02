@@ -4,7 +4,7 @@ import sys
 
 from fastmcp import FastMCP
 
-from onedata_mcp import limits, same_metadata, session_memory
+from onedata_mcp import limits, same_metadata, session_memory, tool_sets
 from onedata_mcp.answers import FileNamedInErrors
 from onedata_mcp.api import named_sites, trash
 from onedata_mcp.config import get_node_names
@@ -142,8 +142,11 @@ def _create_onedata_mcp_server() -> FastMCP:
     # (writable token, or check skipped) leaves the full hardened surface
     # untouched. This prunes already-registered tools by name — it does not
     # alter any tool definition.
+    registered = registered_surface(experimental)
+    left_out: set[str] = set()
     if not resolve_register_write_tools_sync():
-        write_tools = (WRITE_TOOL_NAMES | {"set_file_xattrs"}) & registered_surface(experimental)
+        write_tools = (WRITE_TOOL_NAMES | {"set_file_xattrs"}) & registered
+        left_out |= write_tools
         for tool_name in write_tools:
             try:
                 mcp.local_provider.remove_tool(tool_name)
@@ -155,13 +158,32 @@ def _create_onedata_mcp_server() -> FastMCP:
     # allowlist) prune the exposed surface. With neither set, the full surface
     # stays. Model-invisible; same by-name prune as the read-only-token guard
     # above. See onedata_mcp/tool_maturity.py.
-    for tool_name in tools_to_remove(registered_surface(experimental)):
+    removed = tools_to_remove(registered)
+    left_out |= removed
+    for tool_name in removed:
         try:
             mcp.local_provider.remove_tool(tool_name)
         except Exception as exc:  # noqa: BLE001 — best-effort prune; log + continue
             logger.warning("Could not remove tool %r for selection: %s", tool_name, exc)
 
+    if left_out:
+        mcp.instructions = _instructions(experimental, registered - left_out, registered)
+
     return mcp
+
+
+def _instructions(experimental: bool, offered: frozenset[str], registered: frozenset[str]) -> str:
+    """The instructions of a server that does not offer every tool it has: the experimental text
+    only where every tool that it names is offered (design/10, gate 2), and after either text what
+    is left out, by kind."""
+    said = _BASE_INSTRUCTIONS
+    if experimental and all(
+        name in offered for name in registered if f"`{name}`" in _EXPERIMENTAL_INSTRUCTIONS
+    ):
+        said = _EXPERIMENTAL_INSTRUCTIONS
+    if left := tool_sets.notice(offered, registered):
+        said = f"{said.rstrip()}\n\n    {left}\n    "
+    return said
 
 
 logger = _setup_logging()

@@ -1,8 +1,9 @@
 """The tasks of a run, from the directory that `K2VAL_EXTRA_SCENARIOS` names (design/53).
 
-New tasks are held out: from the public, and some from whoever changes the server. This repository
-says only that such a directory can be given: each `*.py` in it (but `_*.py`) is a module with
-`TASKS`, as `model.py` describes.
+New tasks are held out: from the public, and some from whoever changes the server. Of those this
+repository says only that a directory can be given: each `*.py` in it (but `_*.py`) is a module with
+`TASKS`, as `model.py` describes. The folders in `benchmark/public_tasks` are such directories that
+are no longer held out.
 
 A directory that holds a file named `open` may be read by whoever works on the server: its records
 may go under the ordinary artefact root, and a terminal shows them. Its report goes to the run's

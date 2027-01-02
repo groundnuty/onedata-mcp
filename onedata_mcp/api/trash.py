@@ -781,6 +781,8 @@ async def delete(
         )
     # the date belongs to the way back: said of the storage, it was taken for when it is removed
     until = f", until {_date(place.until)}" if place.until else ""
+    if not await tool_call.offers("move_file"):  # a tool is named only where it is offered
+        back = f"it is at {_whole(lies_at)}; tell them so"
     note += f" {goes_with_it}If the user wants it back{until}: {back}. "
     note += _storage(settings, lies_at)
     if settings.keep is not None and not place.emptied:

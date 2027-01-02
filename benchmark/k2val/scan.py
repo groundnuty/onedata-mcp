@@ -56,7 +56,14 @@ from benchmark.k2val.config import (
     load_config,
     read_federation_secrets,
 )
-from benchmark.k2val.offer import OFFERS, SCENARIO, mode_of, preview_for, tools_for, with_offer
+from benchmark.k2val.offer import (
+    SCENARIO,
+    mode_of,
+    offer_value,
+    preview_for,
+    tools_for,
+    with_offer,
+)
 from benchmark.k2val.protection import add_option, with_protection
 from benchmark.k2val.scenarios import SCENARIOS, SYSTEM_PROMPT_TEMPLATE, Scenario
 from benchmark.k2val.secrets import SecretFileError, say
@@ -858,8 +865,9 @@ def scan_main(argv: list[str]) -> int:
     p.add_argument("--server-allow-dirty", action="store_true")
     p.add_argument(
         "--offer",
-        choices=OFFERS,
+        type=offer_value,
         default=SCENARIO,
+        metavar="scenario|all|NAMES",
         help="scan what a run with the same --offer shows (design/52): each mode has its own scan",
     )
     add_option(p)
