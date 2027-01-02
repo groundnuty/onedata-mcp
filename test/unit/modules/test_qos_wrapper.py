@@ -305,10 +305,56 @@ async def test_the_summary_carries_replicas_num_from_25_0s_replicas_num(
     assert "meaning" not in result.structured_content  # a requirement is behind the status
 
 
+HERE_ONLY = "'fulfilled' here says nothing about where its data are."
 NO_REQUIREMENT = (
-    "No QoS requirement applies to this file (inherited ones included), so there is no rule "
-    "to remove from it; 'fulfilled' here says nothing about where its data are."
+    "No QoS requirement applies to this file (inherited ones included), so there is no rule to "
+    "remove from it: if the task is to remove one, change nothing and tell the user that there is "
+    f"none. {HERE_ONLY}"
 )
+OF_A_DIRECTORY = (
+    "No QoS requirement applies to this directory: none is set on it or on a directory above it. "
+    f"Files and directories in it may have rules of their own. {HERE_ONLY}"
+)
+TYPE_NOT_READ = (
+    "No QoS requirement applies here: none is set on it or on a directory above it. If it is a "
+    f"directory, files and directories in it may have rules of their own. {HERE_ONLY}"
+)
+
+
+def _of_kind(monkeypatch: pytest.MonkeyPatch, kind: str | None) -> None:
+    async def attributes(_: str, **__: object) -> dict:
+        if kind is None:
+            raise RuntimeError("not read")
+        return {"type": kind}
+
+    monkeypatch.setattr(qos_module, "get_file_attributes", attributes)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("kind", "meaning"),
+    [
+        ("DIR", OF_A_DIRECTORY),
+        ("REG", NO_REQUIREMENT),
+        ("SYMLNK", TYPE_NOT_READ),
+        (None, TYPE_NOT_READ),
+    ],
+    ids=["a directory", "a file", "a link", "not read"],
+)
+async def test_a_summary_with_no_rule_claims_no_more_than_was_read(
+    qos_mcp: FastMCP, monkeypatch: pytest.MonkeyPatch, kind: str | None, meaning: str
+) -> None:
+    """M-262: what to do about a removal is said of a file; the rules of what lies in a directory
+    are not read, so no step is named there."""
+
+    async def summary(_: str, **__: object) -> dict:
+        return {"status": "fulfilled", "requirements": {}}
+
+    monkeypatch.setattr(qos_module, "get_file_qos_summary", summary)
+    _of_kind(monkeypatch, kind)
+    async with Client(qos_mcp) as client:
+        result = await client.call_tool("get_file_qos_summary", {"file_id_or_path": "/space/f"})
+    assert result.structured_content["meaning"] == meaning
 
 
 @pytest.mark.asyncio
@@ -322,6 +368,7 @@ async def test_a_summary_with_no_requirement_says_what_its_status_means(
         return {"status": "fulfilled", "requirements": {}}
 
     monkeypatch.setattr(qos_module, "get_file_qos_summary", summary)
+    _of_kind(monkeypatch, "REG")
     async with Client(qos_mcp) as client:
         result = await client.call_tool("get_file_qos_summary", {"file_id_or_path": "/space/f"})
     assert result.structured_content == {

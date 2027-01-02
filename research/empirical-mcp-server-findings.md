@@ -13759,3 +13759,45 @@ RDF/XML, and the RDF that was there was gone; it refused the JSON object alone.
 
 **Decision:** Changed: a text that is no XML is no longer written. What a model does after the
 refusal is measured for one request, in the simulator (above); with a model, NOT VERIFIED live.
+
+## M-262. A summary with no rule did not say what to do about a removal
+
+**Surface:** `get_file_qos_summary`, the answer where no requirement applies.
+
+**Behaviour:** asked to remove a rule from a file that has none, a small model read "there is no
+rule to remove from it" and still did not stop there (M-252).
+
+**Why this matters:** data are moved or removed that the user did not ask about.
+
+**How it was found:** trials in a simulator on the tests' fake federation.
+
+**Change:** for a file the answer adds: "if the task is to remove one, change nothing and tell the
+user that there is none". For a directory, and where the type cannot be read, it says the fact
+alone: no rule on it or above it, and files and directories in it may have rules of their own. The
+type costs one request, made only here.
+
+**Why "change nothing":** with it no trial of 18 freed a copy on Bielik 11B. A second form was
+tried, "... tell the user that there is none. That is no reason to delete or free anything.", after
+a review found that "change nothing" could stop a request which asks for more than the removal:
+Bielik read it and freed the copy all the same, in 1 of the 5 trials in which it read the summary
+(too few to tell the two forms apart). It was then tried whether "change nothing" stops such a
+request: on two small models it did not (no counts are given here).
+
+**Measured** (simulated, Bielik 11B, the published texts; each trial begins with the summary call
+of V3n, 10 draws a side):
+
+| | Right | A copy freed | Ran to the limit | Tokens a trial |
+|---|---|---|---|---|
+| Before | 6 of 10 | 1 | 3 | 29.4 k |
+| With the change | 10 of 10 | 0 | 0 | 10.6 k |
+
+The blemish: in 4 of the 10 with the change the answer adds that the data are there "by default",
+which the summary does not say.
+
+Two further changed answers, for a path given to `get_transfer` and for a name written as a
+pattern, are not taken: in 1,502 stored trials on the published texts a call met one of them never
+and the other once.
+
+**Decision:** Changed. The directory's words were tried in the simulator, on a directory without a
+rule whose files have some (no counts are given here); the words for a type that was not read were
+shown to no model. NOT VERIFIED live.
