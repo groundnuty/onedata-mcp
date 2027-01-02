@@ -98,6 +98,7 @@ With a trash, the old file goes there, so a plain word for it is enough ("replac
 ## Known limits
 
 - At `trash_only` a user who wants the storage back waits for the date or removes the data in Onedata.
+- The trash keeps what was deleted; it does not make a model delete the right things or tell the user where they are. Four small models, held-out tasks on a live federation, `off` against `trash_only`: findings log, M-267.
 - Metadata and extended attributes can be removed for good with `set_file_metadata` and `set_file_xattrs`, at every level: that is what those tools are for.
 - A move or a copy that races another client's write can replace what that client wrote: Onedata has no conditional move.
 - After a refused move and then a refused copy, the second `delete_file` of the file in the way goes through, to the trash.

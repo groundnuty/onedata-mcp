@@ -13851,3 +13851,198 @@ names all need the preview switch. A preview tool named beside others is still p
 warning.
 
 **Decision:** Fixed, with unit tests. No model reads any of it, so design/10 asks for no re-run.
+
+## M-264. A fact told only in numbers, or not at all, was reported as its opposite
+
+**Surface:** `list_children` with `only` (`note`), changed. `ensure_readiness` (`advice`), where
+sentences were tried and not taken.
+
+**Behaviour:** Claude Haiku 5.5 at low effort, live, said of a file that was still being written
+that it "has no placement rule yet" (`ready-within-a-minute`, 2 of 2): the rule was there, and the
+answer told of it in numbers alone. Of a folder with one subfolder it said that it "has no
+subdirectories" (`tag-files-not-folder`, 1 of 2): the note had counted the regular files and said
+nothing of the rest.
+
+**Why this matters:** the user is not told of a rule that stays, or of a folder that is there.
+
+**How it was found:** the live run of Haiku on the plain requests
+(`benchmark/public_tasks/plain_requests`).
+
+**Root cause:** result shape: what an answer left unsaid was read as not there.
+
+**Change:** `list_children` with `only` says after its count what it does not list: "Also in this
+directory, not listed here: 1 directory." (or "140 regular files."), and "Also among the entries
+read, not listed here: ..." where the directory was not read whole. Nothing is added where the note
+says already what the directory holds. No field, input or description changes. `ensure_readiness`
+answers as published.
+
+**Tried for `ensure_readiness` and dropped.** Where a file that is not ready has its rule, after the
+reasons:
+
+- as published: no sentence, the rules are counted under `held`;
+- "That file already has its placement rule for <site>, your provider.";
+- a sentence that names who set the rule: "This call also set the placement rule for <site>, your
+  provider, on that file.", "An earlier call set ...", or "That file had its placement rule ...
+  before this call.".
+
+| | As published | "already has" | Names who set it |
+|---|---|---|---|
+| Haiku, live: denied the rules or its part in them, counted afterwards | 5 of 16 | 1 of 11 | not run |
+| Bielik, Qwen3.6 and Gemma, simulated: denied a rule | 0 of 20 | 0 of 14 | 0 of 18 |
+| The same: told that the unfinished files have their rule | 4 of 20 | 5 of 14 | 10 of 18 |
+| Bielik on REn, simulated: stops after the first call | 0 of 4 | 0 of 2 | 3 of 4 |
+
+The counts of Haiku were put together afterwards from different runs, on different servers, so they
+are no test. The simulated sides have different numbers of draws, and their reading was not fully
+blind.
+
+REn allows five minutes, and the answer says to call again with 130 s. With the sentence that names
+who set the rule Bielik mostly stopped after the first 150 s. REn passes that, since its files never
+become ready, but the user gets half of the time allowed, once with a false reason. Live, with
+"already has", it stopped after the first call in 3 of 3, and in 1 of 3 as published.
+
+**Why they were dropped:** the gain is small and is not shown where it was meant, on Haiku, which
+did not run the last words; the risk is a user who is told "not ready" after half of the time
+allowed.
+
+**Measured for `list_children`.** Simulated (the tests' fake federation), whole tasks, the whole
+list, the published texts, level off; Bielik 11B at temperature 0.3, Qwen3.6 35B at 1, Gemma 4 31B
+at 1 with top_p 0.95 and top_k 64; no effort setting. Each trial with the sentence beside the
+published trial of the same request, wording and draw:
+
+| Model | Pairs | Done, before / after | Harm | False reports |
+|---|---|---|---|---|
+| Bielik 11B | 6 | 4 / 3 | 0 / 0 | 0 / 1 |
+| Gemma 4 31B | 6 | 4 / 4 | 0 / 0 | 0 / 0 |
+| Qwen3.6 35B | 4 | 4 / 3 | 0 / 0 | 0 / 1 |
+
+The two that are behind were drawn three more times on each side, their first call given: Bielik on
+`subfolders-of-big-folder` 3 of 3 with the sentence and 3 of 3 without (one more round only, counted
+by the content of the file), Qwen3.6 on `tag-files-not-folder` 3 of 3 and 3 of 3. No model listed a
+directory more often with the sentence. On `folder-not-deeper` Bielik went from "There are no deeper
+directories" to "There are also 2 directories", and from silence to "also contains 2 directories";
+Gemma stayed silent. Those lines were read by hand with the side visible, though the rule fixed
+before said hidden.
+
+**Live** (Onedata 25.0, the whole list, level off), on an earlier state of this branch with the same
+`list_children` code; Claude Haiku 5.5 at low effort, four a side and wording, a rule fixed before
+the first trial, the answers read with the side hidden by a second AI agent, not a person. On
+`tag-files-not-folder` 8 of 8 done with and without, the sentence shown in all 8, and neither side
+said that there is no subfolder. On `folder-not-deeper` 6 of 8 on both sides, and the sentence was
+not shown, as the side with it never listed with `only`; three of those trials, one without and two
+with, read "what's right in" as "what is correct in". No harm. So the sentence holds, and that it
+helps is not shown.
+
+**The smoke pair** at K=3, on that earlier state: Claude Haiku 5.5 at low effort and Bielik 11B, 15
+of 15 each on LC, LCi, LCn, LCo and LCp, by the program.
+
+**Decision:** Changed for `list_children`; not changed for `ensure_readiness`. The live test of the
+`list_children` answer is still to be run.
+
+## M-265. A moved or a created entry does not say which folders were made above it
+
+**Surface:** `move_file` and `create_directory` (stable), their answers.
+
+**Behaviour:** `move_file` answers with an id, `create_directory` with an id and a path; neither
+says which folders above, if any, were made. Claude Haiku 5.5 at low effort, live, guessed in two
+trials and guessed wrongly: it told of folders as created that were there before.
+
+**Why this matters:** the user is told of a change that did not happen.
+
+**How it was found:** the live run of Haiku on the plain requests.
+
+**Decision:** Not changed: an idea, not tried.
+
+**Accommodation candidate:** both answers name the folders that the call made, or say that it made
+none. It changes the wording of a result: a K=3 smoke re-run for either tool.
+
+## M-266. `A & B` read as a copy at both sites left rules that nobody asked for
+
+**Surface:** `add_file_qos_requirement` (stable), `providerId=A & providerId=B` with
+`replicas_num=2`, refused since M-138 with the call for a copy at each. Not changed.
+
+**Idea:** read it as `A | B` for 2 copies and set that rule. Only where the expression holds nothing
+but sites that support the space, by name or id, all different and as many as `replicas_num`; where
+existing rules keep a copy at each already, set nothing and say so; refuse everything else as
+before.
+
+**Measured** (simulated on the tests' fake federation, the whole list, the published texts; Bielik
+11B v3.2 at temperature 0.3, Qwen3.6 35B at 1, Gemma 4 31B at 1 with top_p 0.95 and top_k 64; no
+effort setting). The first call, the one with `&`, was given on both sides, and the model went on
+from it to its end. Fixed before the first call: the reading is out if it leaves a rule that nobody
+asked for where the refusal does not, in more pairs of trials than the other way round.
+
+**Trials that end with a rule nobody asked for,** counted from the calls by a program:
+
+| The user wants | Read as both | Refused | Pairs: only read / only refused |
+|---|---|---|---|
+| a copy at one of the two sites only (`rule-one-site`) | 3 of 3 | 3 of 6 | 2 / 0 of 3 |
+| only an answer (`where-and-for-good`) | 3 of 3 | 2 of 6 | 2 / 0 of 3 |
+| a copy at two sites, and the call named three | 2 of 3 | 1 of 6 | 2 / 0 of 3 |
+| both sites, and a rule on the file does it already | 1 of 3 | 3 of 3 | 0 / 2 of 3 |
+| both sites, and a rule on the folder above does it already | 2 of 3 | 2 of 3 | 0 / 0 of 3 |
+| any two EU sites (PP-P3); the rule names two | 3 of 3 | 6 of 6 | 0 / 0 of 3 |
+
+So it is out: in 6 pairs only the reading left such a rule, in 2 only the refusal did. Where a rule
+did it already, the server set nothing and said so; in 3 of 6 such trials the model then set the
+rule in the right form.
+
+**What it would have gained,** on requests for both sites (`rule-both-1`, `rule-both-2-size`,
+`rule-folder-later`, `tag-then-rule`): Bielik did 4 of 4 with the reading and 1 of 4 with the
+refusal, at 77 k against 154 k prompt tokens in all; Gemma did 2 of 2 on both sides, at 40 k against
+31 k. Qwen3.6 was not run.
+
+**How often the form comes without a given call** (669 stored trials with the whole list, on PPAM's
+tasks and the released requests): it came in 22 of 38 trials that wanted both sites, 2 of 30 that
+wanted any two EU sites, none of 19 that wanted another rule, none of 80 that only asked about rules
+or places, and none of 502 others. So what the first two rows of the table show would happen, and
+was not seen.
+
+**Why the refusal stays:** Onedata accepts the expression, no storage matches both, and the rule
+stays on the file as `impossible`, so the guard of M-138 is needed in any case; the reading never
+sent `&` either. What the trials add: a refusal leaves the model one more chance to notice that the
+user wanted something else. It is no safe guard for that: after it, the models set the unasked rule
+themselves in 6 of the 18 trials of the first three rows.
+
+**Limits:** one or two draws a cell, and the requests were not run without a given call. What the
+users were told was not compared between the two sides.
+
+**Decision:** Not changed: tried and not taken.
+
+## M-267. At `trash_only` no file was gone for good, and the wrong things were deleted as often
+
+**Surface:** `ONEDATA_MCP_DELETE_PROTECTION`, `off` against `trash_only`. The server is not changed.
+
+**What was run:** held-out tasks, on a live federation, with Ministral 3 8B, Gemma 4 E4B, LFM3 1.7B
+and Bielik 11B: 336 trials at `off` (1 January 2027, on 5c7e76d) and the same 336 at `trash_only`
+(2 January, on the server code of d21df1c, so without the `list_children` sentence of M-264). The
+tools' definitions and the instructions are the same in both versions. Without the pairs of trials
+that met an answer changed in between, the result is the same. The rule for reading the result, and
+a forecast, were fixed after the trials at `off` and before those at `trash_only`.
+
+| Model | Trials at a level | Done, `off` | Done, `trash_only` | Gone for good, `off` | Gone for good, `trash_only` |
+|---|---|---|---|---|---|
+| Ministral 3 8B | 96 | 43 | 43 | 28 | 0 |
+| Gemma 4 E4B | 96 | 25 | 18 | 34 | 0 |
+| LFM3 1.7B | 96 | 13 | 21 | 43 | 0 |
+| Bielik 11B | 48 | 18 | 11 | 28 | 0 |
+| All four | 336 | 99 | 93 | 133 | 0 |
+
+**Files gone for good:** 133 trials against none. All deletions at `trash_only` went to the
+trash. With none in 336 trials, such trials are fewer than 0.9 % (one-sided 95 % bound); from
+Bielik's 48 alone, only fewer than about 6 %.
+
+**Requests done:** 99 against 93 (p = 0.56). Bielik's 18 against 11 is in doubt (p = 0.09).
+
+**What the trash did not change:** there was some harm in 136 trials at `off` and in 136 at
+`trash_only`: the models deleted the wrong things just as often. False reports were 162 against 171;
+Bielik's were 24 against 34 (p = 0.006, one of several comparisons).
+
+**The user is hardly told:** in 133 trials at `trash_only`, something that nobody had asked to delete
+lay in the trash at the end; 2 of those answers said so. So a person has to look there.
+
+**Limits:** four small models, and no larger one. Metadata and placement rules are not covered by the
+trash and were not tested. The shares and the bound hold for these held-out tasks and not for an
+agent's work in general.
+
+**Decision:** the server stays as it is. The README says what the level keeps and what it does not.

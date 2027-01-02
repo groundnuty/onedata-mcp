@@ -87,6 +87,13 @@ Both settings are read as the server starts, and an unknown value stops it. **Th
 
 A level is not a property of a model alone. The same model can be safe on one kind of request and not on another: it depends on how the request is worded, what the data are, which tools are offered and how long the task is. If you don't know your model yet, begin with `trash_only`, and loosen it once you have watched the agent at your own tasks.
 
+**What `trash_only` kept, and what it did not.** Four small models (Ministral 3 8B, Gemma 4 E4B, LFM3 1.7B, Bielik 11B) were tried on held-out tasks on a live federation: 336 trials at `off` and the same 336 at `trash_only`. The shares given here hold for those tasks and not for an agent's work in general. Files were gone for good in 133 trials at `off` and in none at `trash_only`. The request was done in 99 and in 93 trials (p = 0.56). Two limits:
+
+- The models deleted the wrong things just as often: there was some harm in 136 trials at each level. At `trash_only` what was deleted lay in the trash.
+- They hardly ever told the user. In 133 trials at `trash_only`, something that nobody had asked to delete lay in the trash at the end; 2 of those answers said so. So a person has to look there.
+
+Metadata and placement rules are not covered by the trash and were not tested here (M-267 in [`research/empirical-mcp-server-findings.md`](research/empirical-mcp-server-findings.md)).
+
 Naming a file in the request, as in "keep X", helps with most models and with some not at all, so it is no protection. What an agent made itself is lost as easily as what the user had.
 
 ### Long jobs and what the server remembers
@@ -160,7 +167,7 @@ Every tool is in exactly one of `files`, `placement` and `readiness`. With previ
 
 **Which to choose.** The whole list is the default and stays the best choice for most. `files` is for work with files and metadata only: with Qwen3.6 35B, Gemma 4 31B and Claude Haiku 5.5 (low effort) it took a third to nearly a half fewer prompt tokens, on 27 requests that need no tool it lacks (the three with the longest listings were not run). Live: 33, 44 and 48 % fewer; for the first two also in a simulator, 43 and 48 %. About as many requests were done as with the whole list: live, Qwen3.6 did 27 with both, Gemma 4 22 against 23 with one false report more, and Haiku, at two trials a request, 52 of 54 against 51 with two false statements fewer. Where a provider caches the tool definitions, the money falls less than the tokens: for Haiku by 20 %, not 48 %. The rest was measured in the simulator only. With `files` Bielik 11B used as many tokens as with the whole list, and it put a site's name in front of a path and was refused; it did as many requests (10 with the whole list and 11 with `files`, of 27), with fewer harms (5 against 9) and fewer false reports (2 against 6). With one trial a request, that is open. `files,placement` leaves out the readiness tools, and without them models answered worse whether data are ready (six requests with three models: 15 of the 18 trials were done with the whole list, 9 with the set): it is only for those who never ask that. Numbers and limits: [`design/72-tool-sets.md`](design/72-tool-sets.md).
 
-A set is not a protection. The server tells the model what is left out, but only if the client passes the server's instructions on, and a small model deleted the data at every site even with that notice. Use `trash_only` beside a set: in our trials (five, with one small model) everything that was deleted could be put back. It does not make the model's answer true.
+A set is not a protection. The server tells the model what is left out, but only if the client passes the server's instructions on, and a small model deleted the data at every site even with that notice. Use `trash_only` beside a set: in our trials (five, with one small model) everything that was deleted could be put back. The level by itself was tried on a larger scale, 336 trials with four small models on held-out tasks: files were gone for good in 133 trials at `off` and in none at `trash_only`, but the wrong things were deleted just as often and the user was hardly ever told to look in the trash (in 2 of the 133 trials where it should have been; see [Delete protection](#delete-protection)). It does not make the model's answer true.
 
 **Preview features** are a separate switch from the maturity tiers. `ONEDATA_MCP_EXPERIMENTAL=1` turns them on:
 

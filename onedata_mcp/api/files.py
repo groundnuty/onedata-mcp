@@ -1203,6 +1203,14 @@ def _counted(n: int, one: str, several: str) -> str:
     return f"{n} {one if n == 1 else several}"
 
 
+# What an `only` listing leaves out: type, one, several. "Regular files among them: 3" of 4 entries
+# was read as "the folder has no subdirectories".
+_NOT_LISTED: dict[Only, tuple[str, str, str]] = {
+    "files": ("DIR", "directory", "directories"),
+    "directories": ("REG", "regular file", "regular files"),
+}
+
+
 def _only_note(only: Only, kinds: Counter[Any], shown: int, whole: bool) -> str:
     """What an `only` answer holds, in words: how much of the directory was read, how many
     entries of the type are among what was read, and what is not listed or not read."""
@@ -1224,6 +1232,12 @@ def _only_note(only: Only, kinds: Counter[Any], shown: int, whole: bool) -> str:
             f"Only the first {shown} are listed (`limit`); list without `only` to page through "
             "them all."
         )
+    other, one, several = _NOT_LISTED[only]
+    # not where `_files_below` says it: whole, only directories there, files asked for
+    if kinds[other] and (count or not whole or only == "directories"):
+        hidden = _counted(kinds[other], one, several)
+        where = "in this directory" if whole else "among the entries read"
+        sentences.append(f"Also {where}, not listed here: {hidden}.")
     if links := kinds["SYMLNK"]:
         sentences.append(
             f"Symbolic links, counted neither as directories nor as regular files: {links}."

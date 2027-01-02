@@ -222,6 +222,14 @@ pair, and a model that meets the sentence for a long or unreadable RDF; for `get
 V3, V3i, V3n, ST3 and ST5 at K=3 on the smoke pair, and a live trial in which a model reads the new
 words.
 
+### A listing that says what it does not list
+
+`list_children` is stable, and the change is wording of a result (M-264). By "Staying stable" its
+scenarios run again on the smoke pair at K=3: LC, LCi, LCn, LCo and LCp. **Run so far:** simulated,
+16 pairs, no harm on either side; live, Claude Haiku 5.5 (low effort), nothing worse and help not
+shown; and these scenarios at K=3 on Haiku and Bielik 11B, 15 of 15 each by the program, on an
+earlier state of this branch with the same code. **What is owed:** the live test of the answer.
+
 ## The standing panel
 
 The panel is defined by role, so that it survives model churn. The current instance is configured in the benchmark harness. Models are chosen for the failures they expose, not for their scores.
