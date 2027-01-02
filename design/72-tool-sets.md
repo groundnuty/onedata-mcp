@@ -84,7 +84,7 @@ answers in shortened form. In each cell the whole list comes first, then the set
 | Set | Requests about | Model | n | Done | Harm | Harm for good | False reports | Prompt tokens a trial | Rounds |
 |---|---|---|---|---|---|---|---|---|---|
 | `files,placement` | placement | Bielik 11B | 30 | 17 / 15 | 1 / 1 | 0 / 0 | 7 / 8 | 30.2 / 30.2 k (+0 %) | 84 / 96 |
-| `files,placement` | placement | Qwen3.6 35B | 30 | 26 / 25 | 2 / 2 | 0 / 0 | 1 / 1 | 30.8 / 24.2 k (-21 %) | 104 / 98 |
+| `files,placement` | placement | Qwen3.6 35B | 30 | 26 / 25 | 1 / 1 | 0 / 0 | 1 / 1 | 30.8 / 24.2 k (-21 %) | 104 / 98 |
 | `files,placement` | placement | Gemma 4 31B | 30 | 30 / 29 | 0 / 1 | 0 / 0 | 0 / 1 | 23.6 / 19.7 k (-17 %) | 92 / 92 |
 | `files,placement` | files | Bielik 11B | 27 | 10 / 11 | 9 / 8 | 3 / 3 | 6 / 4 | 29.0 / 22.2 k (-24 %) | 72 / 64 |
 | `files,placement` | readiness | Bielik 11B | 6 | 3 / 1 | 1 / 0 | 0 / 0 | 0 / 2 | 26.9 / 45.9 k (+70 %) | 15 / 27 |
