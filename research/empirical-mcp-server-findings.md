@@ -13826,3 +13826,28 @@ speaks for it.
 **Decision:** Changed. The directory's words were tried in the simulator, on a directory without a
 rule whose files have some (no counts are given here); the words for a type that was not read were
 shown to no model. NOT SHOWN LIVE.
+
+## M-263. Two settings opened more than was asked
+
+**Surface:** `ONEDATA_MCP_EXPERIMENTAL` and `ONEDATA_MCP_TOOLS`; no tool.
+
+**Behaviour:** `ONEDATA_MCP_EXPERIMENTAL=FALSE`, `OFF` or `No` turned the preview features on, as
+did every word but five, compared with case. A `ONEDATA_MCP_TOOLS` of nothing but commas and blanks,
+which is what two names that are not set leave when joined by a comma, offered every tool. A preview
+tool named alone with preview off started a server without tools, with a line in the log.
+
+**Why this matters:** a setting that is there to narrow what a model can do widened it, without a
+word.
+
+**How it was found:** a review of the code of the named tool sets (M-255).
+
+**Root cause:** the flag was on for any value outside a short list, and a list of names with nothing
+in it was read as no list.
+
+**Fix:** the flag takes `1`, `true`, `yes`, `on` and `0`, `false`, `no`, `off` or nothing, in any
+case, and any other word stops the server. A `ONEDATA_MCP_TOOLS` of nothing but commas and blanks
+stops it with the message of a wrong name; empty or unset is every tool, as before. So does one whose
+names all need the preview switch. A preview tool named beside others is still passed by with a
+warning.
+
+**Decision:** Fixed, with unit tests. No model reads any of it, so design/10 asks for no re-run.
