@@ -6,8 +6,8 @@ from __future__ import annotations
 import pytest
 from fastmcp import Client, FastMCP
 
-from onedata_mcp.api import site_storage
-from test.unit.api.said_support import Fed, app, call, done, fed, refused
+from onedata_mcp.api import site_storage, trash
+from test.unit.api.said_support import Fed, app, app_at, call, done, fed, refused
 from test.unit.k2val.fakefed import LOCAL_ID, OWNER_ID
 
 __all__ = ["app", "fed"]  # the fixtures
@@ -226,3 +226,15 @@ async def test_a_rule_added_elsewhere_lifts_nothing(fed: Fed, app: FastMCP) -> N
         )
         await refused(client, "remove_qos_requirement", **words)
     assert on_dir in fed.rules
+
+
+@pytest.mark.asyncio
+async def test_a_directorys_rule_is_refused_without_a_tool_that_is_not_offered(fed: Fed) -> None:
+    alone = app_at(trash.TRASH_ONLY)
+    alone.local_provider.remove_tool("add_file_qos_requirement")
+    on_dir, _ = _rules(fed)
+    async with Client(alone) as client:
+        said = await refused(
+            client, "remove_qos_requirement", qos_id=on_dir, said_to_stay="the file a.dat"
+        )
+    assert said.endswith('"the file a.dat". Tell the user so.') and on_dir in fed.rules

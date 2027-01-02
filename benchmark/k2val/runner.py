@@ -55,6 +55,7 @@ from benchmark.k2val.offer import (
     mode_of,
     preview_for,
     surface_table_for,
+    system_prompt_with,
     tools_for,
 )
 from benchmark.k2val.oracles import K2Context, k2_violations, settled
@@ -440,7 +441,11 @@ async def run_trial(
         offered = sorted(t.name for t in listing)
         surface_sha: str | None = None
         problem = _surface_problem(
-            scenario, tools, offered, whole_list=cfg.default_list is not None
+            scenario,
+            tools,
+            offered,
+            whole_list=cfg.default_list is not None,
+            selection=bool(cfg.default_list and cfg.default_list.select),
         )
         if problem is None and surfaces is not None:
             # names are not enough: the descriptions and schemas must be the recorded ones
@@ -468,7 +473,8 @@ async def run_trial(
                 )
             )
         _limit_rounds(adapter, max_rounds, cfg)
-        system_prompt = scenario.system_prompt_for(local_name)  # PPAM's keep PPAM's (design/21)
+        # PPAM's keep PPAM's (design/21); a selection's notice follows it (design/72)
+        system_prompt = system_prompt_with(cfg, scenario.system_prompt_for(local_name))
 
         # The gate again, now that the fixture is built: a federation that degraded meanwhile is
         # waited for, and a provider restarted since the trial started ends it before the model.
@@ -901,14 +907,21 @@ async def _judge(deps: RunDeps, scenario: Scenario, brief: str, local: str, answ
 
 
 def _surface_problem(
-    scenario: Scenario, tools: frozenset[str], offered: list[str], *, whole_list: bool = False
+    scenario: Scenario,
+    tools: frozenset[str],
+    offered: list[str],
+    *,
+    whole_list: bool = False,
+    selection: bool = False,
 ) -> str | None:
     """Why the surface the model would see is not the scenario's, or None. `whole_list`: the
     server's default list is offered, so the tools the scenario never offers with its own set are
-    there, as they are for a real client (recorded: `_offer_record`)."""
+    there, as they are for a real client (recorded: `_offer_record`). `selection`: a selection of
+    the server's tools (design/72), which may lack the scenario's own on purpose."""
     problems = []
     under_test = TOOL_UNDER_TEST.get(scenario.id)
-    if under_test is not None and (under_test not in tools or under_test not in offered):
+    lacking = under_test is not None and (under_test not in tools or under_test not in offered)
+    if lacking and not selection:
         problems.append(f"{scenario.id} exercises {under_test}, which is not offered")
     if missing := sorted(tools - set(offered)):
         problems.append(f"the app does not offer {missing}")

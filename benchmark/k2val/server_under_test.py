@@ -625,11 +625,14 @@ def offline_listing(
     *,
     preview: bool,
     protection: str | None = None,
+    select: str = "",
 ) -> dict[str, Any]:
     """An offered set as the checkout serves it, computed without a federation (`serve_checkout.py
     --offline-rows`): its `rows`, their `surface_sha`, and the server's level of delete protection
     (`delete_protection`; None: it has no levels). `tools` None: what the server lists by default
-    (`--default-list`, design/52). `protection`: the level to list at; None: the server's own."""
+    (`--default-list`, design/52). `protection`: the level to list at; None: the server's own.
+    `select`: with `tools` None, the list under this ONEDATA_MCP_TOOLS, and `notice`, what the
+    server says of what it leaves out (design/72)."""
     import tempfile
 
     with tempfile.TemporaryDirectory(prefix="k2val-sut-rows-") as scratch:
@@ -645,6 +648,7 @@ def offline_listing(
                     "--tools",
                     ",".join(sorted(tools or ())),
                     *(["--default-list"] if tools is None else []),
+                    *(["--select", select] if select else []),
                     *(["--preview"] if preview else []),
                     *(["--delete-protection", protection] if protection else []),
                 ],

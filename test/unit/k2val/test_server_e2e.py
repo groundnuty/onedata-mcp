@@ -182,12 +182,24 @@ async def test_the_server_stops_when_the_trial_fails_or_is_cancelled(tmp_path) -
 
 
 @pytest.mark.asyncio
-async def test_a_set_the_server_does_not_serve_exits_3_and_publishes_nothing(tmp_path) -> None:
-    server = _checkout_server(tmp_path, {"list_user_spaces", "no_such_tool"}, preview=False)
-    with pytest.raises(McpHttpError, match=r"status 3\)"):
+@pytest.mark.parametrize(
+    ("name", "status", "said"),
+    [
+        # a preview tool without the flag is warned about and left out, and the shim misses it
+        ("get_file_id", 3, "not the offered set"),
+        # a name that is no tool stops the server itself (design/72)
+        ("no_such_tool", 1, "neither is: no_such_tool"),
+    ],
+    ids=["not served", "no tool"],
+)
+async def test_a_set_the_server_does_not_serve_publishes_nothing(
+    tmp_path, name: str, status: int, said: str
+) -> None:
+    server = _checkout_server(tmp_path, {"list_user_spaces", name}, preview=False)
+    with pytest.raises(McpHttpError, match=rf"status {status}\)"):
         await server.__aenter__()
     assert server.info() is None  # nothing published: the harness never got a port
-    assert "not the offered set" in (server.scratch / "mcp-server.log").read_text()
+    assert said in (server.scratch / "mcp-server.log").read_text()
 
 
 def _planted(tmp_path: Path) -> tuple[Path, Path]:

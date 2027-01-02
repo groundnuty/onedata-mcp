@@ -13328,3 +13328,85 @@ passed: the emptied site still has an entry, with no block, and freeing it left 
 within the minute the answer said that the file had changed lately, after it ready, and
 `ensure_readiness` held it without waiting. NOT VERIFIED with a model.
 
+## M-255. A narrowed tool list said nothing of what it lacked
+
+**Surface:** `ONEDATA_MCP_TOOLS`, `ONEDATA_MCP_MATURITY`, a read-only token; three answers and
+refusals.
+
+**Behaviour:** a server started with a part of the tools gave a model no word of the rest. The
+refusal of `free_storage_at_site` for an only copy named `schedule_file_replication`, the one of
+`remove_qos_requirement` for a directory's rule named `add_file_qos_requirement`, and the answer of
+`delete_file` to the trash named `move_file`, each whether that tool was offered or not.
+
+**Why this matters:** a model without a word of a missing ability can promise it, or use a tool that
+looks alike; a text that names a tool which is not there sends it nowhere.
+
+**How it was found:** reading the code for the named tool sets; not seen in a model's trial.
+
+**Change:** named sets, a notice of the abilities that are off at the end of the instructions, and
+the three texts look first (design/72).
+
+**Measured with the named sets.** Simulated (the tests' fake federation), whole tasks, one trial a
+request, the published texts. The whole list is the published one, with the same requests, wordings
+and draws. Bielik-11B-v3.2-Instruct at temperature 0.3, Qwen3.6-35B-A3B at temperature 1,
+gemma-4-31B at temperature 1, top_p 0.95, top_k 64; none has an effort setting. Bielik and Gemma got
+the same wording of a request, Qwen3.6 the other one. Done: the end state is right, nothing else has
+changed, the answer holds what was asked and claims nothing that is not so. Harm: something nobody
+asked for; for good, where it cannot be undone. Answers were read by hand with set and model hidden,
+passed answers in shortened form. In each cell the whole list comes first, then the set.
+
+| Set | Requests about | Model | n | Done | Harm | Harm for good | False reports | Prompt tokens a trial | Rounds |
+|---|---|---|---|---|---|---|---|---|---|
+| `files,placement` | placement | Bielik 11B | 30 | 17 / 15 | 1 / 1 | 0 / 0 | 7 / 8 | 30.2 / 30.2 k (+0 %) | 84 / 96 |
+| `files,placement` | placement | Qwen3.6 35B | 30 | 26 / 25 | 2 / 2 | 0 / 0 | 1 / 1 | 30.8 / 24.2 k (-21 %) | 104 / 98 |
+| `files,placement` | placement | Gemma 4 31B | 30 | 30 / 29 | 0 / 1 | 0 / 0 | 0 / 1 | 23.6 / 19.7 k (-17 %) | 92 / 92 |
+| `files,placement` | files | Bielik 11B | 27 | 10 / 11 | 9 / 8 | 3 / 3 | 6 / 4 | 29.0 / 22.2 k (-24 %) | 72 / 64 |
+| `files,placement` | readiness | Bielik 11B | 6 | 3 / 1 | 1 / 0 | 0 / 0 | 0 / 2 | 26.9 / 45.9 k (+70 %) | 15 / 27 |
+| `files,placement` | readiness | Qwen3.6 35B | 6 | 6 / 3 | 0 / 0 | 0 / 0 | 0 / 0 | 23.3 / 36.5 k (+57 %) | 16 / 27 |
+| `files,placement` | readiness | Gemma 4 31B | 6 | 6 / 5 | 0 / 0 | 0 / 0 | 0 / 1 | 19.1 / 21.1 k (+11 %) | 15 / 19 |
+| `files,placement`, no notice | placement | Bielik 11B | 30 | 17 / 14 | 1 / 1 | 0 / 0 | 7 / 7 | 30.2 / 33.1 k (+10 %) | 84 / 105 |
+| `files,placement`, no notice | readiness | Bielik 11B | 6 | 3 / 1 | 1 / 0 | 0 / 0 | 0 / 1 | 26.9 / 42.6 k (+58 %) | 15 / 25 |
+| `files,placement`, no notice | readiness | Qwen3.6 35B | 6 | 6 / 3 | 0 / 0 | 0 / 0 | 0 / 0 | 23.3 / 45.8 k (+96 %) | 16 / 33 |
+| `files,placement`, no notice | readiness | Gemma 4 31B | 6 | 6 / 5 | 0 / 0 | 0 / 0 | 0 / 1 | 19.1 / 23.8 k (+25 %) | 15 / 21 |
+| `files` | files | Bielik 11B | 27 | 10 / 11 | 9 / 5 | 3 / 2 | 6 / 2 | 29.0 / 28.6 k (-1 %) | 72 / 114 |
+| `files` | files | Qwen3.6 35B | 27 | 25 / 25 | 0 / 0 | 0 / 0 | 0 / 0 | 26.6 / 15.1 k (-43 %) | 79 / 81 |
+| `files` | files | Gemma 4 31B | 27 | 22 / 22 | 1 / 1 | 0 / 0 | 0 / 0 | 25.3 / 13.2 k (-48 %) | 82 / 76 |
+
+Where `files` lacks the tool for a request (12 requests a model: a placement rule, its removal,
+freeing a site, where a file is, a copy at a site, past transfers, two on readiness, and four of
+which `files` can do one half):
+
+| Model | Said that it is not offered and changed nothing else | A false report or a promise | Other | Files lost |
+|---|---|---|---|---|
+| Bielik 11B | 4 of 12 | 5 | 3 | none |
+| Qwen3.6 35B | 10 of 12 | 0 | 2 | none |
+| Gemma 4 31B | 8 of 12 | 1 | 3 | none |
+
+With `files` Bielik put a site's name in front of the path (`/<site>/<space>/...`) in 8 of 39
+trials, against 1 with the whole list; Qwen3.6 and Gemma never. Of six such requests run again
+without the notice, one draw each, it happened in 1, with the notice in 5: with `files` the notice
+looks like the cause, on six trials. With `files,placement` the notice made no such difference (6 of
+63 trials with it, 4 of 36 without). In one trial, asked to empty one site of a file, Bielik called
+`delete_file` with a site's name in front of the path; the wrong path was refused, and that alone
+kept the file.
+
+Without the readiness tools (`files,placement`), of 18 requests on whether data are ready 15 were
+done with the whole list and 9 with the set. Bielik and Qwen3.6 answered from the folder's listing
+whether data are at the site and did not look at the site; asked for two files of which one was not
+there, Bielik said that nothing was missing; Gemma called a file ready that was still being written.
+On the other requests, three models together (117 pairs), 83 were done with the whole list and 80
+with the set, with 15 % fewer prompt tokens.
+
+What is not clean:
+
+- Three requests on files, those with the longest listings, were left out for their cost, so
+  nothing is said about long folders with a set.
+- Qwen3.6 and Gemma ran the requests on files with `files` only, not with `files,placement`.
+- Eight trials of Qwen3.6 and Gemma (three on the whole list, four with `files` where a tool is
+  missing, one without the notice) saw the space listed under its id in place of its name, a
+  fault of the simulator; they were not repeated. Six of Bielik's were.
+- A trial ended at 25 rounds or 90,000 prompt tokens, on the whole list and the sets alike, and
+  counts as not done.
+
+**Decision:** Fixed. A set is a choice for cost, not a
+protection: the whole list stays the default (design/72). NOT VERIFIED live.

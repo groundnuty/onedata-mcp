@@ -141,7 +141,7 @@ async def free_storage_at_site(
             "Make the call for a part of them, one subdirectory or file at a time."
         ) from None
     there = [c for c in copies if c.bytes or here.id in c.unread]
-    _refuse_a_loss(there, copies, path, here, directory=kind == "DIR")
+    await _refuse_a_loss(there, copies, path, here, directory=kind == "DIR")
     if not there:
         return _nothing_there(copies, here, directory=kind == "DIR")
 
@@ -314,7 +314,7 @@ async def _copies(files: Iterable[_File], here: _Site) -> list[_Copy]:
     return list(await asyncio.gather(*map(one, files)))
 
 
-def _refuse_a_loss(
+async def _refuse_a_loss(
     there: Sequence[_Copy], copies: Sequence[_Copy], path: str, here: _Site, *, directory: bool
 ) -> None:
     """Refuse the whole call when one of the files would be lost, or that cannot be told."""
@@ -347,7 +347,8 @@ def _refuse_a_loss(
     them, they = ("them", "They") if len(alone) > 1 else ("it", "It")
     target = here.others[0] if here.others else None
     move = ""
-    if target and len(here.others) == 1:
+    one = len(here.others) == 1
+    if target and one and await tool_call.offers("schedule_file_replication"):
         quoted = lost_writes.quoted
         move = (
             f" If they want the data at {target} instead, copy {them} there first, "

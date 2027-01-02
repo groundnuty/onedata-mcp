@@ -126,18 +126,41 @@ A file counts as ready only when this provider holds all of it, and either anoth
 
 ## Choosing which tools to expose
 
-The settings below only hide tools: none changes how a tool behaves or what it says to the model. They combine; for example, a read-only token plus `ONEDATA_MCP_MATURITY=stable` exposes the stable tools that do not write.
+The settings below choose which tools there are: none changes how a tool behaves. They combine; for example, a read-only token plus `ONEDATA_MCP_MATURITY=stable` exposes the stable tools that do not write.
 
 | Setting | Effect |
 |---|---|
 | `ONEDATA_MCP_MATURITY` | Comma-separated tiers to expose: `stable` or `stable,experimental`. Unset exposes all tools. |
-| `ONEDATA_MCP_TOOLS` | Comma-separated explicit list of tool names. Takes precedence over `ONEDATA_MCP_MATURITY`; unknown names are ignored with a warning. |
+| `ONEDATA_MCP_TOOLS` | Comma-separated names of tools and of sets (below), mixed. Takes precedence over `ONEDATA_MCP_MATURITY`; a name that is neither stops the server. |
 | A read-only Onedata token | A Oneprovider token with the `data.readonly` caveat hides the 11 `W` tools automatically. |
 
 ```bash
 # Only the stable tools:
 ONEDATA_MCP_MATURITY=stable uv run onedata-mcp
+
+# The tools for files and metadata only:
+ONEDATA_MCP_TOOLS=files uv run onedata-mcp
+
+# The same and one more:
+ONEDATA_MCP_TOOLS=files,get_file_distribution uv run onedata-mcp
 ```
+
+Tool definitions take room in what a model reads, in many clients in every request, so a server that offers only what its work needs can be cheaper to use. Four sets have names; a fifth, `all`, is every tool, which is also the default.
+
+| Set | Tools |
+|---|---|
+| `files` | 13, for files and their metadata: find, read, create, change, copy, move and delete them |
+| `placement` | 10, for where data are stored: sites, distribution, transfers, placement rules, freeing a site's storage. It finds no files: the paths come from the user, or add `files` |
+| `readiness` | 2: `check_readiness` and `ensure_readiness`. It finds no files either: the data come from the user, or add `files` |
+| `reading` | 14: every tool that changes nothing |
+
+`placement` and `readiness` alone find no files.
+
+Every tool is in exactly one of `files`, `placement` and `readiness`. When the tools of a whole kind of work are left out (by this setting, by the maturity tiers or by a read-only token), the server's instructions end with two sentences: which abilities are off, by kind, and that the model is to say so and to do nothing else in their place. The sets' sizes, and what has been tried with them, are in [`design/72-tool-sets.md`](design/72-tool-sets.md).
+
+**Which to choose.** The whole list is the default and stays the best choice for most. `files` is for work with files and metadata only: with Qwen3.6 35B and Gemma 4 31B it took about half the prompt tokens (43 and 48 % fewer), and as many requests were done as with the whole list. Bielik 11B saved nothing with it and now and then put a site's name in front of a path, so it keeps the whole list. `files,placement` leaves out the readiness tools, and without them models answered worse whether data are ready (15 of 18 requests done became 9): it is only for those who never ask that. All of this was measured in a simulator, not live ([`design/72-tool-sets.md`](design/72-tool-sets.md)).
+
+A set is not a protection. The server tells the model what is left out, but only if the client passes the server's instructions on, and a small model deleted the data at every site even with that notice. Use `trash_only` beside a set: in our trials everything that was deleted could be put back. It does not make the model's answer true.
 
 **Preview features** are a separate switch from the maturity tiers. `ONEDATA_MCP_EXPERIMENTAL=1` turns them on:
 

@@ -678,3 +678,18 @@ async def test_delete_file_says_that_it_acts_at_every_site(
         "Delete a given file or directory (recursively) by id or path: every copy of it, at every "
         f"site. {then}"
     )
+
+
+@pytest.mark.asyncio
+async def test_the_only_complete_copy_is_refused_without_a_tool_that_is_not_offered(
+    fed: Fed, app: FastMCP
+) -> None:
+    app.local_provider.remove_tool("schedule_file_replication")
+    path = fed.file("a.dat", there=0)
+    is_error, said = await _free(app, path)
+    assert is_error and not fed.posts
+    assert (
+        "It must first be copied to another site (nordic-marine-dc); then make this call again."
+        in said
+    )
+    assert "schedule_file_replication" not in said

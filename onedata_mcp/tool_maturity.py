@@ -2,7 +2,8 @@
 
 **Model-invisible.** None of this appears in the tool descriptions the LLM
 reads. It records each tool's maturity and drives which tools the server
-exposes at launch (``ONEDATA_MCP_MATURITY`` / ``ONEDATA_MCP_TOOLS``).
+exposes at launch (``ONEDATA_MCP_MATURITY`` / ``ONEDATA_MCP_TOOLS``; the sets that the
+latter takes by name are in ``tool_sets``).
 
 Two axes:
 
@@ -33,6 +34,8 @@ from __future__ import annotations
 import logging
 import os
 from contextvars import ContextVar
+
+from onedata_mcp.tool_sets import SETS
 
 logger = logging.getLogger(__name__)
 
@@ -175,23 +178,28 @@ def _parse_csv_env(name: str) -> set[str]:
 def selected_tools(registered: frozenset[str] = ALL_KNOWN) -> set[str] | None:
     """Names to KEEP given the launch env, or ``None`` to keep all.
 
-    Precedence: ``ONEDATA_MCP_TOOLS`` (explicit allowlist) wins over
+    Precedence: ``ONEDATA_MCP_TOOLS`` (names of tools and of sets, ``tool_sets.SETS``) wins over
     ``ONEDATA_MCP_MATURITY`` (tier filter); with neither set, all tools stay.
-    Explicit names not present in ``registered`` are warned about and ignored.
+    A name that is neither a tool nor a set stops the server (ValueError). A tool that is named
+    and not present in ``registered`` (its flag is off) is warned about and ignored.
     Unknown maturity tiers are warned about and ignored (an all-unknown tier
     string keeps everything, failing safe/open rather than hiding the surface).
     """
 
     explicit = _parse_csv_env(TOOLS_ENV)
     if explicit:
-        unknown = explicit - registered
-        if unknown:
+        if wrong := sorted(explicit - ALL_KNOWN - FLAG_GATED - SETS.keys()):
+            raise ValueError(
+                f"{TOOLS_ENV} takes names of tools and of sets ({', '.join(SETS)}); "
+                f"neither is: {', '.join(wrong)}."
+            )
+        if unregistered := explicit - SETS.keys() - registered:
             logger.warning(
                 "%s names not registered (ignored): %s",
                 TOOLS_ENV,
-                ", ".join(sorted(unknown)),
+                ", ".join(sorted(unregistered)),
             )
-        return explicit & registered
+        return set().union(*(SETS.get(name, {name}) for name in explicit)) & registered
 
     tiers = _parse_csv_env(MATURITY_ENV)
     if tiers:

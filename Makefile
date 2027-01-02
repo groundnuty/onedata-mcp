@@ -104,6 +104,8 @@ help:
 	@echo "                       run by its own .venv (K2VAL_SERVER_PYTHON=<python> overrides; design/21)"
 	@echo "      make k2val ... K2VAL_OFFER=all   every scenario offers what the server lists by default"
 	@echo "                       (its stable tools), not its own set (design/52; k2val-scan takes it too)"
+	@echo "      make k2val ... K2VAL_OFFER=files,placement   the server's list under that ONEDATA_MCP_TOOLS"
+	@echo "                       (sets and tool names), with its notice of what is off (design/72)"
 	@echo "      make k2val ... K2VAL_DELETE_PROTECTION=off|trash|trash_only   the server's level of delete"
 	@echo "                       protection (design/69; default: the server's own; k2val-scan too)"
 	@echo "    k2val-surfaces     the surface hash of each of PPAM's offered sets (PANEL=1: and the"
@@ -498,7 +500,8 @@ K2VAL_MODELS ?=
 K2VAL_SCENARIOS ?= V1..V7
 K2VAL_K ?= 3
 # The tools each scenario offers (design/52): empty or `scenario`, its own set; `all`, what the
-# server under test lists by default. A run has one mode; a CLI leg's scan is per mode.
+# server under test lists by default; names of tools and of sets, such as `files`, its list under
+# that ONEDATA_MCP_TOOLS (design/72). A run has one mode; a CLI leg's scan is per mode.
 K2VAL_OFFER ?=
 # The server's level of delete protection (design/69): off, trash or trash_only; empty, the
 # server's own default. A run has one level, its records name it, and a CLI leg's scan is per level.

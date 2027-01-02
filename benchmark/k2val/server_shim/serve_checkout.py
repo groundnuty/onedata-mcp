@@ -612,10 +612,18 @@ def reads_variable(checkout: Path, name: str) -> bool:
 def reset_instructions(main_module, checkout: Path, preview: bool) -> bool | None:
     """With `--preview`: the server's instructions back to its base text (True); False when the
     checkout does not read the flag (nothing to reset); refused when it reads the flag but has
-    no base text. None without `--preview`."""
-    if not preview:
-        return None
+    no base text. None without `--preview`.
+
+    Without `--preview` too, the base text takes the place of one that holds the notice of what a
+    selection of tools left out (design/72): a leg's instructions are the same in every mode, and
+    a run of a set gives the notice to its models itself, to those behind an API as well
+    (`offer.py`)."""
     base = getattr(main_module, "_BASE_INSTRUCTIONS", None)
+    if not preview:
+        opens = getattr(getattr(main_module, "tool_sets", None), "NOTICE_OPENS", None)
+        if isinstance(base, str) and opens and opens in str(main_module.mcp.instructions):
+            main_module.mcp.instructions = base
+        return None
     if isinstance(base, str):
         main_module.mcp.instructions = base
         return True
@@ -903,6 +911,12 @@ def _parser() -> argparse.ArgumentParser:
         help="with --offline-rows: what the server lists by default (no tool selection, no "
         "preview flag), not an offered set; --tools is then empty",
     )
+    p.add_argument(
+        "--select",
+        default="",
+        help="with --default-list: list under this ONEDATA_MCP_TOOLS (names of tools and of "
+        "sets, design/72), and print what the server says of what it leaves out",
+    )
     return p
 
 
@@ -928,7 +942,10 @@ def offline_rows(args: argparse.Namespace) -> list[dict]:
         if wanted or args.preview:
             raise ShimError("--default-list takes no --tools and no --preview")
         set_environment(dummy, [], False, protection=args.delete_protection)
-        del os.environ["ONEDATA_MCP_TOOLS"]  # no selection: the server's own list
+        if args.select:
+            os.environ["ONEDATA_MCP_TOOLS"] = args.select
+        else:
+            del os.environ["ONEDATA_MCP_TOOLS"]  # no selection: the server's own list
         main_module, _ = import_server(checkout, False)
         return asyncio.run(listing_rows(main_module.mcp))
     set_environment(dummy, wanted, args.preview, protection=args.delete_protection)
@@ -943,6 +960,16 @@ def offline_rows(args: argparse.Namespace) -> list[dict]:
     if [r["name"] for r in out] != wanted:
         raise ShimError(f"the server lists {[r['name'] for r in out]}, not {wanted}", EXIT_SURFACE)
     return out
+
+
+def left_out_notice(offered: set[str]) -> str:
+    """What the imported checkout's server says of the tools that are not among `offered`; "" when
+    none of its kinds is wholly off, and for a checkout from before design/72."""
+    try:
+        from onedata_mcp import tool_maturity, tool_sets
+    except ImportError:
+        return ""
+    return tool_sets.notice(offered, tool_maturity.registered_surface(False))
 
 
 def prepare(args: argparse.Namespace):
@@ -1014,6 +1041,8 @@ def main(argv: list[str] | None = None) -> int:
             level = args.delete_protection
             level = served_protection(level) if level else protection_level()
             listing = {"rows": rows, "surface_sha": rows_sha(rows), "delete_protection": level}
+            if args.select:
+                listing["notice"] = left_out_notice({row["name"] for row in rows})
             print(json.dumps(listing))
             return 0
         if not (args.config and args.record and args.info and args.auth_token_file):

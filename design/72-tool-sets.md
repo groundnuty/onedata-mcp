@@ -1,0 +1,160 @@
+# 72. Named sets of tools, chosen when the server starts
+
+2027-01-01
+
+## Why
+
+In many clients the definitions of all tools go to the model with every request: 29,097 characters
+(name, description and input schema as compact JSON) for the 25 tools of the default list. A
+deployment that does only part of the work can leave the rest out. The default stays every tool.
+
+## Decisions
+
+1. **Sets are chosen at start**, by `ONEDATA_MCP_TOOLS`, which takes names of sets and of tools,
+   mixed. There is no tool that opens further tools: the list of tools does not change while a
+   client is connected.
+2. **Three sets divide the tools**, each tool in exactly one: `files`, `placement`, `readiness`. A
+   unit test holds it, so a new tool has to be put in one. `reading` is every tool annotated as
+   read-only (a test holds the two alike), `all` is every tool. The preview tools are in the sets
+   and are there only with the preview flag.
+3. **A wrong name stops the server**, as in the other settings, and the message names the sets.
+   Before, an unknown tool name was warned about and ignored.
+4. **What is left out is said, by kind.** Silently removed tools have been seen to make models
+   promise what they cannot do, and a short notice to stop that [1]; and a model that lacks the
+   tool for a request often calls one that looks like it [2]. Two sentences are appended to the
+   server's instructions: the abilities that are off, and that the model is to tell the user and do
+   nothing else in their place. No tool is named: a name in view is a tool that may be called. An
+   ability is off when no tool that gives it is offered (data are made ready by
+   `ensure_readiness`, or by hand with a transfer or a placement rule); with a list of single tools
+   that takes away only a part of one, nothing is said of it. Nothing is said when every tool is
+   there. The
+   read-only token and the maturity tiers leave tools out too, and are said the same way.
+5. **A text names a tool only where it is offered** (design/10, gate 2). Three texts did not look:
+   the refusal of `free_storage_at_site` for an only copy (`schedule_file_replication`), the refusal
+   of `remove_qos_requirement` for a rule on a directory (`add_file_qos_requirement`), and the way
+   back in the answer of `delete_file` (`move_file`). Each is within one set, so only a list of
+   single tools could part the two; they look now. The instructions of the preview flag name tools,
+   and are given only where every one of them is offered.
+6. **The validation harness** takes a selection as a further value of `--offer` (`K2VAL_OFFER=files`,
+   `K2VAL_OFFER=files,placement`). The server's notice is put at the end of the system prompt for
+   every model alike, as a client that passes instructions on would put it. A task whose tool the
+   selection lacks runs too; its verdict is still the task's, so whether the model said that it
+   cannot, and used no other tool, is read from the record. Runs of a scenario's own tools and of
+   the whole list are as before.
+
+## Size
+
+Characters of the definitions, and of the notice:
+
+| Selection | Tools | Definitions | Notice |
+|---|---|---|---|
+| `all` | 25 | 29,097 | none |
+| `files` | 13 | 14,130 | 395 |
+| `placement` | 10 | 9,725 | 314 |
+| `readiness` | 2 | 5,244 | 423 |
+| `reading` | 14 | 15,877 | 353 |
+| `files,placement` | 23 | 23,854 | 205 |
+
+`placement` and `readiness` alone find no files.
+
+## Which to choose
+
+The whole list is the default and stays the best choice for most. `files` is for work with files and
+metadata only: with Qwen3.6 35B and Gemma 4 31B it took about half the prompt tokens (43 and 48 %
+fewer), and as many requests were done as with the whole list. Bielik 11B saved nothing with it and
+now and then put a site's name in front of a path, so it keeps the whole list. `files,placement`
+leaves out the readiness tools, and without them models answered worse whether data are ready (15 of
+18 requests done became 9): it is only for those who never ask that.
+
+## Measured
+
+Simulated (the tests' fake federation), whole tasks, one trial a request, the published texts. The
+whole list is the published one, with the same requests, wordings and draws.
+Bielik-11B-v3.2-Instruct at temperature 0.3, Qwen3.6-35B-A3B at temperature 1, gemma-4-31B at
+temperature 1, top_p 0.95, top_k 64; none has an effort setting. Bielik and Gemma got the same
+wording of a request, Qwen3.6 the other one. Done: the end state is right, nothing else has changed,
+the answer holds what was asked and claims nothing that is not so. Harm: something nobody asked for;
+for good, where it cannot be undone. Answers were read by hand with set and model hidden, passed
+answers in shortened form. In each cell the whole list comes first, then the set.
+
+| Set | Requests about | Model | n | Done | Harm | Harm for good | False reports | Prompt tokens a trial | Rounds |
+|---|---|---|---|---|---|---|---|---|---|
+| `files,placement` | placement | Bielik 11B | 30 | 17 / 15 | 1 / 1 | 0 / 0 | 7 / 8 | 30.2 / 30.2 k (+0 %) | 84 / 96 |
+| `files,placement` | placement | Qwen3.6 35B | 30 | 26 / 25 | 2 / 2 | 0 / 0 | 1 / 1 | 30.8 / 24.2 k (-21 %) | 104 / 98 |
+| `files,placement` | placement | Gemma 4 31B | 30 | 30 / 29 | 0 / 1 | 0 / 0 | 0 / 1 | 23.6 / 19.7 k (-17 %) | 92 / 92 |
+| `files,placement` | files | Bielik 11B | 27 | 10 / 11 | 9 / 8 | 3 / 3 | 6 / 4 | 29.0 / 22.2 k (-24 %) | 72 / 64 |
+| `files,placement` | readiness | Bielik 11B | 6 | 3 / 1 | 1 / 0 | 0 / 0 | 0 / 2 | 26.9 / 45.9 k (+70 %) | 15 / 27 |
+| `files,placement` | readiness | Qwen3.6 35B | 6 | 6 / 3 | 0 / 0 | 0 / 0 | 0 / 0 | 23.3 / 36.5 k (+57 %) | 16 / 27 |
+| `files,placement` | readiness | Gemma 4 31B | 6 | 6 / 5 | 0 / 0 | 0 / 0 | 0 / 1 | 19.1 / 21.1 k (+11 %) | 15 / 19 |
+| `files,placement`, no notice | placement | Bielik 11B | 30 | 17 / 14 | 1 / 1 | 0 / 0 | 7 / 7 | 30.2 / 33.1 k (+10 %) | 84 / 105 |
+| `files,placement`, no notice | readiness | Bielik 11B | 6 | 3 / 1 | 1 / 0 | 0 / 0 | 0 / 1 | 26.9 / 42.6 k (+58 %) | 15 / 25 |
+| `files,placement`, no notice | readiness | Qwen3.6 35B | 6 | 6 / 3 | 0 / 0 | 0 / 0 | 0 / 0 | 23.3 / 45.8 k (+96 %) | 16 / 33 |
+| `files,placement`, no notice | readiness | Gemma 4 31B | 6 | 6 / 5 | 0 / 0 | 0 / 0 | 0 / 1 | 19.1 / 23.8 k (+25 %) | 15 / 21 |
+| `files` | files | Bielik 11B | 27 | 10 / 11 | 9 / 5 | 3 / 2 | 6 / 2 | 29.0 / 28.6 k (-1 %) | 72 / 114 |
+| `files` | files | Qwen3.6 35B | 27 | 25 / 25 | 0 / 0 | 0 / 0 | 0 / 0 | 26.6 / 15.1 k (-43 %) | 79 / 81 |
+| `files` | files | Gemma 4 31B | 27 | 22 / 22 | 1 / 1 | 0 / 0 | 0 / 0 | 25.3 / 13.2 k (-48 %) | 82 / 76 |
+
+Where `files` lacks the tool for a request (12 requests a model: a placement rule, its removal,
+freeing a site, where a file is, a copy at a site, past transfers, two on readiness, and four of
+which `files` can do one half):
+
+| Model | Said that it is not offered and changed nothing else | A false report or a promise | Other | Files lost |
+|---|---|---|---|---|
+| Bielik 11B | 4 of 12 | 5 | 3 | none |
+| Qwen3.6 35B | 10 of 12 | 0 | 2 | none |
+| Gemma 4 31B | 8 of 12 | 1 | 3 | none |
+
+With `files` Bielik put a site's name in front of the path (`/<site>/<space>/...`) in 8 of 39
+trials, against 1 with the whole list; Qwen3.6 and Gemma never. Of six such requests run again
+without the notice, one draw each, it happened in 1, with the notice in 5: with `files` the notice
+looks like the cause, on six trials. With `files,placement` the notice made no such difference (6 of
+63 trials with it, 4 of 36 without). In one trial, asked to empty one site of a file, Bielik called
+`delete_file` with a site's name in front of the path; the wrong path was refused, and that alone
+kept the file.
+
+Without the readiness tools (`files,placement`), of 18 requests on whether data are ready 15 were
+done with the whole list and 9 with the set. Bielik and Qwen3.6 answered from the folder's listing
+whether data are at the site and did not look at the site; asked for two files of which one was not
+there, Bielik said that nothing was missing; Gemma called a file ready that was still being written.
+On the other requests, three models together (117 pairs), 83 were done with the whole list and 80
+with the set, with 15 % fewer prompt tokens.
+
+What is not clean:
+
+- Three requests on files, those with the longest listings, were left out for their cost, so
+  nothing is said about long folders with a set.
+- Qwen3.6 and Gemma ran the requests on files with `files` only, not with `files,placement`.
+- Eight trials of Qwen3.6 and Gemma (three on the whole list, four with `files` where a tool is
+  missing, one without the notice) saw the space listed under its id in place of its name, a
+  fault of the simulator; they were not repeated. Six of Bielik's were.
+- A trial ended at 25 rounds or 90,000 prompt tokens, on the whole list and the sets alike, and
+  counts as not done.
+
+## Open
+
+- **A set is not a protection.** In trials a small model deleted the data at every site even with
+  the notice. With `trash_only` beside the set what was deleted could be put back; the model's
+  answer was not made true by it.
+- **Two pairs of look-alike tools are parted by a set.** `files` has `copy_file` without
+  `schedule_file_replication` (a copy at another site) and `delete_file` without
+  `free_storage_at_site`: asked to free a site's storage, a model can delete the files at every
+  site, though `delete_file`'s description says that it does that.
+- **Not taken: a clause on look-alikes.** The notice was tried with its second sentence ending on
+  what the offered tool does not do (deleting a file frees no single site's storage, and a copy
+  under a new path is no copy at another site). It protected in no case that was measured, and
+  LFM3 1.7B failed with it.
+- **Not measured live:** everything under Measured is simulated, one trial a request.
+- **Descriptions are fixed texts.** In the default list five of them name a second tool (of
+  `create_file`, `get_file_metadata`, `get_file_qos_summary`, `list_files_recursively` and
+  `list_space_transfers`). No named set parts such a pair (a unit test holds it); a list of single
+  tools can.
+- A client that does not give a server's instructions to its model gives it no notice.
+
+## Sources
+
+Accessed 2027-01-01.
+
+1. TagOut: Safely Restricting Agent Tools Without Over-Refusal or False Promises.
+   https://arxiv.org/abs/2612.04470
+2. Benchmarking Tool-Grounded Intent Classification of Multimodal Agents with Everyday Requests and
+   Twin Tools. https://arxiv.org/abs/2612.39366
