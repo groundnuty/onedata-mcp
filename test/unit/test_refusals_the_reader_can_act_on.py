@@ -117,7 +117,9 @@ async def test_an_object_is_no_rdf(client: Client, fed: Fed) -> None:
     text = await refused(
         client, "set_file_metadata", file_id_or_path=FILE, metadata_type="rdf", metadata={"a": 1}
     )
-    assert text == "Nothing was changed: RDF metadata is RDF/XML, and this is JSON."
+    assert text.startswith(
+        "Nothing was changed: RDF metadata is taken as RDF/XML only, and this is not XML. "
+    )
     assert fed.sent == []
 
 

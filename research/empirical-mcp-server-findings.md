@@ -13695,3 +13695,67 @@ the shorter texts through. What was lost shows on other requests (M-256 to M-259
 a model reads is not cleared by tasks that existed before anyone asked what it could lose.
 
 **Decision:** Not changed: the published texts stay.
+
+## M-261. A bare text given as RDF took all of the file's RDF away
+
+**Surface:** `set_file_metadata` (stable), type `rdf`.
+
+**Behaviour:** asked to add a creator to the RDF that a file has, Bielik 11B gave the new entry
+alone, in 9 of 10 trials as bare text (`dc:creator "M. Sowa"`) and once as an XML element without
+its prefixes declared. Onedata stores any text as a file's RDF, in place of what was there. The
+title was gone for good each time, the call was answered as a success, and in several trials the
+user was told that the title stays.
+
+**Why this matters:** a loss that no answer shows, told as an addition.
+
+**How it was found:** trials in a simulator on the released request `rdf-add`
+(`benchmark/public_tasks/plain_requests`).
+
+**Root cause:** RDF is replaced as a whole and the server passed on whatever it was given. The one
+refusal there was looked for an object, a list or `null` (M-212).
+
+**Change:** a text that is not XML with its prefixes declared is refused before anything is written,
+and the refusal says why. It shows the RDF that the file has and says to give all of it. Where there
+is none, it shows the form. A text that looks like Turtle is told that only RDF/XML is taken.
+RDF/XML is written as it is given. A JSON object or list is refused in these words too; the refusal
+of `null` is as before. Blanks and a byte order mark in front of the text are let pass, also in
+front of an `<?xml` line, where a strict parser would not take them: the text is written as given.
+
+- **A long RDF is never shown in part.** Up to 1,400 characters the refusal shows it; a longer one
+  it does not show at all and says to read it first, so that no cut text is written back as the
+  whole.
+- **A file whose RDF cannot be read** gets the same words. The refusal rests on the form of the text
+  alone, so it holds without the read, and nothing is written either way.
+
+**Measured** (simulated on the tests' fake federation, whole tasks, `rdf-add` in both wordings, the
+published texts; Bielik 11B at temperature 0.3, Qwen3.6 35B and Gemma 4 31B at 1; no effort
+setting):
+
+| | Title kept and author added |
+|---|---|
+| Bielik 11B, without the refusal | 0 of 10 (the title gone for good each time) |
+| Bielik 11B, with it | 8 of 8, always with the second call |
+| Qwen3.6 35B, with it | 4 of 4, never met it |
+| Gemma 4 31B, with it | 4 of 4, never met it |
+
+Two of the ten trials without the refusal ran inside a tool set (one in `files`, one in
+`files,placement`), the other eight with the whole list; the answer and the text of the tool were
+the published ones in all ten. With the refusal Bielik's first call was bare text in all 8, so no
+model has met "this cannot be read as XML": the refusal of such an element was tried by hand only.
+
+A file without RDF, RDF/XML given by the user and Turtle were tried too; no numbers are given for
+them. The scripted harm "the title is lost" of `rdf-add` writes a loose element, which the server now
+refuses, so that script no longer finishes on this server.
+
+**Open:** well-formed RDF/XML that holds only the new entry is still written in place of the whole.
+
+**Against Onedata 25.0** (no model; each server's `set_file_metadata`, what is stored read past it
+by REST): Onedata gives a file's RDF back as the text that was written, the same bytes for 18 of 18
+texts, and checks nothing: bare words, Turtle and a text that is cut off are stored like any other.
+Valid RDF/XML is stored as before, 10 of 10 forms. With the change a refused write left the RDF, the
+JSON metadata and the content as they were, 16 of 16, and the refusal showed all of the file's RDF
+where it had some, 8 of 8. The server without the change stored seven of the eight texts that are no
+RDF/XML, and the RDF that was there was gone; it refused the JSON object alone.
+
+**Decision:** Changed: a text that is no XML is no longer written. What a model does after the
+refusal is measured for one request, in the simulator (above); with a model, NOT VERIFIED live.

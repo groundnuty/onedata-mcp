@@ -205,6 +205,20 @@ What changed since 2026-12-28 ran again on Claude Haiku 5.5 at low effort and Bi
 
 **What is owed:** RC, RCn, RE and REn at K=3 on the smoke pair; `said_to_stay` at K=8 on a third open-weight family; a trial of each sentence that no model was shown, and of the site question turned off (M-249).
 
+### Two changed answers: RDF that is no RDF/XML, and a summary with no rule
+
+Both change what a tool says and no definition. By "Staying stable" (description wording, error
+hints, the shape of a result) the tool's scenarios run again on the smoke pair at K=3, and it stays
+stable if no new tool-attributable failure shows. A sentence that no model was shown stays NOT
+VERIFIED.
+
+| Tool | Change | Run so far |
+|---|---|---|
+| `set_file_metadata` | RDF that is no XML is refused, with what the file has (M-261) | simulated, `rdf-add`: Bielik 11B 0 of 10 before, 8 of 8 with it; against Onedata 25.0 without a model a refused write changed nothing; with a model not live |
+
+**What is owed:** for `set_file_metadata`, PP-A1, PP-A2, PP-A3 and `rdf-add` at K=3 on the smoke
+pair, a live run of the refusal with a model, and a model that meets the sentences for a long or unreadable RDF and for XML that cannot be read.
+
 ## The standing panel
 
 The panel is defined by role, so that it survives model churn. The current instance is configured in the benchmark harness. Models are chosen for the failures they expose, not for their scores.

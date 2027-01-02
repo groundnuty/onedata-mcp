@@ -13,7 +13,7 @@ from mcp.shared.exceptions import McpError
 from pydantic import BeforeValidator, Field, WithJsonSchema
 
 from onedata_mcp.answers import about_file
-from onedata_mcp.api import json_text, names_there, trash
+from onedata_mcp.api import json_text, names_there, rdf_text, trash
 from onedata_mcp.api.files import (
     _ID_HEADER_ZEROS,
     _ID_PAYLOAD_STARTS,
@@ -1387,9 +1387,16 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             read = READ_METADATA.format(shown=shown) if offered else ""
             raise ValueError(f"{EMPTY_METADATA}{read}")
         nothing = metadata.strip().lower() in json_text.NULLS
-        if normalized == "rdf" and (nothing or metadata.lstrip()[:1] in ("{", "[")):
-            what = "nothing" if nothing else "JSON"  # RDF is replaced as a whole (M-212)
-            raise ValueError(f"Nothing was changed: RDF metadata is RDF/XML, and this is {what}.")
+        if normalized == "rdf" and nothing:  # RDF is replaced as a whole (M-212)
+            raise ValueError("Nothing was changed: RDF metadata is RDF/XML, and this is nothing.")
+        if normalized == "rdf" and (why := rdf_text.problem(metadata)):
+            at = await _resolve_with_mcp_root(file_id_or_path, ctx)
+            has, known = None, False
+            with contextlib.suppress(OnedataError):  # then it is not said what the file has
+                has = (await get_file_metadata(at, ["rdf"], copied_id=True)).get("rdf")
+                known = has is None or isinstance(has, str)
+            shown = has if isinstance(has, str) else None
+            raise ValueError(rdf_text.refusal(metadata, why, shown, known=known))
         if normalized == "xattrs" and replace:
             raise ValueError(XATTRS_STAY)
         read_as = None
