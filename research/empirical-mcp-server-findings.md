@@ -14004,6 +14004,7 @@ sent `&` either. What the trials add: a refusal leaves the model one more chance
 user wanted something else. It is no safe guard for that: after it, the models set the unasked rule
 themselves in 6 of the 18 trials of the first three rows.
 
-**Limits:** one or two draws a cell, and the requests were not run without a given call.
+**Limits:** one or two draws a cell, and the requests were not run without a given call. What the
+users were told was not compared between the two sides.
 
 **Decision:** Not changed: tried and not taken.
