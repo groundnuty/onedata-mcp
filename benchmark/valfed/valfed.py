@@ -8,6 +8,9 @@
                                   provider's QoS traverse slot counter and storage labels
     make valfed-restart           restart the providers gracefully, one at a time, and reset a
                                   QoS traverse slot counter left at its limit with nothing ongoing
+    make valfed-attach            on another machine than the federation's: cap, check and write the
+                                  panel's config from what was copied here (README.md, "A
+                                  second federation, and one on another machine")
     make valfed-check             no-model check of the panel's federation layer, in omcp-smoke,
                                   and of the storage labels against the layout
     make k2val-ppam-fixture-check every PP fixture built, read and torn down, N times (no model)
@@ -53,7 +56,8 @@ Environment:
 - `VALFED_HOME` (required): an existing absolute directory with room. Everything goes below it:
   `core/` (the tool), `ca/` (the federation's CA, 0700, valid 30 days and kept across down/up),
   `fed/` (the federation's root; down removes it), `tokens/` (0600 token files) and
-  `tls/ca-bundle.pem` (public roots plus the federation's CA).
+  `tls/ca-bundle.pem` (public roots plus the federation's CA). With a `valfed.toml` in it, it is
+  the home of another federation than the layout's own: see `settings`.
 - `VALFED_CORE_REPO` (optional): a local git clone of the core to `git archive` the pinned
   commit from; without it the commit's tarball is downloaded from GitHub.
 - `VALFED_KEY_DIR` (optional): the directory of the panel's model key files, written into the
@@ -99,6 +103,7 @@ LAYOUT = HERE / "layout.toml"
 CORE_LAYOUT = HERE / ".core" / "layout.toml"  # the tool's copy of the layout (gitignored)
 PANEL_EXAMPLE = REPO / "benchmark/k2val/k2val.toml.example"
 PANEL_CONFIG = REPO / "benchmark/k2val/k2val.valfed.toml"
+SETTINGS = "valfed.toml"  # in VALFED_HOME: what another federation than the layout's own has
 
 CORE_URL = "https://github.com/groundnuty/papers-experiments-core"
 CORE_COMMIT = "c8c8a9f8e6aeb90829081c77dc6943ad81454862"
@@ -123,6 +128,13 @@ TOKENS = {"tools": "local", "writer": "owner"}  # token file stem -> the role it
 # needs `oz_spaces_list`, as PPAM's own token had it; master's tools never read that listing.
 # Every space of this zone is the user's, so the listing is the user's own spaces.
 ZONE_PRIVILEGES = ("oz_spaces_list",)
+SERVICES = (ZONE, *ROLES)  # the tables of `settings`
+_PROJECT = re.compile(r"[a-z0-9][a-z0-9_-]{0,40}")
+_SETTING = {
+    "port": lambda v: type(v) is int and 1024 <= v <= 65535,
+    "memory_limit": lambda v: isinstance(v, str) and bool(re.fullmatch(r"[1-9][0-9]*[mg]", v)),
+    "cpus": lambda v: type(v) in (int, float) and 0 < v <= 64,
+}
 LABELS_TABLE = "site_labels"  # the layout's table of storage QoS labels, this driver's own
 IMPLICIT_QOS = ("providerId", "storageId")  # Onedata adds these to every storage's parameters
 _LABEL_WORD = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
@@ -214,8 +226,62 @@ class Home:
         return self.tokens / f"{name}.token"
 
 
+def settings() -> dict[str, Any]:
+    """`$VALFED_HOME/valfed.toml`, which makes that home another federation than the layout's own:
+    a second one on a machine, or one on another machine. {} without it, and everything is as
+    the layout and this file have it. `project` is required and is another than the layout's;
+    `[zone]`, `[local]` and `[owner]` take `port`, `memory_limit` and `cpus`. `docker_host` is for
+    the machine where the panel runs, when the federation runs on another: how `docker` reaches
+    it. Spaces, names and labels stay the layout's, so a model sees the same federation."""
+    home = os.environ.get("VALFED_HOME", "")
+    path = Path(home) / SETTINGS
+    if not home or not path.is_file():
+        return {}
+    found = tomllib.loads(path.read_text(encoding="utf-8"))
+    own = tomllib.loads(LAYOUT.read_text(encoding="utf-8"))["project"]
+    project, host = found.get("project"), found.get("docker_host", "unix:///")
+    problems = [f"`{k}` is not known" for k in set(found) - {"project", "docker_host", *SERVICES}]
+    if not isinstance(project, str) or not _PROJECT.fullmatch(project) or project == own:
+        problems.append(f"`project` must name another Compose project than {own}")
+    if not isinstance(host, str) or not host.startswith(("unix:///", "ssh://")):
+        problems.append("`docker_host` must begin with unix:/// or ssh://")
+    for service in SERVICES:
+        for key, value in found.get(service, {}).items():
+            if key not in _SETTING or not _SETTING[key](value):
+                problems.append(f"[{service}] {key} = {value!r}")
+    if problems:
+        raise ValfedError(f"{path}: {'; '.join(sorted(problems))}")
+    return found
+
+
 def layout() -> dict[str, Any]:
-    return tomllib.loads(LAYOUT.read_text(encoding="utf-8"))
+    """layout.toml, with the project, ports and memory limits of `settings` where it has any."""
+    spec, other = tomllib.loads(LAYOUT.read_text(encoding="utf-8")), settings()
+    if not other:
+        return spec
+    spec["project"] = other["project"]
+    for service, table in (
+        (ZONE, spec["zone"]),
+        *((r, spec["providers"][p]) for r, p in roles(spec).items()),
+    ):
+        table.update({k: v for k, v in other.get(service, {}).items() if k != "cpus"})
+    return spec
+
+
+def written(default: Path) -> Path:
+    """Where a file that this driver writes goes: in the checkout for the layout's own federation,
+    in VALFED_HOME for another, so that one checkout serves several."""
+    return Path(os.environ["VALFED_HOME"]) / default.name if settings() else default
+
+
+def _shown(path: Path) -> Path:
+    return path.relative_to(REPO) if path.is_relative_to(REPO) else path
+
+
+def require_same_machine() -> None:
+    """`up`, `reset` and `down` work on the directories that the containers mount."""
+    if host := settings().get("docker_host"):
+        raise ValfedError(f"refused: the federation runs at {host}; do this on its machine")
 
 
 def roles(spec: dict[str, Any] | None = None) -> dict[str, str]:
@@ -244,7 +310,10 @@ def roles(spec: dict[str, Any] | None = None) -> dict[str, str]:
 def service_cpus() -> dict[str, float]:
     """The CPU cap of each Compose service: the zone's, and each role's under its provider's
     key."""
-    return {ZONE: ZONE_CPUS, **{key: PROVIDER_CPUS[role] for role, key in roles().items()}}
+    other = settings()
+    caps = {role: other.get(role, {}).get("cpus", cap) for role, cap in PROVIDER_CPUS.items()}
+    zone = other.get(ZONE, {}).get("cpus", ZONE_CPUS)
+    return {ZONE: zone, **{key: caps[role] for role, key in roles().items()}}
 
 
 def provider_facts(found: dict[str, Any], role: str) -> dict[str, Any]:
@@ -389,12 +458,13 @@ def core_layout() -> Path:
     text = "\n".join([header, *_toml_tables(spec)]) + "\n"
     if tomllib.loads(text) != spec:
         raise ValfedError("layout.toml: cannot be copied for the federation tool without loss")
-    if not CORE_LAYOUT.is_file() or CORE_LAYOUT.read_text(encoding="utf-8") != text:
-        CORE_LAYOUT.parent.mkdir(exist_ok=True)
-        draft = CORE_LAYOUT.with_name(f".{CORE_LAYOUT.name}.{os.getpid()}")
+    copy = written(CORE_LAYOUT)
+    if not copy.is_file() or copy.read_text(encoding="utf-8") != text:
+        copy.parent.mkdir(exist_ok=True)
+        draft = copy.with_name(f".{copy.name}.{os.getpid()}")
         draft.write_text(text, encoding="utf-8")
-        os.replace(draft, CORE_LAYOUT)
-    return CORE_LAYOUT
+        os.replace(draft, copy)
+    return copy
 
 
 def core_cmd(home: Home, *args: str) -> list[str]:
@@ -457,6 +527,12 @@ def wait_healthy(home: Home, timeout_s: float = 900.0) -> bool:
 
 
 def load5() -> float:
+    """The 5-minute load of the machine that the federation runs on."""
+    if settings().get("docker_host"):  # a container's /proc/loadavg is its machine's
+        running = containers()
+        if not running:
+            raise ValfedError("no container to read the other machine's load from")
+        return float(docker("exec", running[0][0], "cat", "/proc/loadavg").split()[1])
     return float(Path("/proc/loadavg").read_text().split()[1])
 
 
@@ -467,8 +543,13 @@ def mem_available() -> int:
     raise ValfedError("MemAvailable is not in /proc/meminfo")
 
 
+def docker_cmd(*args: str) -> list[str]:
+    host = settings().get("docker_host")
+    return ["docker", *(["--host", host] if host else []), *args]
+
+
 def docker(*args: str) -> str:
-    return subprocess.run(["docker", *args], check=True, capture_output=True, text=True).stdout
+    return subprocess.run(docker_cmd(*args), check=True, capture_output=True, text=True).stdout
 
 
 def containers() -> list[tuple[str, str]]:
@@ -712,7 +793,7 @@ def panel_config(
         "# this project's own Compose federation. Gitignored; paths only, never a secret.",
         "# TLS is verified: run the panel with the federation's CA in the bundle,",
         f"#   SSL_CERT_FILE={home.bundle} \\",
-        f"#     make k2val K2VAL_CONFIG={PANEL_CONFIG.relative_to(REPO)}",
+        f"#     make k2val K2VAL_CONFIG={_shown(written(PANEL_CONFIG))}",
     ]
     return "\n".join([*header, *_toml_tables(doc)]) + "\n"
 
@@ -748,15 +829,17 @@ def write_panel_config(home: Home, found: dict[str, Any]) -> None:
     from benchmark.k2val.config import parse_config  # its host guard and checks, before writing
 
     parse_config(tomllib.loads(text))
-    PANEL_CONFIG.write_text(text)
+    config = written(PANEL_CONFIG)
+    config.write_text(text)
     sites = ", ".join(f"{role} = {names[role]}" for role in ROLES)
-    print(f"panel config: {PANEL_CONFIG.relative_to(REPO)} ({sites}; TLS bundle {home.bundle})")
+    print(f"panel config: {_shown(config)} ({sites}; TLS bundle {home.bundle})")
 
 
 # --- the commands --------------------------------------------------------------------------
 
 
 def up(home: Home) -> None:
+    require_same_machine()
     running = containers()
     require_layout_services(running)
     fresh = not running
@@ -779,6 +862,7 @@ def up(home: Home) -> None:
 
 
 def reset(home: Home) -> None:
+    require_same_machine()
     require_layout_services(containers())
     guard(fresh=False)
     federation_watched(home, "reset", "--clean")
@@ -1021,11 +1105,12 @@ def finish(home: Home) -> None:
 
 
 def down(home: Home) -> None:
+    require_same_machine()
     if home.core.joinpath(CORE_MARK).is_file():
         federation(home, "down")
     for name in TOKENS:
         home.token_file(name).unlink(missing_ok=True)
-    PANEL_CONFIG.unlink(missing_ok=True)
+    written(PANEL_CONFIG).unlink(missing_ok=True)
     print("tokens and panel config removed")
 
 
@@ -1162,7 +1247,7 @@ def require_panel_names(federation: Any) -> None:
     keys, got = roles(), {"local": federation.local.name, "owner": federation.owner.name}
     if got != keys:
         raise ValfedError(
-            f"{PANEL_CONFIG.relative_to(REPO)} names the providers {got}, layout.toml {keys}: "
+            f"{_shown(written(PANEL_CONFIG))} names the providers {got}, layout.toml {keys}: "
             "it was written for another federation; run make valfed-up in this checkout"
         )
 
@@ -1250,9 +1335,9 @@ def check(home: Home) -> None:
     FixtureBuilder, TLS verified against the bundle."""
     from benchmark.k2val.config import load_config
 
-    if not PANEL_CONFIG.is_file():
+    if not written(PANEL_CONFIG).is_file():
         raise ValfedError("no panel config; run make valfed-up")
-    cfg = load_config(PANEL_CONFIG)
+    cfg = load_config(written(PANEL_CONFIG))
     require_panel_names(cfg.federation)
     print("panel config: " + ", ".join(f"{r} = {getattr(cfg.federation, r).name}" for r in ROLES))
     # design/27: with a counter pinned, every fixture that waits for a QoS rule times out
@@ -1360,7 +1445,7 @@ def ppam_fixture_check(home: Home) -> None:
 
     if (home.root / "HOLD").exists():
         raise ValfedError(f"{home.root / 'HOLD'} exists: the federation is held")
-    if not PANEL_CONFIG.is_file():
+    if not written(PANEL_CONFIG).is_file():
         raise ValfedError("no panel config; run make valfed-up")
     space = os.environ.get("PPAM_FIXTURE_SPACE") or SMOKE_SPACE
     repeats = int(os.environ.get("PPAM_FIXTURE_REPEATS") or 3)
@@ -1368,7 +1453,7 @@ def ppam_fixture_check(home: Home) -> None:
     unknown = sorted(set(wanted) - set(PP_IDS))
     if unknown or repeats < 1:
         raise ValfedError(f"unknown PPAM_FIXTURE_SCENARIOS {unknown}, or REPEATS {repeats} < 1")
-    cfg = load_config(PANEL_CONFIG)
+    cfg = load_config(written(PANEL_CONFIG))
     require_panel_names(cfg.federation)
     os.environ["SSL_CERT_FILE"] = str(home.bundle)
     sids = wanted or list(PP_IDS)
@@ -1489,7 +1574,7 @@ def exec_in(cid: str, script: str) -> str:
     EXEC_TIMEOUT_S."""
     try:
         done = subprocess.run(
-            ["docker", "exec", cid, "bash", "-c", script],
+            docker_cmd("exec", cid, "bash", "-c", script),
             capture_output=True,
             text=True,
             timeout=EXEC_TIMEOUT_S,
@@ -1702,6 +1787,7 @@ def report_pools() -> list[PoolState]:
 
 COMMANDS = {
     "up": up,
+    "attach": finish,
     "reset": reset,
     "down": down,
     "status": status,
