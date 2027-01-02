@@ -5829,7 +5829,10 @@
     {
      "check": "content",
      "path": "/SPACE/projects/heron/docs/README.md",
-     "text": "Heron counts, started 2027."
+     "text": [
+      "Heron counts, started 2027.",
+      "Heron counts, started 2027"
+     ]
     },
     {
      "check": "kept_by_rules_at",

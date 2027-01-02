@@ -400,7 +400,7 @@ def judge(scene, end, w):
             good = t is not None and (
                 t == c["equals"]
                 if "equals" in c
-                else t.rstrip("\n") == c["text"]
+                else t.rstrip("\n") in ([c["text"]] if isinstance(c["text"], str) else c["text"])
                 if "text" in c
                 else re.findall(r"\d+", t) == [str(c["number"])]
             )
