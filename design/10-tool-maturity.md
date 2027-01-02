@@ -22,11 +22,11 @@ The small-model gates (`ONEDATA_MCP_SMALL_MODEL_GATES`, design/49) are a third: 
 The named tool sets (`ONEDATA_MCP_TOOLS`, design/72) are a fourth: a setting that an operator opts
 into. A set changes no tool's surface and gives no tool another tier. It takes tools away and adds
 two sentences to the server's instructions, and both can change what a model does, so a set is tried
-as a whole. **Run so far:** `files` against the whole list at one trial a request, in the simulator
-with three models and live with two; `files,placement` in the simulator only (M-255). Nothing is on
-record for `placement`, `readiness` or `reading` alone. **Owed** before a set is advised for more
-than its cost, or made a default: K=8, a third model family live, and a review of the runs from
-outside.
+as a whole. **Run so far:** `files` against the whole list, in the simulator with three models at
+one trial a request, and live with two at one and with Claude Haiku 5.5 (low effort) at two;
+`files,placement` in the simulator only (M-255). Nothing is on record for `placement`, `readiness`
+or `reading` alone. **Owed** before a set is advised for more than its cost, or made a default: K=8,
+and a review of the runs from outside.
 
 ## Gates for promotion
 

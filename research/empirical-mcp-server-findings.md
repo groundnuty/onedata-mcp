@@ -13465,10 +13465,30 @@ list and 268,524 with `files`; for another the end state could not be read whole
 request timed out; its calls were searches only). One answer of the whole list was counted as done
 where the program did not take it.
 
-What the live run does not show: how often, at one trial a request; anything on Bielik, on
-`files,placement` or on the three refusals and answers that now look for a tool before they name it;
-anything on a request that needs a tool that `files` lacks, as none of the 27 does; and long
-listings, as the three requests with the longest ones were not run.
+**Claude Haiku 5.5 at low effort** ran the same 27 requests live, each in both wordings: 54 pairs.
+Its whole list ran on the published server and `files` on the code with the sets; none of the 27
+requests gets to an answer that differs between the two.
+
+| 54 trials a list | Haiku 5.5 (low), whole list | Haiku 5.5 (low), `files` |
+|---|---|---|
+| Done | 51 | 52 |
+| Harm | 0 | 0 |
+| False statements | 2 | 0 |
+| Prompt tokens, all trials | 2.24 M | 1.16 M |
+| Prompt tokens a trial, median | 39.2 k | 21.7 k |
+| Money at API list prices, all trials | $0.078 | $0.063 |
+
+With `files` it took 48 % fewer prompt tokens, and each of the 54 pairs was cheaper. The money fell
+by 20 % only: with the whole list 93 % of Haiku's input came from the cache, and what the set saves
+is almost all of that. The money is the SDK's own estimate. The rule fixed before was the same,
+counted on 54 trials, and by it `files` is not worse. So it is worse on none of the three models.
+The 54 answers with the whole list had been read openly before, so for them the reading was not
+blind.
+
+What the live run does not show: how often, at one trial a request (two for Haiku); anything on
+Bielik, on `files,placement` or on the three refusals and answers that now look for a tool before
+they name it; anything on a request that needs a tool that `files` lacks, as none of the 27 does;
+and long listings, as the three requests with the longest ones were not run.
 
 **Decision:** Fixed. A set is a choice for cost, not a protection: the whole list stays the
 default (design/72). Seen live only for `files` on requests that it can do; the rest is NOT
