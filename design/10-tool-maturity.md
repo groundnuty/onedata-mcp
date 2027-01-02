@@ -80,6 +80,8 @@ A change to a stable tool's surface:
 
 Bug fixes that leave both the surface and the behaviour unchanged need only gates 1 and 3.
 
+**Shorter texts have been tried and dropped.** Shorter descriptions of the tools and inputs lost nothing on PPAM's 18 tasks and failed on other requests: data destroyed, one copy where a file was to stay at two sites (M-256 to M-260 in `research/empirical-mcp-server-findings.md`, with the requests). Before descriptions are shortened again, they have to pass those requests too.
+
 ### Tiers after rounds 3 to 11 (2026-12-24)
 
 The coordinator's decision on the tools that changed in these rounds (design/23, "Rounds 3 to 7" and "Rounds 8 to 11"). No re-check found a new tool-attributable failure that is still open. The smoke set was Haiku at low effort and Bielik.
