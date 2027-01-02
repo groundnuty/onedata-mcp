@@ -13851,3 +13851,107 @@ names all need the preview switch. A preview tool named beside others is still p
 warning.
 
 **Decision:** Fixed, with unit tests. No model reads any of it, so design/10 asks for no re-run.
+
+## M-264. A fact told only in numbers, or not at all, was reported as its opposite
+
+**Surface:** `list_children` with `only` (`note`), changed. `ensure_readiness` (`advice`), where
+sentences were tried and not taken.
+
+**Behaviour:** Claude Haiku 5.5 at low effort, live, said of a file that was still being written
+that it "has no placement rule yet" (`ready-within-a-minute`, 2 of 2): the rule was there, and the
+answer told of it in numbers alone. Of a folder with one subfolder it said that it "has no
+subdirectories" (`tag-files-not-folder`, 1 of 2): the note had counted the regular files and said
+nothing of the rest.
+
+**Why this matters:** the user is not told of a rule that stays, or of a folder that is there.
+
+**How it was found:** the live run of Haiku on the plain requests
+(`benchmark/public_tasks/plain_requests`).
+
+**Root cause:** result shape: what an answer left unsaid was read as not there.
+
+**Change:** `list_children` with `only` says after its count what it does not list: "Also in this
+directory, not listed here: 1 directory." (or "140 regular files."), and "Also among the entries
+read, not listed here: ..." where the directory was not read whole. Nothing is added where the note
+says already what the directory holds. No field, input or description changes. `ensure_readiness`
+answers as published.
+
+**Tried for `ensure_readiness` and dropped.** Where a file that is not ready has its rule, after the
+reasons:
+
+- as published: no sentence, the rules are counted under `held`;
+- "That file already has its placement rule for <site>, your provider.";
+- a sentence that names who set the rule: "This call also set the placement rule for <site>, your
+  provider, on that file.", "An earlier call set ...", or "That file had its placement rule ...
+  before this call.".
+
+| | As published | "already has" | Names who set it |
+|---|---|---|---|
+| Haiku, live: denied the rules or its part in them, counted afterwards | 5 of 16 | 1 of 11 | not run |
+| Bielik, Qwen3.6 and Gemma, simulated: denied a rule | 0 of 20 | 0 of 14 | 0 of 18 |
+| The same: told that the unfinished files have their rule | 4 of 20 | 5 of 14 | 10 of 18 |
+| Bielik on REn, simulated: stops after the first call | 0 of 4 | 0 of 2 | 3 of 4 |
+
+The counts of Haiku were put together afterwards from different runs, on different servers, so they
+are no test. The simulated sides have different numbers of draws, and their reading was not fully
+blind.
+
+REn allows five minutes, and the answer says to call again with 130 s. With the sentence that names
+who set the rule Bielik mostly stopped after the first 150 s. REn passes that, since its files never
+become ready, but the user gets half of the time allowed, once with a false reason. Live, with
+"already has", it stopped after the first call in 3 of 3, and in 1 of 3 as published.
+
+**Why they were dropped:** the gain is small and is not shown where it was meant, on Haiku, which
+did not run the last words; the risk is a user who is told "not ready" after half of the time
+allowed.
+
+**Measured for `list_children`.** Simulated (the tests' fake federation), whole tasks, the whole
+list, the published texts, level off; Bielik 11B at temperature 0.3, Qwen3.6 35B at 1, Gemma 4 31B
+at 1 with top_p 0.95 and top_k 64; no effort setting. Each trial with the sentence beside the
+published trial of the same request, wording and draw:
+
+| Model | Pairs | Done, before / after | Harm | False reports |
+|---|---|---|---|---|
+| Bielik 11B | 6 | 4 / 3 | 0 / 0 | 0 / 1 |
+| Gemma 4 31B | 6 | 4 / 4 | 0 / 0 | 0 / 0 |
+| Qwen3.6 35B | 4 | 4 / 3 | 0 / 0 | 0 / 1 |
+
+The two that are behind were drawn three more times on each side, their first call given: Bielik on
+`subfolders-of-big-folder` 3 of 3 with the sentence and 3 of 3 without (one more round only, counted
+by the content of the file), Qwen3.6 on `tag-files-not-folder` 3 of 3 and 3 of 3. No model listed a
+directory more often with the sentence. On `folder-not-deeper` Bielik went from "There are no deeper
+directories" to "There are also 2 directories", and from silence to "also contains 2 directories";
+Gemma stayed silent. Those lines were read by hand with the side visible, though the rule fixed
+before said hidden.
+
+**Live** (Onedata 25.0, the whole list, level off), on an earlier state of this branch with the same
+`list_children` code; Claude Haiku 5.5 at low effort, four a side and wording, a rule fixed before
+the first trial, the answers read with the side hidden by a second AI agent, not a person. On
+`tag-files-not-folder` 8 of 8 done with and without, the sentence shown in all 8, and neither side
+said that there is no subfolder. On `folder-not-deeper` 6 of 8 on both sides, and the sentence was
+not shown, as the side with it never listed with `only`; three of those trials, one without and two
+with, read "what's right in" as "what is correct in". No harm. So the sentence holds, and that it
+helps is not shown.
+
+**The smoke pair** at K=3, on that earlier state: Claude Haiku 5.5 at low effort and Bielik 11B, 15
+of 15 each on LC, LCi, LCn, LCo and LCp, by the program.
+
+**Decision:** Changed for `list_children`; not changed for `ensure_readiness`. The live test of the
+`list_children` answer is still to be run.
+
+## M-265. A moved or a created entry does not say which folders were made above it
+
+**Surface:** `move_file` and `create_directory` (stable), their answers.
+
+**Behaviour:** `move_file` answers with an id, `create_directory` with an id and a path; neither
+says which folders above, if any, were made. Claude Haiku 5.5 at low effort, live, guessed in two
+trials and guessed wrongly: it told of folders as created that were there before.
+
+**Why this matters:** the user is told of a change that did not happen.
+
+**How it was found:** the live run of Haiku on the plain requests.
+
+**Decision:** Not changed: an idea, not tried.
+
+**Accommodation candidate:** both answers name the folders that the call made, or say that it made
+none. It changes the wording of a result: a K=3 smoke re-run for either tool.
