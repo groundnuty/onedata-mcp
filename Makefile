@@ -507,7 +507,8 @@ K2VAL_OFFER ?=
 # server's own default. A run has one level, its records name it, and a CLI leg's scan is per level.
 K2VAL_DELETE_PROTECTION ?=
 # The tasks with a declared end state (design/53): K2VAL_HINT=1, each brief ends with its task's
-# hint; K2VAL_EXTRA_SCENARIOS=<dir>, the tasks: modules in a directory outside this repository.
+# hint; K2VAL_EXTRA_SCENARIOS=<dir>, the tasks: modules in a directory, held out ones outside this
+# repository (public ones: benchmark/public_tasks/*).
 # Without a file `open` in it they are private: their records then go to K2VAL_ARTEFACT_ROOT or
 # K2VAL_EXTRA_ROOT, outside this repository and the panel's own root (tasks/registry.py).
 K2VAL_HINT ?=

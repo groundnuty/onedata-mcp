@@ -4,7 +4,8 @@ the end, the scripted agents that prove its checker, and what its answer must sa
 A task is one `Task`. Its values are drawn afresh for each trial (`Task.case`), from a seed made
 of the task's family and the trial's number, so two servers and all models get the same trials.
 A module of tasks holds `TASKS = (Task(...), ...)`, in a directory that `K2VAL_EXTRA_SCENARIOS`
-names (registry.py). This repository holds no task: only an example, in the unit tests.
+names (registry.py). The tasks in this repository (`benchmark/public_tasks`) are public and so count
+as tuned on; beside them there is only an example, in the unit tests.
 
 Whose patterns these are:
 
