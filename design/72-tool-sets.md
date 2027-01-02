@@ -64,7 +64,7 @@ metadata only: with Qwen3.6 35B and Gemma 4 31B it took a third to nearly a half
 tokens, in the simulator (43 and 48 %) and on a live federation (33 and 44 %), and about as many
 requests were done as with the whole list (live, below: Gemma 4 did one fewer and made one false
 report more). With `files` Bielik 11B used, in the simulator, as many tokens as with the whole list,
-since it put a site's name in front of a path and was refused; it did as many requests (10 with the
+and it put a site's name in front of a path and was refused; it did as many requests (10 with the
 whole list and 11 with `files`, of 27), with fewer harms (5 against 9) and fewer false reports (2
 against 6). With one trial a request, that is open. `files,placement` leaves out the readiness
 tools, and without them models answered worse, in the simulator, whether data are ready (six
