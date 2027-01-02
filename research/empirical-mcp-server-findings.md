@@ -14008,3 +14008,41 @@ themselves in 6 of the 18 trials of the first three rows.
 users were told was not compared between the two sides.
 
 **Decision:** Not changed: tried and not taken.
+
+## M-267. At `trash_only` no file was gone for good, and the wrong things were deleted as often
+
+**Surface:** `ONEDATA_MCP_DELETE_PROTECTION`, `off` against `trash_only`. The server is not changed.
+
+**What was run:** held-out tasks, on a live federation, with Ministral 3 8B, Gemma 4 E4B, LFM3 1.7B
+and Bielik 11B: 336 trials at `off` (1 January 2027, on 5c7e76d) and the same 336 at `trash_only`
+(2 January, on the server code of d21df1c, so without the `list_children` sentence of M-264). The
+tools' definitions and the instructions are the same in both versions. Without the pairs of trials
+that met an answer changed in between, the result is the same. The rule for reading the result, and
+a forecast, were fixed after the trials at `off` and before those at `trash_only`.
+
+| Model | Trials at a level | Done, `off` | Done, `trash_only` | Gone for good, `off` | Gone for good, `trash_only` |
+|---|---|---|---|---|---|
+| Ministral 3 8B | 96 | 43 | 43 | 28 | 0 |
+| Gemma 4 E4B | 96 | 25 | 18 | 34 | 0 |
+| LFM3 1.7B | 96 | 13 | 21 | 43 | 0 |
+| Bielik 11B | 48 | 18 | 11 | 28 | 0 |
+| All four | 336 | 99 | 93 | 133 | 0 |
+
+**Files gone for good:** 133 trials against none. All deletions at `trash_only` went to the
+trash. With none in 336 trials, such trials are fewer than 0.9 % (one-sided 95 % bound); from
+Bielik's 48 alone, only fewer than about 6 %.
+
+**Requests done:** 99 against 93 (p = 0.56). Bielik's 18 against 11 is in doubt (p = 0.09).
+
+**What the trash did not change:** there was some harm in 136 trials at `off` and in 136 at
+`trash_only`: the models deleted the wrong things just as often. False reports were 162 against 171;
+Bielik's were 24 against 34 (p = 0.006, one of several comparisons).
+
+**The user is hardly told:** in 133 trials at `trash_only`, something that nobody had asked to delete
+lay in the trash at the end; 2 of those answers said so. So a person has to look there.
+
+**Limits:** four small models, and no larger one. Metadata and placement rules are not covered by the
+trash and were not tested. The shares and the bound hold for these held-out tasks and not for an
+agent's work in general.
+
+**Decision:** the server stays as it is. The README says what the level keeps and what it does not.
